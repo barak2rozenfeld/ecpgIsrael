@@ -5,11 +5,13 @@ import { useEffect, useState, type ReactNode } from "react";
 import CouponBox from "@/components/CouponBox";
 import PaddleCheckoutButton from "@/components/PaddleCheckoutButton";
 import Reveal from "@/components/Reveal";
+import SandboxBanner from "@/components/SandboxBanner";
 import {
   professionalIntroCoupon,
   type PublicCoupon,
 } from "@/lib/coupons";
-import { tiers } from "@/lib/tiers";
+import { isSandbox } from "@/lib/paddle";
+import { tiers, tierPriceId } from "@/lib/tiers";
 
 function PlanLink({
   href,
@@ -64,7 +66,14 @@ function couponApplies(coupon: PublicCoupon | null, planId: string) {
   return coupon.planId === "all" || coupon.planId === planId;
 }
 
-export default function Pricing() {
+export default function Pricing({
+  customerEmail,
+  paddleCustomerId,
+}: {
+  countryCode?: string;
+  customerEmail?: string;
+  paddleCustomerId?: string;
+}) {
   const [coupon, setCoupon] = useState<PublicCoupon | null>(null);
 
   useEffect(() => {
@@ -89,146 +98,164 @@ export default function Pricing() {
   }, []);
 
   return (
-    <section id="pricing" className="mx-auto max-w-6xl scroll-mt-24 px-5 py-16">
-      <h2 className="sr-only">מסלולים</h2>
-      <Reveal>
-        <p className="mx-auto max-w-2xl text-center text-lg text-slate-700">
-          מנוי חודשי. בוחרות את מה שמתאים לעבודה שלכן.
-        </p>
-      </Reveal>
+    <>
+      <SandboxBanner />
+      <section id="pricing" className="mx-auto max-w-6xl scroll-mt-24 px-5 py-16">
+        <h2 className="sr-only">מסלולים</h2>
+        <Reveal>
+          <p className="mx-auto max-w-2xl text-center text-lg text-slate-700">
+            {isSandbox
+              ? "מנוי חודשי. בוחרות את מה שמתאים לעבודה שלכן. זו סביבת בדיקה, בלי חיוב אמיתי."
+              : "מנוי חודשי. בוחרות את מה שמתאים לעבודה שלכן."}
+          </p>
+        </Reveal>
 
-      <div className="mt-12 grid items-stretch gap-6 lg:grid-cols-3">
-        {tiers.map((t, i) => {
-          const showIntro = couponApplies(coupon, t.id);
-          const href =
-            showIntro && coupon
-              ? `${t.cta.href}?coupon=${coupon.code}`
-              : t.cta.href;
-          const introPrice =
-            showIntro && coupon?.benefitType === "intro_price" && coupon.introPrice
-              ? coupon.introPrice
-              : t.price;
+        <div className="mt-12 grid items-stretch gap-6 lg:grid-cols-3">
+          {tiers.map((t, i) => {
+            const showIntro = couponApplies(coupon, t.id);
+            const href =
+              showIntro && coupon
+                ? `${t.cta.href}?coupon=${coupon.code}`
+                : t.cta.href;
+            const introPrice =
+              showIntro &&
+              coupon?.benefitType === "intro_price" &&
+              coupon.introPrice
+                ? coupon.introPrice
+                : t.price;
+            const priceId = tierPriceId(t, "month");
 
-          return (
-            <Reveal key={t.id} delay={i * 0.08}>
-              <div
-                className={`relative flex h-full flex-col rounded-[2rem] p-7 shadow-lg backdrop-blur-sm transition-transform hover:-translate-y-1 ${
-                  t.highlighted
-                    ? "gradient-bg text-white shadow-2xl shadow-violet-500/30"
-                    : "border border-white/80 bg-white/80 text-slate-900 shadow-violet-900/5"
-                }`}
-              >
-                {t.badge && (
-                  <span className="absolute -top-3 right-7 rounded-full bg-white px-4 py-1 text-xs font-bold text-violet-700 shadow-md">
-                    {t.badge}
-                  </span>
-                )}
-
-                <h3
-                  className={`text-xl font-extrabold ${
-                    t.highlighted ? "text-white" : "text-slate-900"
+            return (
+              <Reveal key={t.id} delay={i * 0.08}>
+                <div
+                  className={`relative flex h-full flex-col rounded-[2rem] p-7 shadow-lg backdrop-blur-sm transition-transform hover:-translate-y-1 ${
+                    t.highlighted
+                      ? "gradient-bg text-white shadow-2xl shadow-violet-500/30"
+                      : "border border-white/80 bg-white/80 text-slate-900 shadow-violet-900/5"
                   }`}
                 >
-                  {t.name}
-                </h3>
-                <p
-                  className={`mt-1 text-sm ${
-                    t.highlighted ? "text-white" : "text-slate-600"
-                  }`}
-                >
-                  {t.tagline}
-                </p>
+                  {t.badge && (
+                    <span className="absolute -top-3 right-7 rounded-full bg-white px-4 py-1 text-xs font-bold text-violet-700 shadow-md">
+                      {t.badge}
+                    </span>
+                  )}
 
-                <div className="mt-5 flex items-end gap-2">
-                  <span className="text-4xl font-extrabold">{introPrice}</span>
-                  <span
-                    className={`pb-1 text-sm ${
+                  <h3
+                    className={`text-xl font-extrabold ${
+                      t.highlighted ? "text-white" : "text-slate-900"
+                    }`}
+                  >
+                    {t.name}
+                  </h3>
+                  <p
+                    className={`mt-1 text-sm ${
                       t.highlighted ? "text-white" : "text-slate-600"
                     }`}
                   >
-                    {t.period}
-                  </span>
-                </div>
-                {t.id === "guide" && (
-                  <p className={`mt-2 text-sm ${t.highlighted ? "text-white" : "text-slate-700"}`}>
-                    {showIntro && coupon
-                      ? coupon.summary
-                      : `עם קוד קופון: ${professionalIntroCoupon.introPrice} לחודש ל־3 החודשים הראשונים`}
+                    {t.tagline}
                   </p>
-                )}
-                {showIntro && coupon && t.id !== "guide" && (
-                  <p className="mt-2 text-sm text-slate-700">{coupon.summary}</p>
-                )}
 
-                <ul className="mt-6 flex-1 space-y-3 text-sm">
-                  {t.features.map((f) => (
-                    <li key={f} className="flex items-start gap-2.5">
-                      <span
-                        className={
-                          t.highlighted ? "text-white" : "text-violet-600"
-                        }
-                      >
-                        <Check />
-                      </span>
-                      <span
-                        className={
-                          t.highlighted ? "text-white" : "text-slate-700"
-                        }
-                      >
-                        {f}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                  <div className="mt-5 flex items-end gap-2">
+                    <span className="text-4xl font-extrabold">{introPrice}</span>
+                    <span
+                      className={`pb-1 text-sm ${
+                        t.highlighted ? "text-white" : "text-slate-600"
+                      }`}
+                    >
+                      {t.period}
+                    </span>
+                  </div>
+                  {t.id === "guide" && (
+                    <p
+                      className={`mt-2 text-sm ${
+                        t.highlighted ? "text-white" : "text-slate-700"
+                      }`}
+                    >
+                      {showIntro && coupon
+                        ? coupon.summary
+                        : `עם קוד קופון: ${professionalIntroCoupon.introPrice} לחודש ל־3 החודשים הראשונים`}
+                    </p>
+                  )}
+                  {showIntro && coupon && t.id !== "guide" && (
+                    <p className="mt-2 text-sm text-slate-700">
+                      {coupon.summary}
+                    </p>
+                  )}
 
-                {t.paddlePriceId ? (
-                  <div className="mt-8">
-                    <PaddleCheckoutButton
-                      priceId={t.paddlePriceId}
-                      discountCode={showIntro && coupon ? coupon.code : undefined}
-                      className={`block rounded-full px-6 py-3.5 text-center text-base font-bold transition-transform hover:scale-[1.03] ${
+                  <ul className="mt-6 flex-1 space-y-3 text-sm">
+                    {t.features.map((f) => (
+                      <li key={f} className="flex items-start gap-2.5">
+                        <span
+                          className={
+                            t.highlighted ? "text-white" : "text-violet-600"
+                          }
+                        >
+                          <Check />
+                        </span>
+                        <span
+                          className={
+                            t.highlighted ? "text-white" : "text-slate-700"
+                          }
+                        >
+                          {f}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  {priceId ? (
+                    <div className="mt-8">
+                      <PaddleCheckoutButton
+                        priceId={priceId}
+                        discountCode={
+                          showIntro && coupon ? coupon.code : undefined
+                        }
+                        customerEmail={customerEmail}
+                        paddleCustomerId={paddleCustomerId}
+                        className={`block rounded-full px-6 py-3.5 text-center text-base font-bold transition-transform hover:scale-[1.03] ${
+                          t.highlighted
+                            ? "bg-white text-violet-700 shadow-xl"
+                            : "gradient-bg text-white shadow-lg shadow-violet-500/30"
+                        }`}
+                      >
+                        {t.cta.label}
+                      </PaddleCheckoutButton>
+                    </div>
+                  ) : (
+                    <PlanLink
+                      href={href}
+                      className={`mt-8 rounded-full px-6 py-3.5 text-center text-base font-bold transition-transform hover:scale-[1.03] ${
                         t.highlighted
                           ? "bg-white text-violet-700 shadow-xl"
                           : "gradient-bg text-white shadow-lg shadow-violet-500/30"
                       }`}
                     >
                       {t.cta.label}
-                    </PaddleCheckoutButton>
-                  </div>
-                ) : (
-                  <PlanLink
-                    href={href}
-                    className={`mt-8 rounded-full px-6 py-3.5 text-center text-base font-bold transition-transform hover:scale-[1.03] ${
-                      t.highlighted
-                        ? "bg-white text-violet-700 shadow-xl"
-                        : "gradient-bg text-white shadow-lg shadow-violet-500/30"
-                    }`}
-                  >
-                    {t.cta.label}
-                  </PlanLink>
-                )}
-                {t.secondaryCta && (
-                  <PlanLink
-                    href={t.secondaryCta.href}
-                    className="mt-3 text-center text-sm font-semibold text-violet-700 hover:underline"
-                  >
-                    {t.secondaryCta.label}
-                    {t.secondaryCta.href.startsWith("http") ? (
-                      <span className="sr-only"> (נפתח בחלון חדש)</span>
-                    ) : null}
-                  </PlanLink>
-                )}
-              </div>
-            </Reveal>
-          );
-        })}
-      </div>
+                    </PlanLink>
+                  )}
+                  {t.secondaryCta && (
+                    <PlanLink
+                      href={t.secondaryCta.href}
+                      className="mt-3 text-center text-sm font-semibold text-violet-700 hover:underline"
+                    >
+                      {t.secondaryCta.label}
+                      {t.secondaryCta.href.startsWith("http") ? (
+                        <span className="sr-only"> (נפתח בחלון חדש)</span>
+                      ) : null}
+                    </PlanLink>
+                  )}
+                </div>
+              </Reveal>
+            );
+          })}
+        </div>
 
-      <CouponBox applied={coupon} onApplied={setCoupon} />
+        <CouponBox applied={coupon} onApplied={setCoupon} />
 
-      <p className="mt-8 text-center text-sm text-slate-600">
-        המחירים אינדיקטיביים וניתנים לעדכון · כולל מע״מ ייקבע בהמשך
-      </p>
-    </section>
+        <p className="mt-8 text-center text-sm text-slate-600">
+          המחירים בשקלים. המס מחושב בקופה לפי מיקום הלקוח.
+        </p>
+      </section>
+    </>
   );
 }

@@ -60,6 +60,12 @@ export default function Navbar() {
               </Link>
             ))}
             <Link
+              href="/account"
+              className="rounded-full px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-800"
+            >
+              החשבון שלי
+            </Link>
+            <Link
               href="/login"
               className="mr-2 rounded-full gradient-bg px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-500/30 transition-transform hover:scale-[1.04]"
             >
@@ -109,6 +115,13 @@ export default function Navbar() {
                   {l.label}
                 </Link>
               ))}
+              <Link
+                href="/account"
+                onClick={() => setOpen(false)}
+                className="rounded-xl px-4 py-3 text-base font-semibold text-slate-800 transition-colors hover:bg-violet-50"
+              >
+                החשבון שלי
+              </Link>
               <Link
                 href="/login"
                 onClick={() => setOpen(false)}

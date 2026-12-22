@@ -2,7 +2,7 @@ import Link from "next/link";
 import Background from "@/components/Background";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import Pricing from "@/components/Pricing";
+import PricingSection from "@/components/PricingSection";
 import Reveal from "@/components/Reveal";
 
 function Icon({ path }: { path: React.ReactNode }) {
@@ -109,7 +109,7 @@ export default function Home() {
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link
-                  href="/signup"
+                  href="/prices"
                   className="rounded-full gradient-bg px-7 py-3.5 text-base font-bold text-white shadow-xl shadow-violet-500/30 transition-transform hover:scale-[1.04]"
                 >
                   התחילו עכשיו
@@ -190,7 +190,7 @@ export default function Home() {
         </section>
 
         {/* Pricing */}
-        <Pricing />
+        <PricingSection />
 
         {/* CTA */}
         <section className="mx-auto max-w-6xl px-5 py-10">
@@ -205,7 +205,7 @@ export default function Home() {
                 בוחרות מנוי חודשי, נכנסות וממלאות את דוח ההדרכה.
               </p>
               <Link
-                href="/signup"
+                href="/prices"
                 className="relative mt-8 inline-block rounded-full bg-white px-8 py-3.5 text-base font-bold text-violet-700 shadow-xl transition-transform hover:scale-[1.04]"
               >
                 התחילו עכשיו

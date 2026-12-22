@@ -1,33 +1,21 @@
 "use client";
 
-import { initializePaddle, type Paddle } from "@paddle/paddle-js";
 import { useEffect, useState, type ReactNode } from "react";
-import {
-  isPaddleConfigured,
-  paddleClientToken,
-  paddleEnvironment,
-} from "@/lib/paddle";
-
-let paddlePromise: Promise<Paddle | undefined> | null = null;
-
-function loadPaddle() {
-  if (!paddlePromise) {
-    paddlePromise = initializePaddle({
-      token: paddleClientToken,
-      environment: paddleEnvironment,
-    });
-  }
-  return paddlePromise;
-}
+import { isPaddleConfigured } from "@/lib/paddle";
+import { loadPaddle } from "@/lib/paddle-browser";
 
 export default function PaddleCheckoutButton({
   priceId,
   discountCode,
+  customerEmail,
+  paddleCustomerId,
   className,
   children,
 }: {
   priceId: string;
   discountCode?: string;
+  customerEmail?: string;
+  paddleCustomerId?: string;
   className: string;
   children: ReactNode;
 }) {
@@ -36,19 +24,19 @@ export default function PaddleCheckoutButton({
 
   useEffect(() => {
     if (!isPaddleConfigured) return;
-    loadPaddle()
+    loadPaddle(paddleCustomerId)
       .then((paddle) => {
         if (paddle) setReady(true);
       })
       .catch(() => {
         setError("לא ניתן לפתוח את הקופה כרגע");
       });
-  }, []);
+  }, [paddleCustomerId]);
 
   async function openCheckout() {
     setError("");
     try {
-      const paddle = await loadPaddle();
+      const paddle = await loadPaddle(paddleCustomerId);
       if (!paddle) {
         setError("לא ניתן לפתוח את הקופה כרגע");
         return;
@@ -56,9 +44,11 @@ export default function PaddleCheckoutButton({
       paddle.Checkout.open({
         items: [{ priceId, quantity: 1 }],
         ...(discountCode ? { discountCode } : {}),
+        ...(customerEmail ? { customer: { email: customerEmail } } : {}),
         settings: {
+          displayMode: "overlay",
           variant: "one-page",
-          successUrl: `${window.location.origin}/checkout/success`,
+          successUrl: `${window.location.origin}/welcome`,
         },
       });
     } catch {
@@ -68,7 +58,7 @@ export default function PaddleCheckoutButton({
 
   if (!isPaddleConfigured) {
     return (
-      <a href="/signup" className={className}>
+      <a href="/prices" className={className}>
         {children}
       </a>
     );

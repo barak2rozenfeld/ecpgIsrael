@@ -87,7 +87,7 @@ export default function CouponBox({
       )}
       {applied && !error && (
         <p id={statusId} role="status" className="mt-3 text-sm font-semibold text-emerald-800">
-          הקוד נקלט. {applied.summary} ההטבה תופעל בקופה כשהתשלום יחובר.
+          הקוד נקלט. {applied.summary} ההטבה תופעל בקופה.
         </p>
       )}
     </form>

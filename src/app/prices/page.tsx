@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Background from "@/components/Background";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import Pricing from "@/components/Pricing";
+import PricingSection from "@/components/PricingSection";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -19,7 +19,7 @@ export default function PricesPage() {
         <h1 className="mx-auto max-w-6xl px-5 pt-8 text-center text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
           מחירון
         </h1>
-        <Pricing />
+        <PricingSection />
       </main>
       <Footer />
     </>

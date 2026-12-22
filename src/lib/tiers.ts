@@ -1,26 +1,33 @@
 import { orgEmailLink, whatsappLink } from "@/lib/site";
+import { isSandbox } from "@/lib/paddle";
 
 /**
  * Paid pricing tiers.
- * Prices are placeholders — edit `price` / `period` freely.
- * `paddlePriceId` is the live Paddle monthly price for that plan.
+ * Live and sandbox both show the Hebrew ILS catalog.
+ * Price IDs stay environment-specific and must never be mixed.
  */
+export type BillingPeriod = "month" | "year";
+
 export type PricingTier = {
-  id: "basic" | "guide" | "org";
+  id: string;
   name: string;
   tagline: string;
   price: string;
   period: string;
+  yearlyPrice?: string;
+  yearlyPeriod?: string;
   highlighted?: boolean;
   badge?: string;
   features: string[];
   cta: { label: string; href: string };
   secondaryCta?: { label: string; href: string };
   paddlePriceId?: string;
+  paddleYearlyPriceId?: string;
+  trialDays?: number;
 };
 
-export const tiers: PricingTier[] = [
-  {
+const hebrewPlanCopy = {
+  basic: {
     id: "basic",
     name: "בסיסי",
     tagline: "למילוי דוח הדרכה שוטף",
@@ -33,9 +40,8 @@ export const tiers: PricingTier[] = [
       "מדריך אחד",
     ],
     cta: { label: "הצטרפו למסלול בסיסי", href: "/signup" },
-    paddlePriceId: "pri_01mafmrqrje4dhx9kxegaf3tg4",
   },
-  {
+  guide: {
     id: "guide",
     name: "מקצועי",
     tagline: "לעבודה מלאה בשטח",
@@ -52,9 +58,8 @@ export const tiers: PricingTier[] = [
       "מיתוג אישי על הדוח",
     ],
     cta: { label: "הצטרפו למסלול מקצועי", href: "/signup" },
-    paddlePriceId: "pri_01mafmrr0qxc6rw4385rta9pac",
   },
-  {
+  org: {
     id: "org",
     name: "ארגוני",
     tagline: "למעונות, רשתות ורשויות",
@@ -72,4 +77,47 @@ export const tiers: PricingTier[] = [
       ? { label: "או בוואטסאפ", href: whatsappLink }
       : undefined,
   },
+} as const;
+
+export const liveTiers: PricingTier[] = [
+  {
+    ...hebrewPlanCopy.basic,
+    features: [...hebrewPlanCopy.basic.features],
+    paddlePriceId: "pri_01mafmrqrje4dhx9kxegaf3tg4",
+  },
+  {
+    ...hebrewPlanCopy.guide,
+    features: [...hebrewPlanCopy.guide.features],
+    paddlePriceId: "pri_01mafmrr0qxc6rw4385rta9pac",
+  },
+  {
+    ...hebrewPlanCopy.org,
+    features: [...hebrewPlanCopy.org.features],
+  },
 ];
+
+export const sandboxTiers: PricingTier[] = [
+  {
+    ...hebrewPlanCopy.basic,
+    features: [...hebrewPlanCopy.basic.features],
+    paddlePriceId: "pri_01maftwc86d5avy27xdtt8bptv",
+  },
+  {
+    ...hebrewPlanCopy.guide,
+    features: [...hebrewPlanCopy.guide.features],
+    paddlePriceId: "pri_01maftwcr6dta4t4whsy6ajtr1",
+  },
+  {
+    ...hebrewPlanCopy.org,
+    features: [...hebrewPlanCopy.org.features],
+  },
+];
+
+export const tiers: PricingTier[] = isSandbox ? sandboxTiers : liveTiers;
+
+export function tierPriceId(tier: PricingTier, period: BillingPeriod) {
+  if (period === "year" && tier.paddleYearlyPriceId) {
+    return tier.paddleYearlyPriceId;
+  }
+  return tier.paddlePriceId;
+}

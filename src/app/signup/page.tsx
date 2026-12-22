@@ -22,6 +22,13 @@ export default function SignupPage() {
         <Suspense fallback={null}>
           <SignupCouponNote />
         </Suspense>
+        <p className="mx-auto mb-2 max-w-md px-5 text-center text-sm text-slate-700">
+          עוד לא שילמתן?{" "}
+          <Link href="/prices" className="font-semibold text-violet-800 underline-offset-2 hover:underline">
+            קודם בוחרים מסלול במחירון
+          </Link>
+          .
+        </p>
         <AuthForm mode="signup" />
       </main>
       <Footer />

@@ -112,3 +112,5 @@ create policy "orgs_select_member" on public.orgs
       where p.id = auth.uid() and p.org_id = orgs.id
     )
   );
+
+-- Paddle fulfillment tables live in paddle.sql (customers, subscriptions).

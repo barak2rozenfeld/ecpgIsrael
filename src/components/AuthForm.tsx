@@ -44,17 +44,26 @@ export default function AuthForm({ mode }: { mode: Mode }) {
       const supabase = createClient();
 
       if (isSignup) {
-        const { error } = await supabase.auth.signUp({
-          email: email.trim(),
-          password,
-          options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback`,
-            data: { full_name: fullName.trim() },
-          },
+        const response = await fetch("/api/auth/signup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: email.trim(),
+            password,
+            fullName: fullName.trim(),
+          }),
         });
-        if (error) throw error;
+        const data = (await response.json()) as {
+          ok?: boolean;
+          error?: string;
+          message?: string;
+        };
+        if (!response.ok || !data.ok) {
+          throw new Error(data.error || "signup failed");
+        }
         setInfo(
-          "נשלח אליך מייל אימות. אשרי אותו כדי להשלים את ההרשמה."
+          data.message ||
+            "נשלח אליך מייל אימות. אשרי אותו כדי להשלים את ההרשמה."
         );
       } else {
         const { error } = await supabase.auth.signInWithPassword({
@@ -94,11 +103,11 @@ export default function AuthForm({ mode }: { mode: Mode }) {
             </svg>
           </span>
           <h1 className="mt-5 text-2xl font-extrabold text-slate-900">
-            {isSignup ? "הרשמה לטופס התיעוד" : "התחברות"}
+            {isSignup ? "הרשמה אחרי תשלום" : "התחברות"}
           </h1>
           <p className="mt-2 text-sm text-slate-700">
             {isSignup
-              ? "פתחי חשבון ותתחילי להפיק דוחות בדקות"
+              ? "ההרשמה פתוחה רק אחרי תשלום, עם אותו אימייל שבו שילמתן."
               : "ברוכה השבה — התחברי כדי להמשיך"}
           </p>
         </div>
@@ -185,6 +194,17 @@ export default function AuthForm({ mode }: { mode: Mode }) {
             </div>
           </div>
 
+          {!isSignup ? (
+            <p className="text-left text-sm">
+              <Link
+                href="/forgot-password"
+                className="font-semibold text-violet-800 underline-offset-2 hover:underline"
+              >
+                שכחתי סיסמה
+              </Link>
+            </p>
+          ) : null}
+
           {error && (
             <p id={errorId} role="alert" className="rounded-xl bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-800">
               {error}
@@ -215,9 +235,13 @@ export default function AuthForm({ mode }: { mode: Mode }) {
             </>
           ) : (
             <>
-              עדיין אין לך חשבון?{" "}
+              עדיין אין לך חשבון? קודם{" "}
+              <Link href="/prices" className="font-semibold text-violet-800 underline-offset-2 hover:underline">
+                בוחרים מסלול
+              </Link>
+              , ואחרי התשלום{" "}
               <Link href="/signup" className="font-semibold text-violet-800 underline-offset-2 hover:underline">
-                הרשמה
+                נרשמים
               </Link>
             </>
           )}

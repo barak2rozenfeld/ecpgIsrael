@@ -1,15 +1,15 @@
 "use client";
 
-import { initializePaddle } from "@paddle/paddle-js";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import {
-  isPaddleConfigured,
-  paddleClientToken,
-  paddleEnvironment,
-} from "@/lib/paddle";
+import { isPaddleConfigured, isSandbox } from "@/lib/paddle";
+import { loadPaddle } from "@/lib/paddle-browser";
 
-export default function PayCheckout() {
+export default function PayCheckout({
+  paddleCustomerId,
+}: {
+  paddleCustomerId?: string;
+}) {
   const params = useSearchParams();
   const [message, setMessage] = useState("פותחים את הקופה…");
 
@@ -24,10 +24,7 @@ export default function PayCheckout() {
       return;
     }
 
-    initializePaddle({
-      token: paddleClientToken,
-      environment: paddleEnvironment,
-    })
+    loadPaddle(paddleCustomerId)
       .then((paddle) => {
         if (!paddle) {
           setMessage("לא ניתן לפתוח את הקופה כרגע.");
@@ -36,8 +33,9 @@ export default function PayCheckout() {
         paddle.Checkout.open({
           transactionId,
           settings: {
+            displayMode: "overlay",
             variant: "one-page",
-            successUrl: `${window.location.origin}/checkout/success`,
+            successUrl: `${window.location.origin}/welcome`,
           },
         });
         setMessage("הקופה נפתחה. אם החלון לא מופיע, רעננו את הדף.");
@@ -45,11 +43,16 @@ export default function PayCheckout() {
       .catch(() => {
         setMessage("לא ניתן לפתוח את הקופה כרגע.");
       });
-  }, [params]);
+  }, [params, paddleCustomerId]);
 
   return (
     <div className="rounded-[2rem] border border-white/80 bg-white/85 p-8 text-center shadow-xl shadow-violet-900/5">
       <h1 className="text-3xl font-extrabold text-slate-900">תשלום</h1>
+      {isSandbox ? (
+        <p className="mt-3 text-sm font-semibold text-amber-800">
+          סביבת בדיקה של Paddle (Sandbox). אין חיוב אמיתי.
+        </p>
+      ) : null}
       <p className="mt-4 text-slate-700">{message}</p>
     </div>
   );
