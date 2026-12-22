@@ -3,7 +3,7 @@ import { orgEmailLink, whatsappLink } from "@/lib/site";
 /**
  * Paid pricing tiers.
  * Prices are placeholders — edit `price` / `period` freely.
- * `paddlePriceId` will be filled per tier once Paddle products exist.
+ * `paddlePriceId` is the live Paddle monthly price for that plan.
  */
 export type PricingTier = {
   id: "basic" | "guide" | "org";
@@ -33,6 +33,7 @@ export const tiers: PricingTier[] = [
       "מדריך אחד",
     ],
     cta: { label: "הצטרפו למסלול בסיסי", href: "/signup" },
+    paddlePriceId: "pri_01mafmrqrje4dhx9kxegaf3tg4",
   },
   {
     id: "guide",
@@ -51,6 +52,7 @@ export const tiers: PricingTier[] = [
       "מיתוג אישי על הדוח",
     ],
     cta: { label: "הצטרפו למסלול מקצועי", href: "/signup" },
+    paddlePriceId: "pri_01mafmrr0qxc6rw4385rta9pac",
   },
   {
     id: "org",
