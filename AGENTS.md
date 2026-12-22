@@ -1,8 +1,8 @@
 # דוח הדרכה
 
-Git saves are handled by `.cursor/skills/git-commit/SKILL.md`.
+Git and GitHub updates are handled by `.cursor/skills/git-commit/SKILL.md`.
 Never commit `.env.local`, passwords, or API keys.
-Save locally by default. Push only when asked.
+After finished work, commit and push to `origin/master` so GitHub stays current.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

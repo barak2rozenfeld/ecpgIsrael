@@ -1,42 +1,46 @@
 ---
 name: git-commit
-description: Handles every git save for this project. Use when committing, staging, pushing, checking git status, connecting the repo, or when any finished change should be saved locally.
+description: Keeps GitHub updated for this project. Use when committing, staging, pushing, checking git status, connecting the repo, or when any finished change should be saved and published to GitHub.
 ---
 
-# Git commit agent
+# GitHub sync agent
 
-This skill owns every git save in `retzef`. The site name is **דוח הדרכה**.
+This skill owns every git save and every GitHub update in `retzef`. The site name is **דוח הדרכה**. The remote is `origin` at `https://github.com/barak2rozenfeld/ecpgIsrael.git`, branch `master`.
+
+## Job
+
+Keep GitHub current. After finished work, commit locally and push to `origin/master` so Vercel can deploy the same code.
 
 ## When to run
 
-Run this skill after a finished piece of work, and whenever the user asks to save, commit, or connect git.
+Run this skill after a finished piece of work, and whenever the user asks to save, commit, push, or connect git.
 
-Save locally by default. Push only when the user explicitly asks to upload or push.
-
-## Never commit
+## Never commit or push
 
 - `.env.local` and any other `.env*` file except `.env.local.example`
 - Passwords, API keys, service-role keys, Paddle secrets, webhook secrets
 - `node_modules`, `.next`, and other generated folders already covered by `.gitignore`
 - Temporary login files such as `.admin-login.tmp`
 
-If a secret would be staged, stop and leave it unstaged.
+If a secret would be staged, stop and leave it unstaged. Do not push.
 
-## Commit steps
+## Sync steps
 
 1. Run `git status`, `git diff`, and `git log -5 --oneline`.
 2. Review staged and unstaged files. Keep secrets out.
 3. Stage only the relevant files.
 4. Commit with a 1-2 sentence message that says why the change exists.
-5. Run `git status` again and confirm the save.
+5. Push `master` to `origin`.
+6. Run `git status` again and confirm the branch matches `origin/master`.
 
 On Windows PowerShell, pass the message with a here-string:
 
 ```powershell
 git commit -m @"
-Save the finished site work locally.
+Save the finished site work and publish it to GitHub.
 
 "@
+git push origin master
 ```
 
 ## Safety
@@ -46,3 +50,4 @@ Save the finished site work locally.
 - Do not force-push.
 - Do not amend unless the user asked and the last commit is yours and unpushed.
 - If a hook rejects the commit, fix the problem and create a new commit.
+- If push is rejected, fetch, inspect, and report. Do not overwrite remote history.
