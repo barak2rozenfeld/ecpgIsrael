@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import CouponBox from "@/components/CouponBox";
+import PaddleCheckoutButton from "@/components/PaddleCheckoutButton";
 import Reveal from "@/components/Reveal";
 import {
   professionalIntroCoupon,
@@ -180,16 +181,32 @@ export default function Pricing() {
                   ))}
                 </ul>
 
-                <PlanLink
-                  href={href}
-                  className={`mt-8 rounded-full px-6 py-3.5 text-center text-base font-bold transition-transform hover:scale-[1.03] ${
-                    t.highlighted
-                      ? "bg-white text-violet-700 shadow-xl"
-                      : "gradient-bg text-white shadow-lg shadow-violet-500/30"
-                  }`}
-                >
-                  {t.cta.label}
-                </PlanLink>
+                {t.paddlePriceId ? (
+                  <div className="mt-8">
+                    <PaddleCheckoutButton
+                      priceId={t.paddlePriceId}
+                      discountCode={showIntro && coupon ? coupon.code : undefined}
+                      className={`block rounded-full px-6 py-3.5 text-center text-base font-bold transition-transform hover:scale-[1.03] ${
+                        t.highlighted
+                          ? "bg-white text-violet-700 shadow-xl"
+                          : "gradient-bg text-white shadow-lg shadow-violet-500/30"
+                      }`}
+                    >
+                      {t.cta.label}
+                    </PaddleCheckoutButton>
+                  </div>
+                ) : (
+                  <PlanLink
+                    href={href}
+                    className={`mt-8 rounded-full px-6 py-3.5 text-center text-base font-bold transition-transform hover:scale-[1.03] ${
+                      t.highlighted
+                        ? "bg-white text-violet-700 shadow-xl"
+                        : "gradient-bg text-white shadow-lg shadow-violet-500/30"
+                    }`}
+                  >
+                    {t.cta.label}
+                  </PlanLink>
+                )}
                 {t.secondaryCta && (
                   <PlanLink
                     href={t.secondaryCta.href}

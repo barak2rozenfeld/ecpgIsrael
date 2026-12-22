@@ -39,7 +39,7 @@ export default function SignupCouponNote() {
       role="status"
       className="mx-auto mb-4 max-w-md rounded-xl bg-emerald-50 px-4 py-3 text-center text-sm font-semibold text-emerald-800"
     >
-      קוד {coupon.code} נקלט. {coupon.summary} ההטבה תופעל בקופה כשהתשלום יחובר.
+      קוד {coupon.code} נקלט. {coupon.summary}
     </p>
   );
 }
