@@ -1,10 +1,12 @@
+import { orgEmailLink, whatsappLink } from "@/lib/site";
+
 /**
- * Pricing tiers for רצף.
+ * Paid pricing tiers.
  * Prices are placeholders — edit `price` / `period` freely.
  * `paddlePriceId` will be filled per tier once Paddle products exist.
  */
 export type PricingTier = {
-  id: "free" | "guide" | "org";
+  id: "basic" | "guide" | "org";
   name: string;
   tagline: string;
   price: string;
@@ -13,55 +15,59 @@ export type PricingTier = {
   badge?: string;
   features: string[];
   cta: { label: string; href: string };
+  secondaryCta?: { label: string; href: string };
   paddlePriceId?: string;
 };
 
 export const tiers: PricingTier[] = [
   {
-    id: "free",
-    name: "חינם",
-    tagline: "להתנסות ולהכיר",
-    price: "₪0",
-    period: "לתמיד",
+    id: "basic",
+    name: "בסיסי",
+    tagline: "למילוי דוח הדרכה שוטף",
+    price: "₪29",
+    period: "לחודש",
     features: [
-      "עד 3 דוחות בחודש",
+      "מילוי דוח הדרכה",
       "הפקת PDF מעוצב",
       "שיתוף בוואטסאפ",
-      "תבנית דוח הדרכה",
+      "מדריך אחד",
     ],
-    cta: { label: "התחילו בחינם", href: "/signup" },
+    cta: { label: "הצטרפו למסלול בסיסי", href: "/signup" },
   },
   {
     id: "guide",
-    name: "מדריכה",
-    tagline: "לעבודה שוטפת בשטח",
+    name: "מקצועי",
+    tagline: "לעבודה מלאה בשטח",
     price: "₪39",
     period: "לחודש",
     highlighted: true,
     badge: "הכי פופולרי",
     features: [
+      "כל מה שבמסלול בסיסי",
       "דוחות ללא הגבלה",
       "היסטוריית דוחות ושמירה בענן",
-      "פרופילי מעונות שמורים (מילוי אוטומטי)",
+      "פרופילי מעונות שמורים",
       "המשך מהביקור הקודם",
       "מיתוג אישי על הדוח",
-      "גיבוי ושחזור בכל מכשיר",
     ],
-    cta: { label: "שדרגו למדריכה", href: "/signup" },
+    cta: { label: "הצטרפו למסלול מקצועי", href: "/signup" },
   },
   {
     id: "org",
-    name: "ארגון",
+    name: "ארגוני",
     tagline: "למעונות, רשתות ורשויות",
     price: "בהתאמה",
-    period: "לפי מספר מדריכות",
+    period: "לפי מספר מדריכים",
     features: [
-      "כל מה שבמסלול מדריכה",
-      "ניהול מספר מדריכות",
+      "כל מה שבמסלול מקצועי",
+      "ניהול מספר מדריכים",
       "לוח בקרה ארגוני",
-      "הרשאות מנהלת והזמנת צוות",
-      "תמיכה ייעודית",
+      "הרשאות והזמנת צוות",
+      "יצירת קשר ישירה",
     ],
-    cta: { label: "דברו איתנו", href: "/signup" },
+    cta: { label: "שלחו מייל", href: orgEmailLink },
+    secondaryCta: whatsappLink
+      ? { label: "או בוואטסאפ", href: whatsappLink }
+      : undefined,
   },
 ];

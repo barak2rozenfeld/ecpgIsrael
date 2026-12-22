@@ -4,8 +4,8 @@ import { forwardRef, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Background from "@/components/Background";
+import Footer from "@/components/Footer";
 import Logo from "@/components/Logo";
-import { site } from "@/lib/site";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
 
@@ -23,11 +23,11 @@ type Row = {
 };
 
 const rows: Row[] = [
-  { key: "manager", label: "מנהלת", color: "#7c3aed", bg: "#f3e8ff", staff: false },
+  { key: "manager", label: "מנהלת", color: "#6d28d9", bg: "#f3e8ff", staff: false },
   { key: "infants", label: "תינוקות", color: "#1e40af", bg: "#dbeafe", staff: true },
-  { key: "toddlers", label: "פעוטות", color: "#059669", bg: "#d1fae5", staff: true },
-  { key: "olders", label: "בוגרים", color: "#d97706", bg: "#fef3c7", staff: true },
-  { key: "mixed", label: "מעורבת", color: "#db2777", bg: "#fce7f3", staff: true },
+  { key: "toddlers", label: "פעוטות", color: "#065f46", bg: "#d1fae5", staff: true },
+  { key: "olders", label: "בוגרים", color: "#92400e", bg: "#fef3c7", staff: true },
+  { key: "mixed", label: "מעורבת", color: "#9d174d", bg: "#fce7f3", staff: true },
 ];
 
 const COLS = ["DuringWork", "Reflective", "Operational"] as const;
@@ -114,21 +114,26 @@ export default function ReportPage() {
     <>
       <Background />
       <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
-        <Link href="/" aria-label="רצף — דף הבית">
+        <Link href="/" aria-label="דוח הדרכה — דף הבית">
           <Logo />
         </Link>
         {authed && (
           <button
+            type="button"
             onClick={logout}
-            className="rounded-full border border-violet-200 bg-white/70 px-4 py-2 text-sm font-semibold text-violet-700 transition-colors hover:bg-violet-50"
+            className="rounded-full border border-violet-200 bg-white/70 px-4 py-2 text-sm font-semibold text-violet-800 transition-colors hover:bg-violet-50"
           >
             יציאה
           </button>
         )}
       </header>
 
-      <main className="flex-1">
-        {checking ? null : authed ? (
+      <main id="main" tabIndex={-1} className="flex-1">
+        {checking ? (
+          <p role="status" className="mx-auto max-w-md px-5 py-20 text-center text-sm text-slate-700">
+            טוען את אזור הדוח…
+          </p>
+        ) : authed ? (
           <ReportForm />
         ) : isSupabaseConfigured ? (
           <RedirectToLogin />
@@ -136,6 +141,7 @@ export default function ReportPage() {
           <LoginCard onSuccess={login} />
         )}
       </main>
+      <Footer />
     </>
   );
 }
@@ -146,9 +152,9 @@ function RedirectToLogin() {
     router.replace("/login");
   }, [router]);
   return (
-    <div className="mx-auto max-w-md px-5 py-20 text-center text-sm text-slate-600">
+    <p role="status" className="mx-auto max-w-md px-5 py-20 text-center text-sm text-slate-700">
       מעבירים להתחברות…
-    </div>
+    </p>
   );
 }
 
@@ -181,6 +187,7 @@ function LoginCard({ onSuccess }: { onSuccess: () => void }) {
               strokeLinecap="round"
               strokeLinejoin="round"
               className="h-7 w-7"
+              aria-hidden
             >
               <rect x="4" y="10" width="16" height="11" rx="2" />
               <path d="M8 10V7a4 4 0 0 1 8 0v3" />
@@ -189,52 +196,65 @@ function LoginCard({ onSuccess }: { onSuccess: () => void }) {
           <h1 className="mt-5 text-2xl font-extrabold text-slate-900">
             יצירת דוח הדרכה
           </h1>
-          <p className="mt-2 text-sm text-slate-600">
+          <p className="mt-2 text-sm text-slate-700">
             האזור מוגן — נא להזין פרטי התחברות
           </p>
         </div>
 
         <form onSubmit={submit} className="mt-7 space-y-4">
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-              שם משתמש
+            <label htmlFor="report-username" className="mb-1.5 block text-sm font-semibold text-slate-800">
+              שם משתמש <span aria-hidden="true">*</span>
+              <span className="sr-only"> (חובה)</span>
             </label>
             <input
+              id="report-username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition-colors focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+              className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition-colors focus:border-violet-700 focus:ring-4 focus:ring-violet-200"
               placeholder="הזיני שם משתמש"
+              autoComplete="username"
               required
+              aria-required="true"
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? "report-login-error" : undefined}
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-              סיסמה
+            <label htmlFor="report-password" className="mb-1.5 block text-sm font-semibold text-slate-800">
+              סיסמה <span aria-hidden="true">*</span>
+              <span className="sr-only"> (חובה)</span>
             </label>
             <div className="relative">
               <input
+                id="report-password"
                 type={show ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 pl-11 text-slate-900 outline-none transition-colors focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 pl-11 text-slate-900 outline-none transition-colors focus:border-violet-700 focus:ring-4 focus:ring-violet-200"
                 placeholder="הזיני סיסמה"
+                autoComplete="current-password"
                 required
+                aria-required="true"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "report-login-error" : undefined}
               />
               <button
                 type="button"
                 onClick={() => setShow((v) => !v)}
                 aria-label={show ? "הסתרת סיסמה" : "הצגת סיסמה"}
-                className="absolute inset-y-0 left-0 flex w-11 items-center justify-center text-slate-400 hover:text-violet-600"
+                aria-pressed={show}
+                className="absolute inset-y-0 left-0 flex w-11 items-center justify-center text-slate-600 hover:text-violet-800"
               >
                 {show ? (
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden>
                     <path d="M3 3l18 18" />
                     <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
                     <path d="M9.4 5.1A9 9 0 0 1 21 12a9.7 9.7 0 0 1-2.3 3" />
                     <path d="M6.1 6.1A9.7 9.7 0 0 0 3 12a9 9 0 0 0 12 6.2" />
                   </svg>
                 ) : (
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden>
                     <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
                     <circle cx="12" cy="12" r="3" />
                   </svg>
@@ -244,7 +264,7 @@ function LoginCard({ onSuccess }: { onSuccess: () => void }) {
           </div>
 
           {error && (
-            <p className="rounded-xl bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-600">
+            <p id="report-login-error" role="alert" className="rounded-xl bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-800">
               {error}
             </p>
           )}
@@ -255,7 +275,7 @@ function LoginCard({ onSuccess }: { onSuccess: () => void }) {
           >
             כניסה
           </button>
-          <p className="text-center text-xs text-slate-500">
+          <p className="text-center text-xs text-slate-600">
             האזור מיועד למדריכות חינוכיות
           </p>
         </form>
@@ -268,6 +288,8 @@ function ReportForm() {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [showPreview, setShowPreview] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -329,11 +351,21 @@ function ReportForm() {
     return pdf;
   }
 
-  async function handleDownload() {
-    if (!form.kindergartenName.trim() || !form.instructorName.trim()) {
-      alert("נא למלא לפחות את שם המעון ושם המדריכה");
-      return;
+  function missingRequired(needInstructor: boolean) {
+    if (!form.kindergartenName.trim() || (needInstructor && !form.instructorName.trim())) {
+      setFormError(
+        needInstructor
+          ? "נא למלא לפחות את שם המעון ושם המדריכה"
+          : "נא למלא את שם המעון"
+      );
+      return true;
     }
+    setFormError("");
+    return false;
+  }
+
+  async function handleDownload() {
+    if (missingRequired(true)) return;
     setBusy(true);
     try {
       const pdf = await buildPdf();
@@ -341,17 +373,14 @@ function ReportForm() {
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch (e) {
-      alert("אירעה שגיאה ביצירת ה‑PDF: " + (e as Error).message);
+      setFormError("אירעה שגיאה ביצירת ה‑PDF: " + (e as Error).message);
     } finally {
       setBusy(false);
     }
   }
 
   async function handleShare() {
-    if (!form.kindergartenName.trim()) {
-      alert("נא למלא את שם המעון");
-      return;
-    }
+    if (missingRequired(false)) return;
     setBusy(true);
     try {
       const pdf = await buildPdf();
@@ -377,7 +406,7 @@ function ReportForm() {
         "_blank"
       );
     } catch (e) {
-      alert("אירעה שגיאה בשיתוף: " + (e as Error).message);
+      setFormError("אירעה שגיאה בשיתוף: " + (e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -389,9 +418,15 @@ function ReportForm() {
         <h1 className="text-2xl font-extrabold text-slate-900">
           דוח הדרכה במעון
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-slate-700">
           מלאו את הפרטים ואת טבלת ההדרכה, ואז הפיקו PDF או שתפו בוואטסאפ.
+          שדות המסומנים בכוכבית הם חובה להפקת הדוח.
         </p>
+        {formError && (
+          <p id="report-form-error" role="alert" className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">
+            {formError}
+          </p>
+        )}
 
         {/* Top details */}
         <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -401,6 +436,10 @@ function ReportForm() {
               onChange={(e) => set("kindergartenName", e.target.value)}
               className={inputCls}
               placeholder="לדוגמה: מעון הדקל"
+              required
+              aria-required="true"
+              aria-invalid={Boolean(formError) && !form.kindergartenName.trim()}
+              aria-describedby={formError ? "report-form-error" : undefined}
             />
           </Field>
           <Field label="סמל מעון">
@@ -417,7 +456,7 @@ function ReportForm() {
               className={inputCls}
             />
           </Field>
-          <Field label="תאריך">
+          <Field label="תאריך" hint="יום/חודש/שנה">
             <input
               value={form.reportDate}
               onChange={(e) => set("reportDate", e.target.value)}
@@ -430,6 +469,11 @@ function ReportForm() {
               onChange={(e) => set("instructorName", e.target.value)}
               className={inputCls}
               placeholder="שם מלא"
+              autoComplete="name"
+              required
+              aria-required="true"
+              aria-invalid={Boolean(formError) && !form.instructorName.trim()}
+              aria-describedby={formError ? "report-form-error" : undefined}
             />
           </Field>
         </div>
@@ -447,12 +491,15 @@ function ReportForm() {
                   {r.label}
                 </h3>
                 {r.staff && (
-                  <input
-                    value={form[`${r.key}Staff`] ?? ""}
-                    onChange={(e) => set(`${r.key}Staff`, e.target.value)}
-                    className="w-48 rounded-lg border border-white bg-white/80 px-3 py-1.5 text-sm text-slate-700 outline-none focus:border-violet-400"
-                    placeholder="שמות הצוות"
-                  />
+                  <label className="block">
+                    <span className="sr-only">שמות הצוות — {r.label}</span>
+                    <input
+                      value={form[`${r.key}Staff`] ?? ""}
+                      onChange={(e) => set(`${r.key}Staff`, e.target.value)}
+                      className="w-48 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 outline-none focus:border-violet-700 focus:ring-4 focus:ring-violet-200"
+                      placeholder="שמות הצוות"
+                    />
+                  </label>
                 )}
               </div>
               <div className="mt-4 grid gap-3 md:grid-cols-3">
@@ -492,13 +539,15 @@ function ReportForm() {
         {/* Actions */}
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
           <button
+            type="button"
             onClick={handleShare}
             disabled={busy}
-            className="flex-1 rounded-xl bg-emerald-500 px-5 py-3.5 text-base font-bold text-white shadow-lg shadow-emerald-500/30 transition-transform hover:scale-[1.02] disabled:opacity-60"
+            className="flex-1 rounded-xl bg-emerald-800 px-5 py-3.5 text-base font-bold text-white shadow-lg shadow-emerald-800/30 transition-transform hover:scale-[1.02] disabled:opacity-60"
           >
             {busy ? "מכין…" : "שיתוף בוואטסאפ"}
           </button>
           <button
+            type="button"
             onClick={handleDownload}
             disabled={busy}
             className="flex-1 rounded-xl gradient-bg px-5 py-3.5 text-base font-bold text-white shadow-lg shadow-violet-500/30 transition-transform hover:scale-[1.02] disabled:opacity-60"
@@ -506,14 +555,51 @@ function ReportForm() {
             {busy ? "מכין…" : "הורדת PDF"}
           </button>
         </div>
+        <button
+          type="button"
+          onClick={() => setShowPreview((v) => !v)}
+          aria-expanded={showPreview}
+          aria-controls="report-text-preview"
+          className="mt-3 w-full rounded-xl border border-violet-300 bg-white px-5 py-3 text-base font-bold text-violet-800 transition-colors hover:bg-violet-50"
+        >
+          {showPreview ? "הסתרת תצוגת טקסט" : "תצוגת טקסט להדפסה"}
+        </button>
+        <p className="mt-2 text-sm text-slate-600">
+          קובץ ה־PDF מופק כתמונה. תצוגת הטקסט מאפשרת לקרוא ולהדפיס את הדוח בלי תלות בקובץ המעוצב.
+        </p>
+        {busy && (
+          <p role="status" className="mt-4 text-center text-sm font-semibold text-slate-700">
+            מכינים את הדוח…
+          </p>
+        )}
         {saved && (
-          <p className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-center text-sm font-semibold text-emerald-700">
-            ✓ הדוח הופק והורד בהצלחה
+          <p role="status" className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-center text-sm font-semibold text-emerald-800">
+            הדוח הופק והורד בהצלחה
           </p>
         )}
       </div>
 
-      {/* Off-screen printable document */}
+      {showPreview && (
+        <section
+          id="report-text-preview"
+          className="mt-6 overflow-x-auto rounded-[2rem] border border-slate-200 bg-white p-4 shadow-lg"
+          aria-label="תצוגת טקסט של דוח ההדרכה"
+        >
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-bold text-slate-900">תצוגת טקסט של הדוח</h2>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="rounded-full border border-violet-300 px-4 py-2 text-sm font-bold text-violet-800 hover:bg-violet-50"
+            >
+              הדפסה
+            </button>
+          </div>
+          <ReportDocument form={form} />
+        </section>
+      )}
+
+      {/* Off-screen printable document used to generate the PDF image */}
       <div
         aria-hidden
         style={{
@@ -530,22 +616,26 @@ function ReportForm() {
 }
 
 const inputCls =
-  "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition-colors focus:border-violet-400 focus:ring-4 focus:ring-violet-100";
+  "w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition-colors focus:border-violet-700 focus:ring-4 focus:ring-violet-200";
 
 function Field({
   label,
   required,
+  hint,
   children,
 }: {
   label: string;
   required?: boolean;
+  hint?: string;
   children: React.ReactNode;
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-sm font-semibold text-slate-700">
-        {label} {required && <span className="text-rose-500">*</span>}
+      <span className="mb-1.5 block text-sm font-semibold text-slate-800">
+        {label} {required && <span aria-hidden="true" className="text-rose-700">*</span>}
+        {required && <span className="sr-only"> (חובה)</span>}
       </span>
+      {hint && <span className="mb-1.5 block text-xs text-slate-600">{hint}</span>}
       {children}
     </label>
   );
@@ -562,14 +652,14 @@ function RowCell({
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-xs font-semibold text-slate-500">
+      <span className="mb-1 block text-xs font-semibold text-slate-700">
         {label}
       </span>
       <textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
         rows={3}
-        className="w-full rounded-lg border border-white bg-white/90 px-3 py-2 text-sm text-slate-800 outline-none focus:border-violet-400"
+        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-violet-700 focus:ring-4 focus:ring-violet-200"
       />
     </label>
   );
@@ -614,8 +704,8 @@ const ReportDocument = forwardRef<HTMLDivElement, { form: FormState }>(
           >
             דוח הדרכה במעון
           </div>
-          <div style={{ fontSize: "15px", color: "#64748b", marginTop: "4px" }}>
-            הופק באמצעות {site.name}
+          <div style={{ fontSize: "15px", color: "#475569", marginTop: "4px" }}>
+            הופק מטופס התיעוד
           </div>
         </div>
 
@@ -645,7 +735,7 @@ const ReportDocument = forwardRef<HTMLDivElement, { form: FormState }>(
           }}
         >
           <thead>
-            <tr style={{ background: "#7c3aed" }}>
+            <tr style={{ background: "#6d28d9" }}>
               <th style={th}>כיתות / סוג ההדרכה</th>
               <th style={th}>הדרכה תוך כדי עבודה</th>
               <th style={th}>הדרכה רפלקטיבית</th>
@@ -661,7 +751,7 @@ const ReportDocument = forwardRef<HTMLDivElement, { form: FormState }>(
                     <div
                       style={{
                         fontSize: "11px",
-                        color: "#64748b",
+                        color: "#475569",
                         fontWeight: 400,
                         marginTop: "4px",
                       }}
@@ -716,12 +806,12 @@ const ReportDocument = forwardRef<HTMLDivElement, { form: FormState }>(
             marginTop: "36px",
             textAlign: "center",
             fontSize: "11px",
-            color: "#94a3b8",
+            color: "#475569",
             borderTop: "1px solid #e2e8f0",
             paddingTop: "18px",
           }}
         >
-          נוצר באמצעות {site.name} · {new Date().toLocaleDateString("he-IL")}
+          נוצר מטופס התיעוד · {new Date().toLocaleDateString("he-IL")}
         </div>
       </div>
     );
@@ -731,7 +821,7 @@ const ReportDocument = forwardRef<HTMLDivElement, { form: FormState }>(
 function LineItem({ label, value }: { label: string; value: string }) {
   return (
     <div style={{ margin: "8px 0" }}>
-      <strong style={{ color: "#6d28d9" }}>{label}:</strong> {value}
+      <strong style={{ color: "#5b21b6" }}>{label}:</strong> {value}
     </div>
   );
 }

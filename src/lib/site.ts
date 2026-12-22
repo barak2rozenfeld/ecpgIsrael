@@ -1,13 +1,15 @@
 export const site = {
-  name: "רצף",
-  tagline: "דוחות הדרכה למדריכות הגיל הרך",
+  name: "דוח הדרכה",
+  tagline: "טופס תיעוד למדריכות הגיל הרך",
   description:
-    "רצף הוא הכלי הכי פשוט למדריכות חינוכיות ליצור דוח הדרכה מקצועי בעברית, להפיק PDF מעוצב ולשתף בוואטסאפ — בדקות.",
-  // פרטי הקשר — יש להחליף בערכים אמיתיים
-  email: "", // לדוגמה: hello@retzef.co.il
-  phone: "", // לדוגמה: 050-0000000
-  whatsapp: "", // מספר בפורמט בינלאומי בלי + או 0, לדוגמה: 9725XXXXXXXX
+    "טופס תיעוד למדריכות חינוכיות: ממלאים את דוח ההדרכה בעברית, מפיקים PDF מעוצב ומשתפים בוואטסאפ — בדקות.",
+  email: "ecpg.israel@gmail.com",
+  phone: "053-531-6043",
+  whatsapp: "972535316043",
 };
 
 export const whatsappLink = site.whatsapp ? `https://wa.me/${site.whatsapp}` : "";
+export const orgEmailLink = site.email
+  ? `mailto:${site.email}?subject=${encodeURIComponent("פנייה למסלול ארגוני — דוח הדרכה")}`
+  : "";
 export const hasContact = Boolean(site.email || site.phone || site.whatsapp);

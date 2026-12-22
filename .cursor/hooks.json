@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeShellExecution": [
+      {
+        "command": "node .cursor/hooks/guard-git-secrets.js",
+        "matcher": "git (add|commit|push)",
+        "failClosed": true
+      }
+    ]
+  }
+}

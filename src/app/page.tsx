@@ -15,6 +15,7 @@ function Icon({ path }: { path: React.ReactNode }) {
       strokeLinecap="round"
       strokeLinejoin="round"
       className="h-6 w-6"
+      aria-hidden
     >
       {path}
     </svg>
@@ -88,7 +89,7 @@ export default function Home() {
       <Background />
       <Navbar />
 
-      <main className="flex-1">
+      <main id="main" tabIndex={-1} className="flex-1">
         {/* Hero */}
         <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pt-14 pb-20 lg:grid-cols-2 lg:pt-20">
           <Reveal>
@@ -102,8 +103,8 @@ export default function Home() {
                 <br />
                 <span className="gradient-text">בעברית, בדקות.</span>
               </h1>
-              <p className="mt-6 max-w-lg text-lg leading-8 text-slate-600">
-                רצף הוא הכלי שמלווה את המדריכות החינוכיות: ממלאים טופס פשוט,
+              <p className="mt-6 max-w-lg text-lg leading-8 text-slate-700">
+                טופס תיעוד למדריכות החינוכיות: ממלאים את דוח ההדרכה,
                 מפיקים PDF מעוצב ומשתפים בוואטסאפ — בלי ניירת ובלי כאב ראש.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
@@ -135,7 +136,7 @@ export default function Home() {
               <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
                 כל מה שצריך כדי לסיים דוח במהירות
               </h2>
-              <p className="mx-auto mt-4 max-w-2xl text-lg text-slate-600">
+              <p className="mx-auto mt-4 max-w-2xl text-lg text-slate-700">
                 בנוי במיוחד לעבודה של מדריכות בשטח — פשוט, מהיר ובעברית.
               </p>
             </div>
@@ -151,7 +152,7 @@ export default function Home() {
                   <h3 className="mt-5 text-lg font-bold text-slate-900">
                     {f.title}
                   </h3>
-                  <p className="mt-2 text-sm leading-6 text-slate-600">
+                  <p className="mt-2 text-sm leading-6 text-slate-700">
                     {f.text}
                   </p>
                 </div>
@@ -179,7 +180,7 @@ export default function Home() {
                   <h3 className="mt-5 text-xl font-bold text-slate-900">
                     {s.title}
                   </h3>
-                  <p className="mt-2 text-base leading-7 text-slate-600">
+                  <p className="mt-2 text-base leading-7 text-slate-700">
                     {s.text}
                   </p>
                 </div>
@@ -201,7 +202,7 @@ export default function Home() {
                 מוכנות ליצור את הדוח הראשון?
               </h2>
               <p className="relative mx-auto mt-4 max-w-xl text-lg text-white/90">
-                בלי התקנות, בלי עלות להתחיל. נכנסות וממלאות.
+                בוחרות מנוי חודשי, נכנסות וממלאות את דוח ההדרכה.
               </p>
               <Link
                 href="/signup"
@@ -221,7 +222,7 @@ export default function Home() {
 
 function HeroPreview() {
   return (
-    <div className="relative animate-float">
+    <div className="relative animate-float" aria-hidden="true">
       <div className="absolute inset-0 -z-10 translate-x-6 translate-y-6 rounded-[2rem] gradient-bg opacity-20 blur-2xl" />
       <div className="rounded-[2rem] border border-white/80 bg-white/90 p-6 shadow-2xl shadow-violet-900/10 backdrop-blur">
         <div className="flex items-center justify-between">

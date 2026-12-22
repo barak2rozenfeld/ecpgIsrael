@@ -26,6 +26,9 @@ export default function RootLayout({
   return (
     <html lang="he" dir="rtl" className={`${heebo.variable} h-full`}>
       <body className="min-h-full flex flex-col font-sans antialiased text-[color:var(--foreground)]">
+        <a href="#main" className="skip-link">
+          דלגו לתוכן הראשי
+        </a>
         {children}
       </body>
     </html>

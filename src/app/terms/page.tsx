@@ -1,0 +1,158 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import Background from "@/components/Background";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
+import { site } from "@/lib/site";
+
+export const metadata: Metadata = {
+  title: "תנאי שימוש",
+  description: `תנאי השימוש בשירות ${site.name}.`,
+};
+
+export default function TermsPage() {
+  return (
+    <>
+      <Background />
+      <Navbar />
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-3xl flex-1 px-5 py-14">
+        <article className="rounded-[2rem] border border-white/80 bg-white/85 p-8 shadow-xl shadow-violet-900/5 backdrop-blur sm:p-10">
+          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
+            תנאי שימוש
+          </h1>
+          <div className="mt-6 space-y-5 text-[15px] leading-7 text-slate-700">
+            <p>
+              ברוכות הבאות ל־{site.name}. השימוש באתר ובכלי יצירת דוחות
+              ההדרכה מהווה הסכמה לתנאים אלה. אם אינכן מסכימות — אנא הימנעו
+              משימוש בשירות.
+            </p>
+
+            <h2 className="pt-2 text-xl font-bold text-slate-900">
+              מהו השירות
+            </h2>
+            <p>
+              {site.description} השירות מיועד למדריכות חינוכיות ולצוותי
+              הגיל הרך, ומאפשר מילוי טופס דוח, הפקת PDF ושיתוף בוואטסאפ.
+            </p>
+
+            <h2 className="pt-2 text-xl font-bold text-slate-900">חשבון</h2>
+            <p>
+              חלק מהיכולות דורשות הרשמה. אתן אחראיות לשמירת פרטי ההתחברות
+              ולדיוק המידע שאתן מזינות בדוחות. אין להשתמש בשירות באופן לא
+              חוקי או לפגוע באבטחת המערכת.
+            </p>
+
+            <h2 className="pt-2 text-xl font-bold text-slate-900">מנויים ותשלום</h2>
+            <p>
+              כל המסלולים באתר הם מנוי חודשי. המחירים והיקף כל מסלול מוצגים בדף{" "}
+              <Link href="/prices" className="font-semibold text-violet-800 underline-offset-2 hover:underline">
+                המחירון
+              </Link>
+              . מסלול ארגוני נסגר בפנייה ישירה, ולא בהרשמה עצמית. קוד קופון,
+              אם יופעל, חל רק על המסלול והתקופה שצוינו במחירון. כל עוד
+              התשלום באתר אינו פעיל, ההרשמה אינה גובה כסף.
+            </p>
+            <p>
+              כשהתשלום יופעל, תהליך ההזמנה יתבצע באמצעות המשווק המקוון
+              Paddle.com. Paddle.com הוא ה־Merchant of Record לכל ההזמנות,
+              מספק מענה לפניות שירות לקוחות ומטפל בהחזרים על תשלומים שעברו
+              דרכו.
+            </p>
+            <p lang="en" dir="ltr" className="rounded-xl bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">
+              Our order process is conducted by our online reseller Paddle.com.
+              Paddle.com is the Merchant of Record for all our orders. Paddle
+              provides all customer service inquiries and handles returns.
+            </p>
+            <p>
+              פירוט על ביטולים והחזרים נמצא ב־
+              <Link href="/refunds" className="font-semibold text-violet-800 underline-offset-2 hover:underline">
+                מדיניות ההחזרים
+              </Link>
+              . אין במדיניות זו כדי לגרוע מזכויות לפי חוק הגנת הצרכן.
+            </p>
+
+            <h2 className="pt-2 text-xl font-bold text-slate-900">תוכן הדוחות</h2>
+            <p>
+              התוכן שאתן מזינות בדוחות שייך לכן. אתן אחראיות לוודא שאין בו
+              מידע שאסור לפרסם או לשתף, ושאפשרות השיתוף, למשל בוואטסאפ,
+              נעשית ביוזמתכן ובהתאם לדין החל על מידע של קטינים וצוות.
+            </p>
+
+            <h2 className="pt-2 text-xl font-bold text-slate-900">נגישות</h2>
+            <p>
+              פירוט הנגישות באתר, המגבלות הידועות ודרכי הפנייה נמצאים ב־
+              <Link href="/accessibility" className="font-semibold text-violet-800 underline-offset-2 hover:underline">
+                הצהרת הנגישות
+              </Link>
+              .
+            </p>
+
+            <h2 className="pt-2 text-xl font-bold text-slate-900">הגבלת אחריות</h2>
+            <p>
+              השירות מסופק כפי שהוא. איננו מתחייבים לזמינות רציפה ללא תקלות.
+              ככל שהחוק מאפשר, האחריות מוגבלת לסכום ששולם עבור השירות בחודש
+              שקדם לאירוע הרלוונטי. אין בהגבלה זו כדי לגרוע מאחריות שלא ניתן
+              להתנות עליה לפי דין.
+            </p>
+
+            <h2 className="pt-2 text-xl font-bold text-slate-900">פרטיות</h2>
+            <p>
+              השימוש במידע אישי מתואר ב־
+              <Link href="/privacy" className="font-semibold text-violet-800 underline-offset-2 hover:underline">
+                מדיניות הפרטיות
+              </Link>
+              .
+            </p>
+
+            <h2 className="pt-2 text-xl font-bold text-slate-900">פרטי העסק</h2>
+            <p>
+              שם השירות באתר הוא {site.name}. פרטי הקשר לפניות הם המייל
+              והטלפון שמופיעים למטה. שם משפטי, מספר עוסק או חברה וכתובת
+              למשלוח דואר יעודכנו כאן לפני תחילת גבייה באתר.
+            </p>
+
+            <h2 className="pt-2 text-xl font-bold text-slate-900">יצירת קשר</h2>
+            <p>
+              לשאלות בנוגע לתנאים אלה
+              {site.email ? (
+                <>
+                  {" "}
+                  אפשר לפנות ל־{" "}
+                  <a
+                    href={`mailto:${site.email}`}
+                    className="font-semibold text-violet-800 underline-offset-2 hover:underline"
+                    dir="ltr"
+                  >
+                    {site.email}
+                  </a>
+                </>
+              ) : (
+                " אפשר לפנות אלינו דרך פרטי הקשר שבאתר"
+              )}
+              {site.phone ? (
+                <>
+                  {" "}
+                  או בטלפון{" "}
+                  <a
+                    href={`tel:${site.phone.replace(/-/g, "")}`}
+                    className="font-semibold text-violet-800 underline-offset-2 hover:underline"
+                    dir="ltr"
+                  >
+                    {site.phone}
+                  </a>
+                </>
+              ) : null}
+              .
+            </p>
+
+            <p className="pt-2 text-sm text-slate-600">
+              עדכון אחרון: 21 בדצמבר 2026. ייתכן שנעדכן תנאים אלה מעת לעת.
+              שינוי מהותי יפורסם באתר.
+            </p>
+          </div>
+        </article>
+      </main>
+      <Footer />
+    </>
+  );
+}

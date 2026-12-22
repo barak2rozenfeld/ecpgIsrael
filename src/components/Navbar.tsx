@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Logo from "./Logo";
 
 const links = [
@@ -14,6 +14,7 @@ const links = [
 export default function Navbar() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const menuId = useId();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -21,6 +22,15 @@ export default function Navbar() {
     window.addEventListener("scroll", onScroll);
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   return (
     <header className="sticky top-0 z-50">
@@ -31,8 +41,11 @@ export default function Navbar() {
             : "bg-transparent"
         }`}
       >
-        <nav className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5">
-          <Link href="/" aria-label={"רצף — דף הבית"}>
+        <nav
+          aria-label="ניווט ראשי"
+          className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5"
+        >
+          <Link href="/" aria-label="דוח הדרכה — דף הבית">
             <Logo />
           </Link>
 
@@ -41,7 +54,7 @@ export default function Navbar() {
               <Link
                 key={l.href}
                 href={l.href}
-                className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-violet-50 hover:text-violet-700"
+                className="rounded-full px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-800"
               >
                 {l.label}
               </Link>
@@ -57,9 +70,10 @@ export default function Navbar() {
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            aria-label="תפריט"
+            aria-label={open ? "סגירת תפריט" : "פתיחת תפריט"}
             aria-expanded={open}
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-700 transition-colors hover:bg-violet-50 md:hidden"
+            aria-controls={menuId}
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-800 transition-colors hover:bg-violet-50 md:hidden"
           >
             <svg
               viewBox="0 0 24 24"
@@ -68,6 +82,7 @@ export default function Navbar() {
               strokeWidth="2"
               strokeLinecap="round"
               className="h-6 w-6"
+              aria-hidden
             >
               {open ? (
                 <path d="M6 6l12 12M18 6L6 18" />
@@ -79,14 +94,17 @@ export default function Navbar() {
         </nav>
 
         {open && (
-          <div className="border-t border-violet-100 bg-white/95 px-5 py-4 backdrop-blur-xl md:hidden">
+          <div
+            id={menuId}
+            className="border-t border-violet-100 bg-white/95 px-5 py-4 backdrop-blur-xl md:hidden"
+          >
             <div className="flex flex-col gap-1">
               {links.map((l) => (
                 <Link
                   key={l.href}
                   href={l.href}
                   onClick={() => setOpen(false)}
-                  className="rounded-xl px-4 py-3 text-base font-semibold text-slate-700 transition-colors hover:bg-violet-50"
+                  className="rounded-xl px-4 py-3 text-base font-semibold text-slate-800 transition-colors hover:bg-violet-50"
                 >
                   {l.label}
                 </Link>

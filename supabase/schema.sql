@@ -26,7 +26,7 @@ create table if not exists public.orgs (
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   full_name text,
-  tier tier not null default 'free',
+  tier tier not null default 'guide',
   org_id uuid references public.orgs(id) on delete set null,
   role member_role not null default 'guide',
   -- billing linkage (Paddle) for the self-serve "מדריכה" tier

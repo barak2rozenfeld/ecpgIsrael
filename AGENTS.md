@@ -1,3 +1,9 @@
+# דוח הדרכה
+
+Git saves are handled by `.cursor/skills/git-commit/SKILL.md`.
+Never commit `.env.local`, passwords, or API keys.
+Save locally by default. Push only when asked.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

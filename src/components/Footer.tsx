@@ -9,46 +9,61 @@ export default function Footer() {
       <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:grid-cols-2 lg:grid-cols-4">
         <div className="lg:col-span-2">
           <Logo />
-          <p className="mt-4 max-w-sm text-sm leading-6 text-slate-600">
+          <p className="mt-4 max-w-sm text-sm leading-6 text-slate-700">
             {site.description}
           </p>
         </div>
 
-        <div>
-          <h3 className="text-sm font-bold text-slate-900">ניווט</h3>
-          <ul className="mt-4 space-y-2 text-sm text-slate-600">
+        <nav aria-label="ניווט תחתון">
+          <h2 className="text-sm font-bold text-slate-900">ניווט</h2>
+          <ul className="mt-4 space-y-2 text-sm text-slate-700">
             <li>
-              <Link href="/" className="hover:text-violet-700">
+              <Link href="/" className="underline-offset-2 hover:text-violet-800 hover:underline">
                 דף הבית
               </Link>
             </li>
             <li>
-              <Link href="/report" className="hover:text-violet-700">
+              <Link href="/report" className="underline-offset-2 hover:text-violet-800 hover:underline">
                 יצירת דוח
               </Link>
             </li>
             <li>
-              <Link href="/accessibility" className="hover:text-violet-700">
-                הצהרת נגישות
+              <Link href="/prices" className="underline-offset-2 hover:text-violet-800 hover:underline">
+                מחירון
               </Link>
             </li>
             <li>
-              <Link href="/privacy" className="hover:text-violet-700">
+              <Link href="/terms" className="underline-offset-2 hover:text-violet-800 hover:underline">
+                תנאי שימוש
+              </Link>
+            </li>
+            <li>
+              <Link href="/privacy" className="underline-offset-2 hover:text-violet-800 hover:underline">
                 מדיניות פרטיות
               </Link>
             </li>
+            <li>
+              <Link href="/refunds" className="underline-offset-2 hover:text-violet-800 hover:underline">
+                החזרים וביטולים
+              </Link>
+            </li>
+            <li>
+              <Link href="/accessibility" className="underline-offset-2 hover:text-violet-800 hover:underline">
+                הצהרת נגישות
+              </Link>
+            </li>
           </ul>
-        </div>
+        </nav>
 
         {hasContact && (
           <div>
-            <h3 className="text-sm font-bold text-slate-900">יצירת קשר</h3>
-            <ul className="mt-4 space-y-2 text-sm text-slate-600">
+            <h2 className="text-sm font-bold text-slate-900">יצירת קשר</h2>
+            <ul className="mt-4 space-y-2 text-sm text-slate-700">
               {site.email && (
                 <li>
                   <a
                     href={`mailto:${site.email}`}
-                    className="hover:text-violet-700"
+                    className="underline-offset-2 hover:text-violet-800 hover:underline"
                     dir="ltr"
                   >
                     {site.email}
@@ -59,7 +74,7 @@ export default function Footer() {
                 <li>
                   <a
                     href={`tel:${site.phone.replace(/-/g, "")}`}
-                    className="hover:text-violet-700"
+                    className="underline-offset-2 hover:text-violet-800 hover:underline"
                     dir="ltr"
                   >
                     {site.phone}
@@ -72,9 +87,10 @@ export default function Footer() {
                     href={whatsappLink}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="hover:text-violet-700"
+                    className="underline-offset-2 hover:text-violet-800 hover:underline"
                   >
                     וואטסאפ
+                    <span className="sr-only"> (נפתח בחלון חדש)</span>
                   </a>
                 </li>
               )}
@@ -83,7 +99,7 @@ export default function Footer() {
         )}
       </div>
 
-      <div className="border-t border-violet-100 py-5 text-center text-xs text-slate-500">
+      <div className="border-t border-violet-100 py-5 text-center text-xs text-slate-600">
         © {year} {site.name}. כל הזכויות שמורות.
       </div>
     </footer>

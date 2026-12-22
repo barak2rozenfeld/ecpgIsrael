@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Background from "@/components/Background";
 import Logo from "@/components/Logo";
+import { Suspense } from "react";
 import AuthForm from "@/components/AuthForm";
+import Footer from "@/components/Footer";
+import SignupCouponNote from "@/components/SignupCouponNote";
 
 export const metadata: Metadata = { title: "הרשמה" };
 
@@ -11,13 +14,17 @@ export default function SignupPage() {
     <>
       <Background />
       <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
-        <Link href="/" aria-label="רצף — דף הבית">
+        <Link href="/" aria-label="דוח הדרכה — דף הבית">
           <Logo />
         </Link>
       </header>
-      <main className="flex-1">
+      <main id="main" tabIndex={-1} className="flex-1">
+        <Suspense fallback={null}>
+          <SignupCouponNote />
+        </Suspense>
         <AuthForm mode="signup" />
       </main>
+      <Footer />
     </>
   );
 }

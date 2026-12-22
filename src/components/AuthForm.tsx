@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -9,10 +9,11 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 type Mode = "login" | "signup";
 
 const inputCls =
-  "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition-colors focus:border-violet-400 focus:ring-4 focus:ring-violet-100";
+  "w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition-colors focus:border-violet-700 focus:ring-4 focus:ring-violet-200";
 
 export default function AuthForm({ mode }: { mode: Mode }) {
   const router = useRouter();
+  const formId = useId();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -22,6 +23,11 @@ export default function AuthForm({ mode }: { mode: Mode }) {
   const [info, setInfo] = useState("");
 
   const isSignup = mode === "signup";
+  const nameId = `${formId}-name`;
+  const emailId = `${formId}-email`;
+  const passwordId = `${formId}-password`;
+  const errorId = `${formId}-error`;
+  const infoId = `${formId}-info`;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -56,7 +62,8 @@ export default function AuthForm({ mode }: { mode: Mode }) {
           password,
         });
         if (error) throw error;
-        router.push("/report");
+        const next = new URLSearchParams(window.location.search).get("next");
+        router.push(next && next.startsWith("/") ? next : "/report");
         router.refresh();
       }
     } catch (err) {
@@ -79,6 +86,7 @@ export default function AuthForm({ mode }: { mode: Mode }) {
               strokeLinecap="round"
               strokeLinejoin="round"
               className="h-7 w-7"
+              aria-hidden
             >
               <path d="M4 7V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2" />
               <path d="M4 7h16v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" />
@@ -86,9 +94,9 @@ export default function AuthForm({ mode }: { mode: Mode }) {
             </svg>
           </span>
           <h1 className="mt-5 text-2xl font-extrabold text-slate-900">
-            {isSignup ? "הרשמה לרצף" : "התחברות"}
+            {isSignup ? "הרשמה לטופס התיעוד" : "התחברות"}
           </h1>
-          <p className="mt-2 text-sm text-slate-600">
+          <p className="mt-2 text-sm text-slate-700">
             {isSignup
               ? "פתחי חשבון ותתחילי להפיק דוחות בדקות"
               : "ברוכה השבה — התחברי כדי להמשיך"}
@@ -98,10 +106,11 @@ export default function AuthForm({ mode }: { mode: Mode }) {
         <form onSubmit={submit} className="mt-7 space-y-4">
           {isSignup && (
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+              <label htmlFor={nameId} className="mb-1.5 block text-sm font-semibold text-slate-800">
                 שם מלא
               </label>
               <input
+                id={nameId}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 className={inputCls}
@@ -112,10 +121,12 @@ export default function AuthForm({ mode }: { mode: Mode }) {
           )}
 
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-              אימייל
+            <label htmlFor={emailId} className="mb-1.5 block text-sm font-semibold text-slate-800">
+              אימייל <span aria-hidden="true">*</span>
+              <span className="sr-only"> (חובה)</span>
             </label>
             <input
+              id={emailId}
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -123,16 +134,21 @@ export default function AuthForm({ mode }: { mode: Mode }) {
               placeholder="name@example.com"
               autoComplete="email"
               required
+              aria-required="true"
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? errorId : undefined}
               dir="ltr"
             />
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-              סיסמה
+            <label htmlFor={passwordId} className="mb-1.5 block text-sm font-semibold text-slate-800">
+              סיסמה <span aria-hidden="true">*</span>
+              <span className="sr-only"> (חובה)</span>
             </label>
             <div className="relative">
               <input
+                id={passwordId}
                 type={show ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -141,22 +157,26 @@ export default function AuthForm({ mode }: { mode: Mode }) {
                 autoComplete={isSignup ? "new-password" : "current-password"}
                 minLength={6}
                 required
+                aria-required="true"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? errorId : undefined}
               />
               <button
                 type="button"
                 onClick={() => setShow((v) => !v)}
                 aria-label={show ? "הסתרת סיסמה" : "הצגת סיסמה"}
-                className="absolute inset-y-0 left-0 flex w-11 items-center justify-center text-slate-400 hover:text-violet-600"
+                aria-pressed={show}
+                className="absolute inset-y-0 left-0 flex w-11 items-center justify-center text-slate-600 hover:text-violet-800"
               >
                 {show ? (
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden>
                     <path d="M3 3l18 18" />
                     <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
                     <path d="M9.4 5.1A9 9 0 0 1 21 12a9.7 9.7 0 0 1-2.3 3" />
                     <path d="M6.1 6.1A9.7 9.7 0 0 0 3 12a9 9 0 0 0 12 6.2" />
                   </svg>
                 ) : (
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden>
                     <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
                     <circle cx="12" cy="12" r="3" />
                   </svg>
@@ -166,12 +186,12 @@ export default function AuthForm({ mode }: { mode: Mode }) {
           </div>
 
           {error && (
-            <p className="rounded-xl bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-600">
+            <p id={errorId} role="alert" className="rounded-xl bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-800">
               {error}
             </p>
           )}
           {info && (
-            <p className="rounded-xl bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700">
+            <p id={infoId} role="status" className="rounded-xl bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800">
               {info}
             </p>
           )}
@@ -185,18 +205,18 @@ export default function AuthForm({ mode }: { mode: Mode }) {
           </button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-slate-600">
+        <p className="mt-6 text-center text-sm text-slate-700">
           {isSignup ? (
             <>
               כבר יש לך חשבון?{" "}
-              <Link href="/login" className="font-semibold text-violet-700 hover:underline">
+              <Link href="/login" className="font-semibold text-violet-800 underline-offset-2 hover:underline">
                 התחברות
               </Link>
             </>
           ) : (
             <>
               עדיין אין לך חשבון?{" "}
-              <Link href="/signup" className="font-semibold text-violet-700 hover:underline">
+              <Link href="/signup" className="font-semibold text-violet-800 underline-offset-2 hover:underline">
                 הרשמה
               </Link>
             </>

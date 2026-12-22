@@ -1,7 +1,4 @@
-"use client";
-
-import { motion } from "framer-motion";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 export default function Reveal({
   children,
@@ -12,15 +9,16 @@ export default function Reveal({
   delay?: number;
   className?: string;
 }) {
+  const style: CSSProperties | undefined = delay
+    ? { animationDelay: `${delay}s` }
+    : undefined;
+
   return (
-    <motion.div
-      className={className}
-      initial={{ opacity: 0, y: 26 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-80px" }}
-      transition={{ duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] }}
+    <div
+      className={className ? `reveal-in ${className}` : "reveal-in"}
+      style={style}
     >
       {children}
-    </motion.div>
+    </div>
   );
 }

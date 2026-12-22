@@ -22,11 +22,14 @@ export default function Logo({
           strokeLinejoin="round"
           className="h-5 w-5"
         >
-          <path d="M3 15c3 0 3-6 6-6s3 6 6 6 3-6 6-6" />
+          <path d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" />
+          <path d="M14 3v5h5" />
+          <path d="M9 13h6" />
+          <path d="M9 17h4" />
         </svg>
       </span>
       {showText && (
-        <span className="gradient-text text-2xl font-extrabold tracking-tight">
+        <span className="gradient-text text-lg font-extrabold tracking-tight sm:text-xl">
           {site.name}
         </span>
       )}
