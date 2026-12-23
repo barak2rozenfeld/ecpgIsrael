@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { AFTER_LOGIN_PATH } from "@/lib/after-login";
+import { AFTER_LOGIN_PATH, safeNextPath } from "@/lib/after-login";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 export async function GET(request: NextRequest) {
@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
-      return NextResponse.redirect(`${origin}${next}`);
+      return NextResponse.redirect(new URL(safeNextPath(next), origin));
     }
   }
 

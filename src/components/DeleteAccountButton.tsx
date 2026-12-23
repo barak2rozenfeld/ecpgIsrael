@@ -11,7 +11,7 @@ export default function DeleteAccountButton() {
 
   async function removeAccount() {
     const confirmed = window.confirm(
-      "למחוק את החשבון? הדוחות השמורים יימחקו, ואם יש מנוי פעיל הוא יבוטל בסוף התקופה."
+      "למחוק את החשבון? הדוחות השמורים יימחקו, ואם יש מנוי פעיל הוא יבוטל מיד."
     );
     if (!confirmed) return;
 

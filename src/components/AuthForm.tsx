@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { AFTER_LOGIN_PATH } from "@/lib/after-login";
+import { safeNextPath } from "@/lib/after-login";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 type Mode = "login" | "signup";
@@ -79,7 +79,7 @@ export default function AuthForm({
         });
         if (error) throw error;
         const next = new URLSearchParams(window.location.search).get("next");
-        router.push(next && next.startsWith("/") ? next : AFTER_LOGIN_PATH);
+        router.push(safeNextPath(next));
         router.refresh();
       }
     } catch (err) {

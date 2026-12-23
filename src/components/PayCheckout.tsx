@@ -38,7 +38,7 @@ export default function PayCheckout({
             displayMode: "overlay",
             variant: "one-page",
             ...(checkoutLocale() ? { locale: checkoutLocale() } : {}),
-            successUrl: `${window.location.origin}/welcome?paid=1`,
+            successUrl: `${window.location.origin}/welcome`,
           },
         });
         bindCheckoutEscape(paddle);

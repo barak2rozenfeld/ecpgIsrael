@@ -34,12 +34,11 @@ async function subscriptionsForCustomer(customerId: string) {
 
 async function customerIdsForEmail(email: string) {
   const admin = createAdminClient();
-  const { data } = await admin
-    .from("customers")
-    .select("customer_id, email")
-    .ilike("email", email);
-
-  return (data ?? []).map((row) => row.customer_id as string);
+  const { data, error } = await admin.rpc("customer_ids_for_email", {
+    p_email: email,
+  });
+  if (error) throw error;
+  return ((data ?? []) as { customer_id: string }[]).map((row) => row.customer_id);
 }
 
 async function billingFromMirror(email: string) {

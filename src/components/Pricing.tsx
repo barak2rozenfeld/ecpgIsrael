@@ -66,6 +66,27 @@ function couponApplies(coupon: PublicCoupon | null, planId: string) {
   return coupon.planId === "all" || coupon.planId === planId;
 }
 
+function shekelValue(price: string) {
+  const amount = Number(price.replace(/[^\d.]/g, ""));
+  return Number.isFinite(amount) ? amount : 0;
+}
+
+function formatShekel(amount: number) {
+  return Number.isInteger(amount) ? `₪${amount}` : `₪${amount.toFixed(2)}`;
+}
+
+function couponCardPrice(planPrice: string, coupon: PublicCoupon | null, applies: boolean) {
+  if (!applies || !coupon) return planPrice;
+  if (coupon.benefitType === "intro_price" && coupon.introPrice) {
+    return coupon.introPrice;
+  }
+  if (coupon.benefitType === "percent" && coupon.percentOff != null) {
+    const discounted = shekelValue(planPrice) * (1 - coupon.percentOff / 100);
+    return formatShekel(Math.max(0, Math.round(discounted * 100) / 100));
+  }
+  return planPrice;
+}
+
 export default function Pricing({
   customerEmail,
   paddleCustomerId,
@@ -120,12 +141,7 @@ export default function Pricing({
               showIntro && coupon
                 ? `${t.cta.href}?coupon=${coupon.code}`
                 : t.cta.href;
-            const introPrice =
-              showIntro &&
-              coupon?.benefitType === "intro_price" &&
-              coupon.introPrice
-                ? coupon.introPrice
-                : t.price;
+            const introPrice = couponCardPrice(t.price, coupon, showIntro);
             const priceId = tierPriceId(t, "month");
 
             return (
@@ -260,7 +276,7 @@ export default function Pricing({
         ) : null}
 
         <p className="mt-8 text-center text-sm text-slate-600">
-          המחירים בשקלים. המס מחושב בקופה לפי מיקום הלקוח. חלון התשלום של Paddle מוצג באנגלית.
+          המחירים בשקלים. Paddle מחשב מס לפי מדינת הלקוח. בישראל הקופה מציגה מע״מ 0, כי Paddle לא גובה מע״מ ישראלי. חלון התשלום של Paddle מוצג באנגלית.
         </p>
       </section>
     </>

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getPlanFeatures } from "@/lib/plan-access";
 import { reportToForm } from "@/lib/report-form";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { getUser } from "@/lib/supabase/user";
 
 export async function GET(
@@ -25,8 +25,11 @@ export async function GET(
   }
 
   const { id } = await params;
-  const supabase = await createClient();
-  const { data, error } = await supabase
+  if (!isAdminConfigured()) {
+    return NextResponse.json({ error: "השמירה עדיין לא הופעלה" }, { status: 500 });
+  }
+  const admin = createAdminClient();
+  const { data, error } = await admin
     .from("reports")
     .select("id, kindergarten_name, instructor_name, report_date, created_at, updated_at, data")
     .eq("id", id)
@@ -59,8 +62,11 @@ export async function DELETE(
   }
 
   const { id } = await params;
-  const supabase = await createClient();
-  const { data, error } = await supabase
+  if (!isAdminConfigured()) {
+    return NextResponse.json({ error: "השמירה עדיין לא הופעלה" }, { status: 500 });
+  }
+  const admin = createAdminClient();
+  const { data, error } = await admin
     .from("reports")
     .delete()
     .eq("id", id)

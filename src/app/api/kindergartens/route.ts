@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getPlanFeatures } from "@/lib/plan-access";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { getUser } from "@/lib/supabase/user";
 
 export async function GET() {
@@ -20,10 +20,15 @@ export async function GET() {
     );
   }
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
+  if (!isAdminConfigured()) {
+    return NextResponse.json({ error: "השמירה עדיין לא הופעלה" }, { status: 500 });
+  }
+
+  const admin = createAdminClient();
+  const { data, error } = await admin
     .from("saved_kindergartens")
     .select("id, name, kindergarten_symbol, authority, updated_at")
+    .eq("user_id", user.id)
     .order("updated_at", { ascending: false });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });

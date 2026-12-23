@@ -41,14 +41,12 @@ async function cancelActiveSubscriptions(customerId: string) {
   const paddle = getPaddleInstance();
   const subscriptions = await subscriptionsForCustomer(customerId);
   const active = subscriptions.filter(
-    (subscription) =>
-      subscription.status !== "canceled" &&
-      subscription.scheduled_change_action !== "cancel"
+    (subscription) => subscription.status !== "canceled"
   );
 
   for (const subscription of active) {
     await paddle.subscriptions.cancel(subscription.subscription_id, {
-      effectiveFrom: "next_billing_period",
+      effectiveFrom: "immediately",
     });
     await syncSubscriptionFromPaddle(
       subscription.subscription_id,
@@ -79,15 +77,26 @@ export async function prepareAccountDeletion(userId: string, email: string) {
     ? await cancelActiveSubscriptions(customerId)
     : billing?.subscription ?? null;
 
+  return {
+    customerId,
+    subscriptionId: subscription?.subscription_id ?? null,
+    userId,
+    email: email.trim().toLowerCase(),
+  };
+}
+
+export async function writeDeletedAccountHold(options: {
+  email: string;
+  customerId: string | null;
+  subscriptionId: string | null;
+}) {
   const admin = createAdminClient();
   await admin.from("deleted_account_holds").upsert({
-    email: email.trim().toLowerCase(),
-    customer_id: customerId,
-    subscription_id: subscription?.subscription_id ?? null,
+    email: options.email.trim().toLowerCase(),
+    customer_id: options.customerId,
+    subscription_id: options.subscriptionId,
     deleted_at: new Date().toISOString(),
   });
-
-  return { customerId, subscriptionId: subscription?.subscription_id ?? null, userId };
 }
 
 export async function deletedAccountBlocksSignup(email: string) {

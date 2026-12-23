@@ -4,16 +4,30 @@ import Background from "@/components/Background";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
 import SandboxBanner from "@/components/SandboxBanner";
+import { getPaddleInstance } from "@/lib/paddle-server";
+import { isPaddleConfigured } from "@/lib/paddle";
 
 export const metadata: Metadata = { title: "המשך אחרי תשלום" };
+
+async function paymentConfirmed(transactionId: string | undefined) {
+  if (!transactionId || !/^txn_[a-z0-9]+$/i.test(transactionId)) return false;
+  if (!isPaddleConfigured) return false;
+  try {
+    const paddle = getPaddleInstance();
+    const transaction = await paddle.transactions.get(transactionId);
+    return ["completed", "paid", "billed"].includes(transaction.status);
+  } catch {
+    return false;
+  }
+}
 
 export default async function WelcomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ paid?: string }>;
+  searchParams: Promise<{ paid?: string; _ptxn?: string }>;
 }) {
   const params = await searchParams;
-  const paid = params.paid === "1";
+  const paid = params.paid === "1" && (await paymentConfirmed(params._ptxn));
 
   return (
     <>

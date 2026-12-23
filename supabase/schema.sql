@@ -116,7 +116,10 @@ create unique index if not exists saved_kindergartens_user_name_idx
   on public.saved_kindergartens (user_id, lower(name));
 
 create or replace function public.touch_updated_at()
-returns trigger language plpgsql as $$
+returns trigger
+language plpgsql
+set search_path = public
+as $$
 begin
   new.updated_at = now();
   return new;
@@ -144,10 +147,11 @@ drop policy if exists "profiles_update_own" on public.profiles;
 create policy "profiles_update_own" on public.profiles
   for update using (auth.uid() = id);
 
--- Reports: a guide can do everything only with her own rows.
+-- Reports: owners may read. Writes go through the server.
 drop policy if exists "reports_all_own" on public.reports;
-create policy "reports_all_own" on public.reports
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "reports_select_own" on public.reports;
+create policy "reports_select_own" on public.reports
+  for select using (auth.uid() = user_id);
 
 -- Orgs: a member can read her own org.
 drop policy if exists "orgs_select_member" on public.orgs;
@@ -160,8 +164,12 @@ create policy "orgs_select_member" on public.orgs
   );
 
 drop policy if exists "saved_kindergartens_all_own" on public.saved_kindergartens;
-create policy "saved_kindergartens_all_own" on public.saved_kindergartens
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "saved_kindergartens_select_own" on public.saved_kindergartens;
+create policy "saved_kindergartens_select_own" on public.saved_kindergartens
+  for select using (auth.uid() = user_id);
+
+revoke insert, update, delete, truncate on public.reports from anon, authenticated;
+revoke insert, update, delete, truncate on public.saved_kindergartens from anon, authenticated;
 
 drop policy if exists "org_invites_select_member" on public.org_invites;
 drop policy if exists "org_invites_select_admin" on public.org_invites;
@@ -225,5 +233,7 @@ drop trigger if exists reports_protect_org_id on public.reports;
 create trigger reports_protect_org_id
   before insert or update on public.reports
   for each row execute function public.protect_report_org_id();
+
+-- Access helpers and the signup gate live in fixes-1-6-3.sql.
 
 -- Paddle fulfillment tables live in paddle.sql (customers, subscriptions).

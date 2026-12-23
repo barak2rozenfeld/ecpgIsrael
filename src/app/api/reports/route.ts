@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { upsertSavedKindergarten } from "@/lib/kindergartens";
 import { getPlanFeatures } from "@/lib/plan-access";
 import { normalizeReportData, reportToForm } from "@/lib/report-form";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { getUser } from "@/lib/supabase/user";
 
 type ReportData = Record<string, string>;
@@ -34,8 +34,12 @@ export async function GET() {
     );
   }
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
+  if (!isAdminConfigured()) {
+    return NextResponse.json({ error: "השמירה עדיין לא הופעלה" }, { status: 500 });
+  }
+
+  const admin = createAdminClient();
+  const { data, error } = await admin
     .from("reports")
     .select("id, kindergarten_name, instructor_name, report_date, created_at, updated_at, data")
     .eq("user_id", user.id)
@@ -75,9 +79,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "חסרים פרטי הדוח" }, { status: 400 });
   }
 
-  const supabase = await createClient();
+  if (!isAdminConfigured()) {
+    return NextResponse.json({ error: "השמירה עדיין לא הופעלה" }, { status: 500 });
+  }
+
+  const admin = createAdminClient();
   if (body?.id) {
-    const { data: updated, error } = await supabase
+    const { data: updated, error } = await admin
       .from("reports")
       .update(denormalize(data))
       .eq("id", body.id)
@@ -93,7 +101,7 @@ export async function POST(request: Request) {
 
   const { getOrgMembership } = await import("@/lib/org");
   const membership = await getOrgMembership();
-  const { data: row, error } = await supabase
+  const { data: row, error } = await admin
     .from("reports")
     .insert({
       user_id: user.id,

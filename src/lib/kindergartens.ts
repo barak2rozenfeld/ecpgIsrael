@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function upsertSavedKindergarten(
   userId: string,
@@ -7,13 +7,14 @@ export async function upsertSavedKindergarten(
   const name = (data.kindergartenName ?? "").trim();
   if (!name) return;
 
-  const supabase = await createClient();
-  const { data: existing } = await supabase
+  const admin = createAdminClient();
+  const { data: rows } = await admin
     .from("saved_kindergartens")
-    .select("id")
-    .eq("user_id", userId)
-    .ilike("name", name)
-    .maybeSingle();
+    .select("id, name")
+    .eq("user_id", userId);
+  const existing = (rows ?? []).find(
+    (row) => String(row.name ?? "").trim().toLowerCase() === name.toLowerCase()
+  );
 
   const payload = {
     user_id: userId,
@@ -24,9 +25,9 @@ export async function upsertSavedKindergarten(
   };
 
   if (existing?.id) {
-    await supabase.from("saved_kindergartens").update(payload).eq("id", existing.id);
+    await admin.from("saved_kindergartens").update(payload).eq("id", existing.id);
     return;
   }
 
-  await supabase.from("saved_kindergartens").insert(payload);
+  await admin.from("saved_kindergartens").insert(payload);
 }

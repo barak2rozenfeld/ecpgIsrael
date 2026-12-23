@@ -34,12 +34,13 @@ async function resolveCustomerId(userId: string, email: string) {
     return profile.paddle_customer_id as string;
   }
 
-  const { data: customers } = await admin
-    .from("customers")
-    .select("customer_id, email")
-    .ilike("email", email);
+  const { data: customers } = await admin.rpc("customer_ids_for_email", {
+    p_email: email.trim().toLowerCase(),
+  });
 
-  return (customers?.[0]?.customer_id as string | undefined) ?? null;
+  return (
+    ((customers ?? []) as { customer_id: string }[])[0]?.customer_id ?? null
+  );
 }
 
 export async function getAccountBilling(): Promise<AccountBilling | null> {

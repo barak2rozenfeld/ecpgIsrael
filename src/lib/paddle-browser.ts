@@ -26,6 +26,15 @@ export function loadPaddle(paddleCustomerId?: string | null) {
       token: paddleClientToken,
       environment: paddleEnvironment,
       pwCustomer: nextCustomerId ? { id: nextCustomerId } : {},
+      eventCallback: (event) => {
+        if (event.name !== "checkout.completed") return;
+        const transactionId = event.data?.transaction_id;
+        if (!transactionId) return;
+        const url = new URL("/welcome", window.location.origin);
+        url.searchParams.set("paid", "1");
+        url.searchParams.set("_ptxn", transactionId);
+        window.location.assign(url.toString());
+      },
     });
   }
   return paddlePromise;

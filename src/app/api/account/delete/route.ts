@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { prepareAccountDeletion } from "@/lib/account-delete";
+import {
+  prepareAccountDeletion,
+  writeDeletedAccountHold,
+} from "@/lib/account-delete";
 import { closeEmptyOrg, orgAccountDeleteState } from "@/lib/org";
 import { isAdminEmail } from "@/lib/paid-access";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
@@ -44,6 +47,12 @@ export async function POST() {
     if (error) {
       return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
     }
+
+    await writeDeletedAccountHold({
+      email: prepared.email,
+      customerId: prepared.customerId,
+      subscriptionId: prepared.subscriptionId,
+    });
 
     if (prepared.customerId) {
       await admin

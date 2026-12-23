@@ -42,7 +42,7 @@ export async function POST(request: Request) {
       {
         ok: false,
         error:
-          "החשבון עם האימייל הזה נמחק, והמנוי הקודם עדיין פעיל עד סוף התקופה. אפשר להירשם מחדש אחרי שהמנוי מסתיים, או אחרי תשלום חדש.",
+          "החשבון עם האימייל הזה נמחק, והמנוי הקודם עדיין פעיל. אפשר להירשם מחדש אחרי שהמנוי מסתיים, או אחרי תשלום חדש.",
       },
       { status: 403 }
     );
@@ -72,9 +72,15 @@ export async function POST(request: Request) {
   });
 
   if (error) {
+    const blocked = error.message.toLowerCase().includes("signup_not_allowed");
     return NextResponse.json(
-      { ok: false, error: error.message },
-      { status: 400 }
+      {
+        ok: false,
+        error: blocked
+          ? "אפשר להירשם אחרי תשלום, עם אותו אימייל שבו שולם, או אחרי הזמנה לארגון. אפשר לבחור מסלול במחירון ואז לחזור להרשמה."
+          : error.message,
+      },
+      { status: blocked ? 403 : 400 }
     );
   }
 

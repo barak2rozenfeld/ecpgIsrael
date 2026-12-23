@@ -53,17 +53,17 @@ async function profileForUser(userId: string) {
 export async function pendingInviteForEmail(email: string) {
   if (!isAdminConfigured()) return null;
   const admin = createAdminClient();
-  const { data } = await admin
-    .from("org_invites")
-    .select("id, org_id, email, role")
-    .ilike("email", normalizeEmail(email))
-    .is("accepted_at", null)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  return data as
-    | { id: string; org_id: string; email: string; role: OrgRole }
-    | null;
+  const { data, error } = await admin.rpc("pending_invite_for_email", {
+    p_email: normalizeEmail(email),
+  });
+  if (error) throw error;
+  const row = ((data ?? []) as {
+    id: string;
+    org_id: string;
+    email: string;
+    role: OrgRole;
+  }[])[0];
+  return row ?? null;
 }
 
 export async function emailHasPendingOrgInvite(email: string) {
@@ -106,47 +106,25 @@ export async function findUserIdByEmail(email: string) {
 
 export async function acceptPendingInvite(userId: string, email: string) {
   if (!isAdminConfigured()) return null;
-  const invite = await pendingInviteForEmail(email);
-  if (!invite) return null;
-
   const admin = createAdminClient();
-  const profile = await profileForUser(userId);
-  if (profile?.org_id && profile.org_id !== invite.org_id) {
-    throw new Error("החשבון כבר משויך לארגון אחר");
+  const { data, error } = await admin.rpc("accept_org_invite", {
+    p_user_id: userId,
+    p_email: normalizeEmail(email),
+  });
+  if (error) {
+    const message = error.message || "";
+    if (message.includes("already_in_other_org")) {
+      throw new Error("החשבון כבר משויך לארגון אחר");
+    }
+    if (message.includes("org_inactive")) {
+      throw new Error("הארגון הזה אינו פעיל כרגע");
+    }
+    if (message.includes("org_full")) {
+      throw new Error("מספר המקומות בארגון מלא");
+    }
+    throw error;
   }
-  if (!(await orgIsActive(invite.org_id))) {
-    throw new Error("הארגון הזה אינו פעיל כרגע");
-  }
-
-  const { data: org } = await admin
-    .from("orgs")
-    .select("seat_limit")
-    .eq("id", invite.org_id)
-    .maybeSingle();
-  const { count: memberCount } = await admin
-    .from("profiles")
-    .select("id", { count: "exact", head: true })
-    .eq("org_id", invite.org_id);
-  if (
-    profile?.org_id !== invite.org_id &&
-    (memberCount ?? 0) >= Number(org?.seat_limit ?? 5)
-  ) {
-    throw new Error("מספר המקומות בארגון מלא");
-  }
-
-  const { error: profileError } = await admin
-    .from("profiles")
-    .update({ org_id: invite.org_id, role: invite.role, tier: "org" })
-    .eq("id", userId);
-  if (profileError) throw profileError;
-
-  const { error: inviteError } = await admin
-    .from("org_invites")
-    .update({ accepted_at: new Date().toISOString() })
-    .eq("id", invite.id);
-  if (inviteError) throw inviteError;
-
-  return invite.org_id;
+  return (data as string | null) ?? null;
 }
 
 export async function getOrgMembership(): Promise<OrgMembership | null> {

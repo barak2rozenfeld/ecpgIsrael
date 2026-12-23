@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
-import { requireAppAccess } from "@/lib/require-app-access";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { getUser } from "@/lib/supabase/user";
 
 export default async function HistoryLayout({
   children,
@@ -8,6 +8,7 @@ export default async function HistoryLayout({
   children: React.ReactNode;
 }) {
   if (!isSupabaseConfigured) redirect("/report");
-  await requireAppAccess("/history");
+  const user = await getUser();
+  if (!user) redirect("/login?next=/history");
   return children;
 }

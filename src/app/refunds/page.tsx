@@ -41,6 +41,9 @@ export default function RefundsPage() {
               לאחר הביטול לא יתבצע חיוב נוסף, והגישה למסלול תסתיים
               בתום התקופה ששולמה.
             </p>
+            <p>
+              מחיקת החשבון מבטלת מנוי פעיל מיד, והדוחות השמורים נמחקים.
+            </p>
 
             <h2 className="pt-2 text-xl font-bold text-slate-900">החזרים</h2>
             <ul className="list-disc space-y-2 pr-5">
