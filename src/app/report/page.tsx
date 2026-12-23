@@ -321,6 +321,7 @@ function ReportForm({
   const [currentReportId, setCurrentReportId] = useState<string | null>(null);
   const [brandLogo, setBrandLogo] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(!openReportId && !copyFromId);
+  const [sourceError, setSourceError] = useState("");
   const backHref = openReportId
     ? `/history/${encodeURIComponent(openReportId)}`
     : copyFromId
@@ -361,12 +362,9 @@ function ReportForm({
         return;
       }
       const reportsRes = await fetch("/api/reports");
-      if (!reportsRes.ok) {
-        if (!cancelled) setHydrated(true);
-        return;
-      }
-      const json = (await reportsRes.json()) as { reports?: SavedReport[] };
-      const loaded = json.reports ?? [];
+      const loaded = reportsRes.ok
+        ? (((await reportsRes.json()) as { reports?: SavedReport[] }).reports ?? [])
+        : [];
       if (cancelled) return;
       setReports(loaded);
       const sourceId = openReportId || copyFromId;
@@ -374,20 +372,19 @@ function ReportForm({
         if (!cancelled) setHydrated(true);
         return;
       }
-      const selected = loaded.find((report) => report.id === sourceId);
-      if (selected) {
-        applyReport(selected, Boolean(copyFromId) && !openReportId);
-        if (!cancelled) setHydrated(true);
-        return;
-      }
       const oneRes = await fetch(`/api/reports/${sourceId}`);
       if (!oneRes.ok) {
-        if (!cancelled) setHydrated(true);
+        if (!cancelled) {
+          setSourceError("לא ניתן לטעון את הדוח הקודם.");
+          setHydrated(true);
+        }
         return;
       }
       const oneJson = (await oneRes.json()) as { report?: SavedReport };
       if (!cancelled && oneJson.report) {
         applyReport(oneJson.report, Boolean(copyFromId) && !openReportId);
+      } else if (!cancelled) {
+        setSourceError("לא ניתן לטעון את הדוח הקודם.");
       }
       if (!cancelled) setHydrated(true);
     }
@@ -535,6 +532,24 @@ function ReportForm({
     }
   }
 
+  if ((openReportId || copyFromId) && !hydrated) {
+    return (
+      <div className="mx-auto max-w-5xl px-5 pb-24">
+        <p className="mb-4">
+          <Link
+            href={backHref}
+            className="inline-flex rounded-full border border-violet-200 bg-white/80 px-4 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50"
+          >
+            {backLabel}
+          </Link>
+        </p>
+        <p role="status" className="rounded-[2rem] border border-white/80 bg-white/85 px-6 py-16 text-center text-sm text-slate-700">
+          טעינת הדוח הקודם
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-5xl px-5 pb-24">
       <p className="mb-4">
@@ -560,7 +575,12 @@ function ReportForm({
         ) : null}
         {copyFromId && !openReportId ? (
           <p className="mt-4 rounded-xl bg-violet-50 px-4 py-3 text-sm font-semibold text-violet-950">
-            נפתח העתק של דוח קודם. אפשר לשנות את הפרטים, וההעתק נשמר כדוח חדש.
+            הטופס מולא לפי הדוח הקודם, כולל הפרטים, שמות הצוות וההערות לביקור הבא. אפשר לערוך את מה שהשתנה, וההעתק נשמר כדוח חדש.
+          </p>
+        ) : null}
+        {sourceError ? (
+          <p role="alert" className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">
+            {sourceError}
           </p>
         ) : null}
         {features?.canSaveHistory ? (
