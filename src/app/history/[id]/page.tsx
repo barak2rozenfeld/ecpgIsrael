@@ -43,7 +43,7 @@ export default async function HistoryReportPage({
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-5 py-10">
         <h1 className="text-3xl font-extrabold text-slate-900">צפייה בדוח</h1>
         <p className="mt-2 text-slate-700">
-          כאן אפשר לראות את הדוח כפי שנשמר, להוריד אותו כקובץ PDF או להדפיס, בלי לערוך.
+          כאן אפשר לראות את הדוח כפי שנשמר, לשתף אותו בוואטסאפ, להוריד אותו כקובץ PDF או להדפיס, בלי לערוך.
         </p>
         <div className="mt-8">
           <HistoryReportView report={data as SavedReport} />

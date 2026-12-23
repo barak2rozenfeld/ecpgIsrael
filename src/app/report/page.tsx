@@ -20,6 +20,13 @@ import {
   type ReportForm,
 } from "@/lib/report-form";
 import { buildReportPdf } from "@/lib/report-pdf";
+import {
+  SHARE_FALLBACK_NOTE,
+  SHARE_READY_NOTE,
+  pdfFileFromBlob,
+  reportShareText,
+  sharePreparedPdf,
+} from "@/lib/share-report";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
 
@@ -157,6 +164,13 @@ function ReportForm({
   const formRef = useRef(form);
   const currentReportIdRef = useRef(currentReportId);
   const saveTimer = useRef<number | null>(null);
+  const pdfTimer = useRef<number | null>(null);
+  const preparedShareRef = useRef<{
+    key: string;
+    file: File;
+    pdf: Awaited<ReturnType<typeof buildReportPdf>>;
+  } | null>(null);
+  const [shareNeedsTap, setShareNeedsTap] = useState(false);
   formRef.current = form;
   currentReportIdRef.current = currentReportId;
 
@@ -312,14 +326,64 @@ function ReportForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form, features?.canSaveHistory, hydrated]);
 
+  useEffect(() => {
+    if (!hydrated || startStep !== "form") return;
+    if (!form.kindergartenName.trim()) return;
+    if (pdfTimer.current) window.clearTimeout(pdfTimer.current);
+    pdfTimer.current = window.setTimeout(() => {
+      prepareShareFile().catch(() => {
+        preparedShareRef.current = null;
+      });
+    }, 700);
+    return () => {
+      if (pdfTimer.current) window.clearTimeout(pdfTimer.current);
+    };
+    // prepareShareFile reads the latest form and report node.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, brandLogo, hydrated, startStep]);
+
   function fileName() {
     return reportFileName(form);
+  }
+
+  function shareKey() {
+    return JSON.stringify({ form, brandLogo });
   }
 
   async function buildPdf() {
     const node = reportRef.current;
     if (!node) throw new Error("report node missing");
     return buildReportPdf(node);
+  }
+
+  async function prepareShareFile() {
+    const pdf = await buildPdf();
+    const file = await pdfFileFromBlob(pdf.output("blob"), fileName());
+    preparedShareRef.current = { key: shareKey(), file, pdf };
+    return preparedShareRef.current;
+  }
+
+  async function deliverPreparedShare(
+    prepared: NonNullable<typeof preparedShareRef.current>
+  ) {
+    const result = await sharePreparedPdf({
+      file: prepared.file,
+      title: form.kindergartenName,
+      text: reportShareText(form.kindergartenName),
+      download: () => prepared.pdf.save(fileName()),
+    });
+    if (result === "needs-tap") {
+      setShareNeedsTap(true);
+      setShareNote(SHARE_READY_NOTE);
+      return;
+    }
+    setShareNeedsTap(false);
+    if (result === "fallback") setShareNote(SHARE_FALLBACK_NOTE);
+    if (result === "shared" && features?.canSaveHistory) {
+      saveReport().catch((error: Error) => {
+        setFormError(error.message || "שמירת הדוח נכשלה");
+      });
+    }
   }
 
   function missingRequired(needInstructor: boolean) {
@@ -350,42 +414,27 @@ function ReportForm({
     }
   }
 
-  async function handleShare() {
+  function handleShare() {
     if (missingRequired(false)) return;
-    setBusy(true);
     setShareNote("");
-    try {
-      if (features?.canSaveHistory) await saveReport();
-      const pdf = await buildPdf();
-      const name = fileName();
-      const text = `שלום,\nמצ"ב דו"ח למעון ${form.kindergartenName}.\n\nבברכה ובתודה מראש`;
-      const blob = pdf.output("blob");
-      const file = new File([blob], name, { type: "application/pdf" });
-
-      const nav = navigator as Navigator & {
-        canShare?: (data?: ShareData) => boolean;
-      };
-      if (nav.share && nav.canShare && nav.canShare({ files: [file] })) {
-        try {
-          await nav.share({ files: [file], title: form.kindergartenName });
-          return;
-        } catch {
-          /* user cancelled — fall through to download */
-        }
-      }
-      pdf.save(name);
-      setShareNote(
-        "קובץ ה־PDF ירד למחשב. נפתחה הודעת וואטסאפ, ואפשר לצרף אליה את הקובץ."
-      );
-      window.open(
-        `${"https://wa.me/"}?text=${encodeURIComponent(text)}`,
-        "_blank"
-      );
-    } catch (e) {
-      setFormError("אירעה שגיאה בשיתוף: " + (e as Error).message);
-    } finally {
-      setBusy(false);
+    const prepared = preparedShareRef.current;
+    if (prepared && prepared.key === shareKey()) {
+      setBusy(true);
+      deliverPreparedShare(prepared)
+        .catch((e: Error) => {
+          setFormError("אירעה שגיאה בשיתוף: " + e.message);
+        })
+        .finally(() => setBusy(false));
+      return;
     }
+
+    setBusy(true);
+    prepareShareFile()
+      .then((ready) => deliverPreparedShare(ready))
+      .catch((e: Error) => {
+        setFormError("אירעה שגיאה בשיתוף: " + e.message);
+      })
+      .finally(() => setBusy(false));
   }
 
   if (!hydrated) {
@@ -667,7 +716,7 @@ function ReportForm({
             disabled={busy}
             className="flex-1 rounded-xl bg-emerald-800 px-5 py-3.5 text-base font-bold text-white shadow-lg shadow-emerald-800/30 transition-transform hover:scale-[1.02] disabled:opacity-60"
           >
-            {busy ? "הכנה…" : "שיתוף בוואטסאפ"}
+            {busy ? "הכנה…" : shareNeedsTap ? "לשיתוף הקובץ בוואטסאפ" : "שיתוף בוואטסאפ"}
           </button>
           <button
             type="button"
