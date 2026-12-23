@@ -1,6 +1,25 @@
 import { NextResponse } from "next/server";
-import { getAdminUser } from "@/lib/admin";
+import { adminEmails, getAdminUser } from "@/lib/admin";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
+
+const BASIC_PRICE_IDS = new Set([
+  "pri_01mafmrqrje4dhx9kxegaf3tg4",
+  "pri_01maftwc86d5avy27xdtt8bptv",
+]);
+const GUIDE_PRICE_IDS = new Set([
+  "pri_01mafmrr0qxc6rw4385rta9pac",
+  "pri_01maftwcr6dta4t4whsy6ajtr1",
+]);
+
+function planLabel(email: string, priceId: string | null, status: string | null) {
+  if (adminEmails().includes(email.trim().toLowerCase())) return "ניהול";
+  if (status !== "active" && status !== "trialing" && status !== "past_due") {
+    return "אין מנוי";
+  }
+  if (priceId && GUIDE_PRICE_IDS.has(priceId)) return "מקצועי";
+  if (priceId && BASIC_PRICE_IDS.has(priceId)) return "בסיסי";
+  return "מנוי פעיל";
+}
 
 function daysAgo(days: number) {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
@@ -41,6 +60,29 @@ export async function GET() {
 
   const profileById = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
 
+  const { data: customers } = await admin.from("customers").select("customer_id, email");
+  const { data: subscriptions } = await admin
+    .from("subscriptions")
+    .select("customer_id, status, price_id, updated_at")
+    .order("updated_at", { ascending: false });
+
+  const customerByEmail = new Map(
+    (customers ?? []).map((customer) => [
+      String(customer.email ?? "").trim().toLowerCase(),
+      customer.customer_id as string,
+    ])
+  );
+  const subscriptionByCustomer = new Map<string, { status: string; price_id: string }>();
+  for (const subscription of subscriptions ?? []) {
+    const customerId = subscription.customer_id as string;
+    if (!subscriptionByCustomer.has(customerId)) {
+      subscriptionByCustomer.set(customerId, {
+        status: subscription.status as string,
+        price_id: subscription.price_id as string,
+      });
+    }
+  }
+
   const { data: events, error: eventsError } = await admin
     .from("account_events")
     .select("event, created_at")
@@ -67,11 +109,21 @@ export async function GET() {
     },
     users: users
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
-      .map((user) => ({
-        ...user,
-        full_name: profileById.get(user.id)?.full_name ?? "",
-        tier: profileById.get(user.id)?.tier ?? "",
-      })),
+      .map((user) => {
+        const customerId = customerByEmail.get(user.email.trim().toLowerCase());
+        const subscription = customerId
+          ? subscriptionByCustomer.get(customerId)
+          : undefined;
+        return {
+          ...user,
+          full_name: profileById.get(user.id)?.full_name ?? "",
+          tier: planLabel(
+            user.email,
+            subscription?.price_id ?? null,
+            subscription?.status ?? null
+          ),
+        };
+      }),
     coupons: coupons ?? [],
   });
 }

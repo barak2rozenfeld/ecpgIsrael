@@ -17,8 +17,8 @@ export default function WelcomePage() {
         <div className="rounded-[2rem] border border-white/80 bg-white/85 p-8 text-center shadow-xl shadow-violet-900/5">
           <h1 className="text-3xl font-extrabold text-slate-900">התשלום התקבל</h1>
           <p className="mt-4 text-slate-700">
-            עכשיו אפשר להירשם עם אותו אימייל שבו שילמתן, ואז למלא את דוח ההדרכה.
-            בלי תשלום אי אפשר לפתוח חשבון.
+            עכשיו נרשמות עם אותו אימייל שבו שילמתן. אם כבר יש חשבון, מתחברות
+            ונכנסות לאזור שלהן. בלי תשלום אי אפשר לפתוח חשבון.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link
@@ -28,10 +28,10 @@ export default function WelcomePage() {
               להרשמה
             </Link>
             <Link
-              href="/account"
+              href="/login"
               className="inline-flex rounded-full border border-violet-200 bg-white px-6 py-3.5 text-base font-semibold text-violet-800"
             >
-              לחשבון שלי
+              כבר יש לי חשבון
             </Link>
           </div>
         </div>

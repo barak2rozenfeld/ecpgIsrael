@@ -1,0 +1,77 @@
+import { NextResponse } from "next/server";
+import { getPlanFeatures } from "@/lib/plan-access";
+import { createClient } from "@/lib/supabase/server";
+import { getUser } from "@/lib/supabase/user";
+
+type ReportData = Record<string, string>;
+
+function denormalize(data: ReportData) {
+  return {
+    kindergarten_name: data.kindergartenName ?? "",
+    instructor_name: data.instructorName ?? "",
+    report_date: data.reportDate ?? "",
+    data,
+  };
+}
+
+export async function GET() {
+  const user = await getUser();
+  if (!user) return NextResponse.json({ error: "יש להתחבר" }, { status: 401 });
+
+  const features = await getPlanFeatures();
+  if (!features.canSaveHistory) {
+    return NextResponse.json(
+      { error: "היסטוריית דוחות זמינה במסלול מקצועי" },
+      { status: 403 }
+    );
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("reports")
+    .select("id, kindergarten_name, instructor_name, report_date, created_at, updated_at, data")
+    .order("created_at", { ascending: false });
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  return NextResponse.json({ reports: data ?? [] });
+}
+
+export async function POST(request: Request) {
+  const user = await getUser();
+  if (!user) return NextResponse.json({ error: "יש להתחבר" }, { status: 401 });
+
+  const features = await getPlanFeatures();
+  if (!features.canSaveHistory) {
+    return NextResponse.json(
+      { error: "שמירת דוחות זמינה במסלול מקצועי" },
+      { status: 403 }
+    );
+  }
+
+  const body = (await request.json().catch(() => null)) as
+    | { id?: string; data?: ReportData }
+    | null;
+  const data = body?.data;
+  if (!data || typeof data !== "object") {
+    return NextResponse.json({ error: "חסרים פרטי הדוח" }, { status: 400 });
+  }
+
+  const supabase = await createClient();
+  if (body?.id) {
+    const { error } = await supabase
+      .from("reports")
+      .update(denormalize(data))
+      .eq("id", body.id);
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ id: body.id });
+  }
+
+  const { data: row, error } = await supabase
+    .from("reports")
+    .insert({ user_id: user.id, ...denormalize(data) })
+    .select("id")
+    .single();
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  return NextResponse.json({ id: row.id });
+}

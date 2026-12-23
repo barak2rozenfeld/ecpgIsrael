@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { AFTER_LOGIN_PATH } from "@/lib/after-login";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/report";
+  const next = searchParams.get("next") ?? AFTER_LOGIN_PATH;
 
   if (code && isSupabaseConfigured) {
     const { createClient } = await import("@/lib/supabase/server");

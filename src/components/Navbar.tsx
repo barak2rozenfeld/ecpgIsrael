@@ -2,18 +2,26 @@
 
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import Logo from "./Logo";
 
-const links = [
+const publicLinks = [
   { href: "/#features", label: "יתרונות" },
   { href: "/#how", label: "איך זה עובד" },
   { href: "/#pricing", label: "מסלולים" },
   { href: "/report", label: "יצירת דוח" },
 ];
 
+const signedInLinks = [
+  { href: "/home", label: "האזור שלי" },
+  { href: "/report", label: "מילוי דוח" },
+];
+
 export default function Navbar() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
   const menuId = useId();
 
   useEffect(() => {
@@ -24,6 +32,18 @@ export default function Navbar() {
   }, []);
 
   useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data }) => {
+      setSignedIn(Boolean(data.user));
+    });
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSignedIn(Boolean(session?.user));
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
@@ -31,6 +51,11 @@ export default function Navbar() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
+
+  const links = signedIn ? signedInLinks : publicLinks;
+  const accountHref = signedIn ? "/account" : "/login?next=/account";
+  const authHref = signedIn ? "/account" : "/login";
+  const authLabel = signedIn ? "החשבון שלי" : "התחברות";
 
   return (
     <header className="sticky top-0 z-50">
@@ -59,17 +84,19 @@ export default function Navbar() {
                 {l.label}
               </Link>
             ))}
+            {signedIn ? null : (
+              <Link
+                href={accountHref}
+                className="rounded-full px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-800"
+              >
+                החשבון שלי
+              </Link>
+            )}
             <Link
-              href="/account"
-              className="rounded-full px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-800"
-            >
-              החשבון שלי
-            </Link>
-            <Link
-              href="/login"
+              href={authHref}
               className="mr-2 rounded-full gradient-bg px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-500/30 transition-transform hover:scale-[1.04]"
             >
-              התחברות
+              {authLabel}
             </Link>
           </div>
 
@@ -115,19 +142,21 @@ export default function Navbar() {
                   {l.label}
                 </Link>
               ))}
+              {signedIn ? null : (
+                <Link
+                  href={accountHref}
+                  onClick={() => setOpen(false)}
+                  className="rounded-xl px-4 py-3 text-base font-semibold text-slate-800 transition-colors hover:bg-violet-50"
+                >
+                  החשבון שלי
+                </Link>
+              )}
               <Link
-                href="/account"
-                onClick={() => setOpen(false)}
-                className="rounded-xl px-4 py-3 text-base font-semibold text-slate-800 transition-colors hover:bg-violet-50"
-              >
-                החשבון שלי
-              </Link>
-              <Link
-                href="/login"
+                href={authHref}
                 onClick={() => setOpen(false)}
                 className="mt-2 rounded-xl gradient-bg px-4 py-3 text-center text-base font-bold text-white shadow-lg shadow-violet-500/30"
               >
-                התחברות
+                {authLabel}
               </Link>
             </div>
           </div>

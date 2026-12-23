@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { getAdminUser } from "@/lib/admin";
-import { normalizeCoupon } from "@/lib/coupons";
+import { couponSummary, normalizeCoupon } from "@/lib/coupons";
+import {
+  createPaddleDiscount,
+  findPaddleDiscountIdByCode,
+  setPaddleDiscountEnabled,
+} from "@/lib/paddle-coupons";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 
 type CouponBody = {
@@ -39,20 +44,66 @@ export async function POST(request: Request) {
     );
   }
 
+  const planId = body.plan_id ?? "guide";
+  const benefitType = body.benefit_type ?? "intro_price";
+  const durationMonths = body.duration_months ?? 3;
+  const introPrice = body.intro_price || null;
+  const percentOff = body.percent_off ?? null;
+
+  let paddleDiscountId: string | null = null;
+  try {
+    paddleDiscountId = await findPaddleDiscountIdByCode(code);
+    if (!paddleDiscountId) {
+      const discount = await createPaddleDiscount({
+        code,
+        planId,
+        benefitType,
+        introPrice,
+        percentOff,
+        durationMonths,
+        maxRedemptions: body.max_redemptions ?? null,
+        expiresAt: body.expires_at || null,
+        description:
+          body.note?.trim() ||
+          couponSummary({
+            planId,
+            benefitType,
+            introPrice,
+            percentOff,
+            durationMonths,
+          }),
+      });
+      paddleDiscountId = discount.id;
+    } else if (body.active === false) {
+      await setPaddleDiscountEnabled(paddleDiscountId, false);
+    }
+  } catch (error) {
+    return NextResponse.json(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "לא ניתן ליצור את הקופון בקופה של Paddle",
+      },
+      { status: 400 }
+    );
+  }
+
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("coupons")
     .insert({
       code,
-      plan_id: body.plan_id ?? "guide",
-      benefit_type: body.benefit_type ?? "intro_price",
-      intro_price: body.intro_price || null,
-      percent_off: body.percent_off ?? null,
-      duration_months: body.duration_months ?? 3,
+      plan_id: planId,
+      benefit_type: benefitType,
+      intro_price: introPrice,
+      percent_off: percentOff,
+      duration_months: durationMonths,
       max_redemptions: body.max_redemptions ?? null,
       expires_at: body.expires_at || null,
       active: body.active ?? true,
       note: body.note ?? "",
+      paddle_discount_id: paddleDiscountId,
     })
     .select("*")
     .single();
@@ -84,6 +135,38 @@ export async function PATCH(request: Request) {
   }
 
   const admin = createAdminClient();
+  const { data: existing, error: existingError } = await admin
+    .from("coupons")
+    .select("id, code, paddle_discount_id, active")
+    .eq("id", body.id)
+    .maybeSingle();
+
+  if (existingError || !existing) {
+    return NextResponse.json({ error: "הקופון לא נמצא" }, { status: 404 });
+  }
+
+  if (body.active !== undefined) {
+    try {
+      const discountId =
+        (existing.paddle_discount_id as string | null) ||
+        (await findPaddleDiscountIdByCode(existing.code as string));
+      if (discountId) {
+        await setPaddleDiscountEnabled(discountId, body.active);
+        patch.paddle_discount_id = discountId;
+      }
+    } catch (error) {
+      return NextResponse.json(
+        {
+          error:
+            error instanceof Error
+              ? error.message
+              : "לא ניתן לעדכן את הקופון בקופה של Paddle",
+        },
+        { status: 400 }
+      );
+    }
+  }
+
   const { data, error } = await admin
     .from("coupons")
     .update(patch)

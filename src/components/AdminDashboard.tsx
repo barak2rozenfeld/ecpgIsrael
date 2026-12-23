@@ -24,6 +24,7 @@ type AdminCoupon = {
   expires_at: string | null;
   active: boolean;
   note: string;
+  paddle_discount_id: string | null;
 };
 
 type Overview = {
@@ -285,6 +286,7 @@ export default function AdminDashboard() {
                 <th className="px-3 py-2">הטבה</th>
                 <th className="px-3 py-2">שימושים</th>
                 <th className="px-3 py-2">סטטוס</th>
+                <th className="px-3 py-2">קופה</th>
                 <th className="px-3 py-2">פעולה</th>
               </tr>
             </thead>
@@ -303,6 +305,9 @@ export default function AdminDashboard() {
                     {coupon.max_redemptions ? ` / ${coupon.max_redemptions}` : ""}
                   </td>
                   <td className="px-3 py-3">{coupon.active ? "פעיל" : "כבוי"}</td>
+                  <td className="px-3 py-3">
+                    {coupon.paddle_discount_id ? "מחובר לקופה" : "לא מחובר לקופה"}
+                  </td>
                   <td className="px-3 py-3">
                     <button
                       type="button"
@@ -337,7 +342,7 @@ export default function AdminDashboard() {
                 <tr key={user.id} className="border-b border-slate-100">
                   <td className="px-3 py-3">{user.full_name || "—"}</td>
                   <td className="px-3 py-3" dir="ltr">{user.email}</td>
-                  <td className="px-3 py-3">{user.tier || "—"}</td>
+                  <td className="px-3 py-3">{user.tier || "אין מנוי"}</td>
                   <td className="px-3 py-3">{formatDate(user.created_at)}</td>
                   <td className="px-3 py-3">{formatDate(user.last_sign_in_at)}</td>
                 </tr>

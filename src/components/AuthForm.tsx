@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { AFTER_LOGIN_PATH } from "@/lib/after-login";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 type Mode = "login" | "signup";
@@ -72,7 +73,7 @@ export default function AuthForm({ mode }: { mode: Mode }) {
         });
         if (error) throw error;
         const next = new URLSearchParams(window.location.search).get("next");
-        router.push(next && next.startsWith("/") ? next : "/report");
+        router.push(next && next.startsWith("/") ? next : AFTER_LOGIN_PATH);
         router.refresh();
       }
     } catch (err) {
@@ -108,7 +109,7 @@ export default function AuthForm({ mode }: { mode: Mode }) {
           <p className="mt-2 text-sm text-slate-700">
             {isSignup
               ? "ההרשמה פתוחה רק אחרי תשלום, עם אותו אימייל שבו שילמתן."
-              : "ברוכה השבה — התחברי כדי להמשיך"}
+              : "אחרי ההתחברות אפשר למלא דוח. במסלול מקצועי אפשר גם לצפות בדוחות היסטוריים."}
           </p>
         </div>
 

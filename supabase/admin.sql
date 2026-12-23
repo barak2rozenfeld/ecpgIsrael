@@ -15,8 +15,15 @@ create table if not exists public.coupons (
   expires_at timestamptz,
   active boolean not null default true,
   note text not null default '',
+  paddle_discount_id text,
   created_at timestamptz not null default now()
 );
+
+alter table public.coupons
+  add column if not exists paddle_discount_id text;
+
+alter table public.profiles
+  add column if not exists brand_logo text;
 
 create table if not exists public.account_events (
   id uuid primary key default gen_random_uuid(),

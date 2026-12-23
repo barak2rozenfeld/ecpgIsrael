@@ -8,12 +8,26 @@ import Navbar from "@/components/Navbar";
 import SandboxBanner from "@/components/SandboxBanner";
 import { getAdminUser } from "@/lib/admin";
 import { getAccountBilling } from "@/lib/paddle-portal";
+import { getPlanFeatures } from "@/lib/plan-access";
 import { getUser } from "@/lib/supabase/user";
 
 export const metadata: Metadata = {
   title: "החשבון שלי",
   robots: { index: false, follow: false },
 };
+
+function planLabel(plan: string) {
+  switch (plan) {
+    case "basic":
+      return "בסיסי";
+    case "guide":
+      return "מקצועי";
+    case "admin":
+      return "ניהול";
+    default:
+      return "אין מסלול";
+  }
+}
 
 function statusLabel(status: string | undefined) {
   switch (status) {
@@ -42,6 +56,7 @@ export default async function AccountPage({
 
   const billing = await getAccountBilling();
   const admin = await getAdminUser();
+  const features = await getPlanFeatures();
   const params = await searchParams;
   const canOpenReport = Boolean(billing?.hasPaidAccess || admin);
   const canCancel =
@@ -59,7 +74,13 @@ export default async function AccountPage({
           <h1 className="text-3xl font-extrabold text-slate-900">החשבון שלי</h1>
           <p className="mt-3 text-slate-700">{billing?.email ?? user.email}</p>
 
-          <dl className="mt-8 grid gap-4 sm:grid-cols-2">
+          <dl className="mt-8 grid gap-4 sm:grid-cols-3">
+            <div className="rounded-2xl bg-violet-50 px-4 py-3">
+              <dt className="text-sm font-semibold text-violet-800">המסלול שלי</dt>
+              <dd className="mt-1 text-lg font-bold text-slate-900">
+                {planLabel(features.plan)}
+              </dd>
+            </div>
             <div className="rounded-2xl bg-violet-50 px-4 py-3">
               <dt className="text-sm font-semibold text-violet-800">סטטוס מנוי</dt>
               <dd className="mt-1 text-lg font-bold text-slate-900">
@@ -67,16 +88,19 @@ export default async function AccountPage({
               </dd>
             </div>
             <div className="rounded-2xl bg-violet-50 px-4 py-3">
-              <dt className="text-sm font-semibold text-violet-800">גישה בתשלום</dt>
+              <dt className="text-sm font-semibold text-violet-800">גישה לדוח</dt>
               <dd className="mt-1 text-lg font-bold text-slate-900">
-                {billing?.hasPaidAccess
-                  ? "פתוחה"
-                  : admin
-                    ? "פתוחה לחשבון ניהול"
-                    : "סגורה"}
+                {canOpenReport ? "פתוחה" : "סגורה"}
               </dd>
             </div>
           </dl>
+          <p className="mt-4 text-sm text-slate-700">
+            {features.plan === "basic"
+              ? "במסלול הבסיסי אפשר למלא דוח, להפיק PDF ולשתף בוואטסאפ."
+              : features.canSaveHistory
+                ? "במסלול הזה אפשר גם לשמור דוחות, לראות היסטוריה, לבחור מעון שמור ולהוסיף לוגו."
+                : "כדי ליצור דוח צריך מנוי פעיל."}
+          </p>
 
           {params.need === "plan" && (
             <p role="alert" className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950">
@@ -141,10 +165,18 @@ export default async function AccountPage({
             ) : null}
             {canOpenReport ? (
               <Link
-                href="/report"
+                href="/home"
                 className="rounded-full border border-violet-200 bg-white px-6 py-3 text-base font-semibold text-violet-800"
               >
-                ליצירת דוח
+                לאזור שלי
+              </Link>
+            ) : null}
+            {admin ? (
+              <Link
+                href="/manage"
+                className="rounded-full border border-violet-200 bg-white px-6 py-3 text-base font-semibold text-violet-800"
+              >
+                ניהול האתר
               </Link>
             ) : null}
             <form action="/auth/signout" method="post">

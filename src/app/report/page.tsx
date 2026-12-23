@@ -1,11 +1,15 @@
 "use client";
 
-import { forwardRef, useEffect, useRef, useState } from "react";
+import { Suspense, forwardRef, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Background from "@/components/Background";
 import Footer from "@/components/Footer";
 import Logo from "@/components/Logo";
+import ReportPlanTools, {
+  type PlanFeatures,
+  type SavedReport,
+} from "@/components/ReportPlanTools";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
 
@@ -51,7 +55,27 @@ function emptyForm(): FormState {
 }
 
 export default function ReportPage() {
+  return (
+    <Suspense
+      fallback={
+        <>
+          <Background />
+          <p role="status" className="mx-auto max-w-md px-5 py-20 text-center text-sm text-slate-700">
+            טוען את אזור הדוח…
+          </p>
+          <Footer />
+        </>
+      }
+    >
+      <ReportPageInner />
+    </Suspense>
+  );
+}
+
+function ReportPageInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const openReportId = searchParams.get("id");
   const [authed, setAuthed] = useState(false);
   const [checking, setChecking] = useState(true);
 
@@ -118,13 +142,21 @@ export default function ReportPage() {
           <Logo />
         </Link>
         {authed && (
-          <button
-            type="button"
-            onClick={logout}
-            className="rounded-full border border-violet-200 bg-white/70 px-4 py-2 text-sm font-semibold text-violet-800 transition-colors hover:bg-violet-50"
-          >
-            יציאה
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/home"
+              className="rounded-full border border-violet-200 bg-white/70 px-4 py-2 text-sm font-semibold text-violet-800 transition-colors hover:bg-violet-50"
+            >
+              האזור שלי
+            </Link>
+            <button
+              type="button"
+              onClick={logout}
+              className="rounded-full border border-violet-200 bg-white/70 px-4 py-2 text-sm font-semibold text-violet-800 transition-colors hover:bg-violet-50"
+            >
+              יציאה
+            </button>
+          </div>
         )}
       </header>
 
@@ -134,7 +166,7 @@ export default function ReportPage() {
             טוען את אזור הדוח…
           </p>
         ) : authed ? (
-          <ReportForm />
+          <ReportForm openReportId={openReportId} />
         ) : isSupabaseConfigured ? (
           <RedirectToLogin />
         ) : (
@@ -284,12 +316,16 @@ function LoginCard({ onSuccess }: { onSuccess: () => void }) {
   );
 }
 
-function ReportForm() {
+function ReportForm({ openReportId }: { openReportId: string | null }) {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [formError, setFormError] = useState("");
   const [showPreview, setShowPreview] = useState(false);
+  const [features, setFeatures] = useState<PlanFeatures | null>(null);
+  const [reports, setReports] = useState<SavedReport[]>([]);
+  const [currentReportId, setCurrentReportId] = useState<string | null>(null);
+  const [brandLogo, setBrandLogo] = useState<string | null>(null);
   const reportRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -300,8 +336,73 @@ function ReportForm() {
     );
   }, []);
 
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+
+    async function loadPlan() {
+      const planRes = await fetch("/api/account/plan");
+      if (!planRes.ok) return;
+      const plan = (await planRes.json()) as PlanFeatures;
+      if (cancelled) return;
+      setFeatures(plan);
+      setBrandLogo(plan.brandLogo);
+      if (!plan.canSaveHistory) return;
+      const reportsRes = await fetch("/api/reports");
+      if (!reportsRes.ok) return;
+      const json = (await reportsRes.json()) as { reports?: SavedReport[] };
+      const loaded = json.reports ?? [];
+      if (cancelled) return;
+      setReports(loaded);
+      if (!openReportId) return;
+      const selected = loaded.find((report) => report.id === openReportId);
+      if (selected) {
+        applyReport(selected);
+        return;
+      }
+      const oneRes = await fetch(`/api/reports/${openReportId}`);
+      if (!oneRes.ok) return;
+      const oneJson = (await oneRes.json()) as { report?: SavedReport };
+      if (!cancelled && oneJson.report) applyReport(oneJson.report);
+    }
+
+    loadPlan().catch(() => {
+      /* keep the form usable even if history fails to load */
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [openReportId]);
+
   function set(name: string, value: string) {
     setForm((f) => ({ ...f, [name]: value }));
+  }
+
+  function applyReport(report: SavedReport, keepToday = false) {
+    const next = { ...emptyForm(), ...report.data };
+    if (keepToday) next.reportDate = new Date().toLocaleDateString("he-IL");
+    setForm(next);
+    setCurrentReportId(keepToday ? null : report.id);
+  }
+
+  async function refreshReports() {
+    const reportsRes = await fetch("/api/reports");
+    if (!reportsRes.ok) return;
+    const json = (await reportsRes.json()) as { reports?: SavedReport[] };
+    setReports(json.reports ?? []);
+  }
+
+  async function saveReport() {
+    if (!features?.canSaveHistory) return;
+    const res = await fetch("/api/reports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: currentReportId, data: form }),
+    });
+    const json = (await res.json()) as { id?: string; error?: string };
+    if (!res.ok) throw new Error(json.error || "שמירת הדוח נכשלה");
+    if (json.id) setCurrentReportId(json.id);
+    await refreshReports();
   }
 
   function fileName() {
@@ -370,6 +471,7 @@ function ReportForm() {
     try {
       const pdf = await buildPdf();
       pdf.save(fileName());
+      if (features?.canSaveHistory) await saveReport();
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch (e) {
@@ -384,6 +486,7 @@ function ReportForm() {
     setBusy(true);
     try {
       const pdf = await buildPdf();
+      if (features?.canSaveHistory) await saveReport();
       const name = fileName();
       const text = `שלום,\nמצ"ב דו"ח למעון ${form.kindergartenName}.\n\nבברכה ובתודה מראש`;
       const blob = pdf.output("blob");
@@ -422,6 +525,47 @@ function ReportForm() {
           מלאו את הפרטים ואת טבלת ההדרכה, ואז הפיקו PDF או שתפו בוואטסאפ.
           שדות המסומנים בכוכבית הם חובה להפקת הדוח.
         </p>
+        {openReportId && currentReportId === openReportId ? (
+          <p className="mt-4 rounded-xl bg-violet-50 px-4 py-3 text-sm font-semibold text-violet-950">
+            נפתח דוח שמור מההיסטוריה. אפשר לערוך אותו, להפיק PDF או לשמור שוב.
+          </p>
+        ) : null}
+        {features ? (
+          <div className="mt-5">
+            <ReportPlanTools
+              features={features}
+              reports={reports}
+              brandLogo={brandLogo}
+              onOpenReport={(report) => applyReport(report)}
+              onUseKindergarten={(profile) => {
+                const last = reports.find((report) => report.id === profile.lastReportId);
+                if (last) applyReport(last, true);
+                else {
+                  setForm((f) => ({
+                    ...f,
+                    kindergartenName: profile.name,
+                    kindergartenSymbol: profile.kindergartenSymbol,
+                    authority: profile.authority,
+                  }));
+                }
+              }}
+              onContinueLastVisit={() => {
+                if (reports[0]) applyReport(reports[0], true);
+              }}
+              onDeleteReport={async (id) => {
+                const res = await fetch(`/api/reports/${id}`, { method: "DELETE" });
+                if (!res.ok) {
+                  const json = (await res.json()) as { error?: string };
+                  setFormError(json.error || "מחיקת הדוח נכשלה");
+                  return;
+                }
+                if (currentReportId === id) setCurrentReportId(null);
+                await refreshReports();
+              }}
+              onBrandLogo={setBrandLogo}
+            />
+          </div>
+        ) : null}
         {formError && (
           <p id="report-form-error" role="alert" className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">
             {formError}
@@ -572,9 +716,33 @@ function ReportForm() {
             מכינים את הדוח…
           </p>
         )}
+        {features?.canSaveHistory ? (
+          <button
+            type="button"
+            onClick={async () => {
+              if (missingRequired(true)) return;
+              setBusy(true);
+              try {
+                await saveReport();
+                setSaved(true);
+                setTimeout(() => setSaved(false), 3000);
+              } catch (e) {
+                setFormError((e as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+            disabled={busy}
+            className="mt-3 w-full rounded-xl border border-violet-300 bg-white px-5 py-3 text-base font-bold text-violet-800 transition-colors hover:bg-violet-50 disabled:opacity-60"
+          >
+            שמירת דוח בענן
+          </button>
+        ) : null}
         {saved && (
           <p role="status" className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-center text-sm font-semibold text-emerald-800">
-            הדוח הופק והורד בהצלחה
+            {features?.canSaveHistory
+              ? "הדוח נשמר, ואפשר לחזור אליו מהדוחות ההיסטוריים"
+              : "הדוח הופק והורד בהצלחה"}
           </p>
         )}
       </div>
@@ -595,7 +763,7 @@ function ReportForm() {
               הדפסה
             </button>
           </div>
-          <ReportDocument form={form} />
+          <ReportDocument form={form} brandLogo={brandLogo} />
         </section>
       )}
 
@@ -609,7 +777,7 @@ function ReportForm() {
           pointerEvents: "none",
         }}
       >
-        <ReportDocument ref={reportRef} form={form} />
+        <ReportDocument ref={reportRef} form={form} brandLogo={brandLogo} />
       </div>
     </div>
   );
@@ -667,8 +835,10 @@ function RowCell({
 
 /* ---------- Printable document (inline hex styles only) ---------- */
 
-const ReportDocument = forwardRef<HTMLDivElement, { form: FormState }>(
-  function ReportDocument({ form }, ref) {
+const ReportDocument = forwardRef<
+  HTMLDivElement,
+  { form: FormState; brandLogo?: string | null }
+>(function ReportDocument({ form, brandLogo }, ref) {
     const td: React.CSSProperties = {
       border: "1px solid #cbd5e1",
       padding: "10px",
@@ -699,6 +869,18 @@ const ReportDocument = forwardRef<HTMLDivElement, { form: FormState }>(
         }}
       >
         <div style={{ textAlign: "center", marginBottom: "26px" }}>
+          {brandLogo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={brandLogo}
+              alt=""
+              style={{
+                display: "block",
+                maxHeight: "72px",
+                margin: "0 auto 12px",
+              }}
+            />
+          ) : null}
           <div
             style={{ fontSize: "28px", fontWeight: 700, color: "#6d28d9" }}
           >
