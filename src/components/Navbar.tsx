@@ -24,6 +24,8 @@ export default function Navbar() {
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
   const [signedIn, setSignedIn] = useState(false);
   const [email, setEmail] = useState("");
+  const [canSaveHistory, setCanSaveHistory] = useState(false);
+  const [orgMember, setOrgMember] = useState(false);
   const menuId = useId();
 
   useEffect(() => {
@@ -58,7 +60,31 @@ export default function Navbar() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const links = signedIn ? signedInLinks : publicLinks;
+  useEffect(() => {
+    if (!signedIn) {
+      setCanSaveHistory(false);
+      setOrgMember(false);
+      return;
+    }
+    fetch("/api/account/plan")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((plan: { canSaveHistory?: boolean; plan?: string } | null) => {
+        setCanSaveHistory(Boolean(plan?.canSaveHistory));
+        setOrgMember(plan?.plan === "org");
+      })
+      .catch(() => {
+        setCanSaveHistory(false);
+        setOrgMember(false);
+      });
+  }, [signedIn]);
+
+  const links = signedIn
+    ? [
+        ...signedInLinks,
+        ...(canSaveHistory ? [{ href: "/history", label: "היסטוריה" }] : []),
+        ...(orgMember ? [{ href: "/org", label: "לוח ארגוני" }] : []),
+      ]
+    : publicLinks;
 
   return (
     <header className="sticky top-0 z-50">

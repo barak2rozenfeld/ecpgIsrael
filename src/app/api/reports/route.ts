@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { upsertSavedKindergarten } from "@/lib/kindergartens";
 import { getPlanFeatures } from "@/lib/plan-access";
 import { createClient } from "@/lib/supabase/server";
 import { getUser } from "@/lib/supabase/user";
@@ -63,6 +64,7 @@ export async function POST(request: Request) {
       .update(denormalize(data))
       .eq("id", body.id);
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    await upsertSavedKindergarten(user.id, data);
     return NextResponse.json({ id: body.id });
   }
 
@@ -73,5 +75,6 @@ export async function POST(request: Request) {
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  await upsertSavedKindergarten(user.id, data);
   return NextResponse.json({ id: row.id });
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAdminUser } from "@/lib/admin";
 import { countOrgSeats, findUserIdByEmail } from "@/lib/org";
+import { deliverOrgInvite, inviteMailto } from "@/lib/org-invite";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 
 function normalizeEmail(email: string) {
@@ -19,7 +20,7 @@ export async function GET() {
   const admin = createAdminClient();
   const { data: orgs, error } = await admin
     .from("orgs")
-    .select("id, name, contact_email, seat_limit, created_at")
+    .select("id, name, contact_email, seat_limit, active, created_at")
     .order("created_at", { ascending: false });
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
@@ -34,6 +35,7 @@ export async function GET() {
       contactEmail: org.contact_email,
       seatLimit: org.seat_limit,
       seatsUsed: seats,
+      active: org.active !== false,
       createdAt: org.created_at,
     });
   }
@@ -85,6 +87,7 @@ export async function POST(request: Request) {
   }
 
   const existingUserId = await findUserIdByEmail(adminEmail);
+  const origin = new URL(request.url).origin;
   if (existingUserId) {
     const { error: profileError } = await admin
       .from("profiles")
@@ -105,5 +108,48 @@ export async function POST(request: Request) {
     }
   }
 
-  return NextResponse.json({ ok: true, id: org.id });
+  const delivery = await deliverOrgInvite({
+    email: adminEmail,
+    origin,
+    orgName: name,
+    existingAccount: Boolean(existingUserId),
+  });
+
+  return NextResponse.json({
+    ok: true,
+    id: org.id,
+    emailed: delivery.emailed,
+    actionUrl: existingUserId ? delivery.loginUrl : delivery.signupUrl,
+    mailto: inviteMailto(
+      adminEmail,
+      name,
+      existingUserId ? delivery.loginUrl : delivery.signupUrl
+    ),
+  });
+}
+
+export async function PATCH(request: Request) {
+  const adminUser = await getAdminUser();
+  if (!adminUser) {
+    return NextResponse.json({ error: "אין הרשאה" }, { status: 403 });
+  }
+  if (!isAdminConfigured()) {
+    return NextResponse.json({ error: "חסר מפתח ניהול של Supabase" }, { status: 500 });
+  }
+  const body = (await request.json().catch(() => null)) as {
+    id?: string;
+    active?: boolean;
+  } | null;
+  if (!body?.id || typeof body.active !== "boolean") {
+    return NextResponse.json({ error: "חסרים פרטי העדכון" }, { status: 400 });
+  }
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from("orgs")
+    .update({ active: body.active })
+    .eq("id", body.id);
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 400 });
+  }
+  return NextResponse.json({ ok: true });
 }

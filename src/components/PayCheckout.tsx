@@ -35,7 +35,7 @@ export default function PayCheckout({
           settings: {
             displayMode: "overlay",
             variant: "one-page",
-            successUrl: `${window.location.origin}/welcome`,
+            successUrl: `${window.location.origin}/welcome?paid=1`,
           },
         });
         setMessage("הקופה נפתחה. אם החלון לא מופיע, אפשר לרענן את הדף.");

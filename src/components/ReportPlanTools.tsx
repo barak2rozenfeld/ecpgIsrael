@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 export type PlanFeatures = {
   plan: "basic" | "guide" | "org" | "admin" | "none";
@@ -51,21 +51,55 @@ export default function ReportPlanTools({
   onBrandLogo: (logo: string | null) => void;
 }) {
   const [brandError, setBrandError] = useState("");
+  const [savedKindergartens, setSavedKindergartens] = useState<
+    { name: string; kindergartenSymbol: string; authority: string }[]
+  >([]);
+
+  useEffect(() => {
+    if (!features.canUseSavedKindergartens) {
+      setSavedKindergartens([]);
+      return;
+    }
+    fetch("/api/kindergartens")
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          json: {
+            kindergartens?: {
+              name: string;
+              kindergartenSymbol: string;
+              authority: string;
+            }[];
+          } | null
+        ) => {
+          setSavedKindergartens(json?.kindergartens ?? []);
+        }
+      )
+      .catch(() => setSavedKindergartens([]));
+  }, [features.canUseSavedKindergartens, reports]);
 
   const kindergartens = useMemo(() => {
-    const seen = new Map<string, KindergartenProfile>();
+    const lastByName = new Map<string, SavedReport>();
     for (const report of reports) {
       const name = report.kindergarten_name.trim();
-      if (!name || seen.has(name)) continue;
-      seen.set(name, {
-        name,
-        lastReportId: report.id,
-        kindergartenSymbol: report.data.kindergartenSymbol ?? "",
-        authority: report.data.authority ?? "",
-      });
+      if (!name || lastByName.has(name.toLowerCase())) continue;
+      lastByName.set(name.toLowerCase(), report);
     }
-    return [...seen.values()];
-  }, [reports]);
+    const source =
+      savedKindergartens.length > 0
+        ? savedKindergartens
+        : [...lastByName.values()].map((report) => ({
+            name: report.kindergarten_name.trim(),
+            kindergartenSymbol: report.data.kindergartenSymbol ?? "",
+            authority: report.data.authority ?? "",
+          }));
+    return source.map((profile) => ({
+      name: profile.name,
+      lastReportId: lastByName.get(profile.name.toLowerCase())?.id ?? "",
+      kindergartenSymbol: profile.kindergartenSymbol,
+      authority: profile.authority,
+    }));
+  }, [reports, savedKindergartens]);
 
   async function uploadLogo(file: File | undefined) {
     setBrandError("");

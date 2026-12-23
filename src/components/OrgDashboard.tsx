@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 type OrgRole = "admin" | "guide";
@@ -44,6 +45,8 @@ export default function OrgDashboard() {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<OrgRole>("guide");
   const [busy, setBusy] = useState(false);
+  const [inviteNote, setInviteNote] = useState("");
+  const [mailto, setMailto] = useState("");
 
   async function load() {
     const res = await fetch("/api/org");
@@ -63,6 +66,8 @@ export default function OrgDashboard() {
     e.preventDefault();
     setBusy(true);
     setError("");
+    setInviteNote("");
+    setMailto("");
     try {
       const res = await fetch("/api/org/invites", {
         method: "POST",
@@ -75,6 +80,12 @@ export default function OrgDashboard() {
         return;
       }
       setEmail("");
+      setInviteNote(
+        json.emailed
+          ? "נשלח מייל הזמנה לכתובת שהוזנה."
+          : "ההזמנה נשמרה. אם המייל לא יצא, אפשר לשלוח את הקישור ידנית."
+      );
+      if (json.mailto) setMailto(json.mailto);
       await load();
     } finally {
       setBusy(false);
@@ -174,6 +185,16 @@ export default function OrgDashboard() {
           <p className="mt-2 text-sm text-slate-700">
             אחרי ההזמנה אפשר להירשם עם אותו אימייל, בלי תשלום אישי. אם כבר יש חשבון, הוא ישויך לארגון.
           </p>
+          {inviteNote ? (
+            <p role="status" className="mt-3 text-sm font-semibold text-emerald-900">
+              {inviteNote}{" "}
+              {mailto ? (
+                <a href={mailto} className="underline-offset-2 hover:underline">
+                  שליחת הקישור במייל
+                </a>
+              ) : null}
+            </p>
+          ) : null}
           <form onSubmit={invite} className="mt-5 grid gap-4 sm:grid-cols-3">
             <label className="block text-sm font-semibold text-slate-800 sm:col-span-2">
               אימייל
@@ -296,6 +317,7 @@ export default function OrgDashboard() {
                   <th className="px-3 py-2">מעון</th>
                   <th className="px-3 py-2">מילוי הדוח</th>
                   <th className="px-3 py-2">תאריך</th>
+                  <th className="px-3 py-2">פתיחה</th>
                 </tr>
               </thead>
               <tbody>
@@ -304,6 +326,14 @@ export default function OrgDashboard() {
                     <td className="px-3 py-3">{report.kindergartenName || "אין"}</td>
                     <td className="px-3 py-3">{report.instructorName || "אין"}</td>
                     <td className="px-3 py-3">{report.reportDate || "אין"}</td>
+                    <td className="px-3 py-3">
+                      <Link
+                        href={`/org/reports/${report.id}`}
+                        className="font-semibold text-violet-800 hover:underline"
+                      >
+                        פתיחת הדוח
+                      </Link>
+                    </td>
                   </tr>
                 ))}
               </tbody>

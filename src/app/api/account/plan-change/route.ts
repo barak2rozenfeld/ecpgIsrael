@@ -18,6 +18,7 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => null)) as {
     plan?: "basic" | "guide";
+    preview?: boolean;
   } | null;
   const plan = body?.plan;
   if (plan !== "basic" && plan !== "guide") {
@@ -58,8 +59,43 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, unchanged: true });
   }
 
+  const previewOnly = Boolean(
+    (body as { preview?: boolean } | null)?.preview
+  );
+  const paddle = getPaddleInstance();
+  const updateBody = {
+    items: [{ priceId: catalogPriceIdForPlan(plan), quantity: 1 }],
+    prorationBillingMode:
+      (subscription.status === "trialing"
+        ? "do_not_bill"
+        : "prorated_immediately") as "do_not_bill" | "prorated_immediately",
+  };
+
+  if (previewOnly) {
+    try {
+      const preview = await paddle.subscriptions.previewUpdate(
+        subscription.subscription_id,
+        updateBody
+      );
+      const result = preview.updateSummary?.result;
+      return NextResponse.json({
+        ok: true,
+        preview: {
+          action: result?.action ?? null,
+          amount: result?.amount ?? "0",
+          currencyCode: result?.currencyCode ?? "ILS",
+        },
+      });
+    } catch (error) {
+      console.error("Subscription plan preview failed:", error);
+      return NextResponse.json(
+        { ok: false, error: "לא הצלחנו לחשב את השינוי כרגע." },
+        { status: 502 }
+      );
+    }
+  }
+
   try {
-    const paddle = getPaddleInstance();
     await paddle.subscriptions.update(subscription.subscription_id, {
       items: [{ priceId: catalogPriceIdForPlan(plan), quantity: 1 }],
       prorationBillingMode:

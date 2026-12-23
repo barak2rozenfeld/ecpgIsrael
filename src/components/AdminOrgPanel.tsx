@@ -8,6 +8,7 @@ type OrgRow = {
   contactEmail: string | null;
   seatLimit: number;
   seatsUsed: number;
+  active: boolean;
   createdAt: string;
 };
 
@@ -18,6 +19,8 @@ export default function AdminOrgPanel() {
   const [name, setName] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
   const [seatLimit, setSeatLimit] = useState("5");
+  const [inviteNote, setInviteNote] = useState("");
+  const [mailto, setMailto] = useState("");
 
   async function load() {
     const res = await fetch("/api/admin/orgs");
@@ -37,6 +40,8 @@ export default function AdminOrgPanel() {
     e.preventDefault();
     setBusy(true);
     setError("");
+    setInviteNote("");
+    setMailto("");
     try {
       const res = await fetch("/api/admin/orgs", {
         method: "POST",
@@ -55,6 +60,12 @@ export default function AdminOrgPanel() {
       setName("");
       setAdminEmail("");
       setSeatLimit("5");
+      setInviteNote(
+        json.emailed
+          ? "הארגון נוצר ונשלח מייל הזמנה לניהול הארגון."
+          : "הארגון נוצר. אם המייל לא יצא, אפשר לשלוח את קישור ההרשמה ידנית."
+      );
+      if (json.mailto) setMailto(json.mailto);
       await load();
     } finally {
       setBusy(false);
@@ -70,6 +81,16 @@ export default function AdminOrgPanel() {
       {error ? (
         <p role="alert" className="mt-4 rounded-xl bg-rose-50 px-4 py-3 font-semibold text-rose-800">
           {error}
+        </p>
+      ) : null}
+      {inviteNote ? (
+        <p role="status" className="mt-4 text-sm font-semibold text-emerald-900">
+          {inviteNote}{" "}
+          {mailto ? (
+            <a href={mailto} className="underline-offset-2 hover:underline">
+              שליחת הקישור במייל
+            </a>
+          ) : null}
         </p>
       ) : null}
       <form onSubmit={createOrg} className="mt-5 grid gap-4 sm:grid-cols-3">
@@ -119,6 +140,7 @@ export default function AdminOrgPanel() {
               <th className="px-3 py-2">שם</th>
               <th className="px-3 py-2">אימייל</th>
               <th className="px-3 py-2">מקומות</th>
+              <th className="px-3 py-2">גישה</th>
             </tr>
           </thead>
           <tbody>
@@ -128,6 +150,34 @@ export default function AdminOrgPanel() {
                 <td className="px-3 py-3" dir="ltr">{org.contactEmail || "אין"}</td>
                 <td className="px-3 py-3">
                   {org.seatsUsed} מתוך {org.seatLimit}
+                </td>
+                <td className="px-3 py-3">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      setError("");
+                      try {
+                        const res = await fetch("/api/admin/orgs", {
+                          method: "PATCH",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ id: org.id, active: !org.active }),
+                        });
+                        const json = await res.json();
+                        if (!res.ok) {
+                          setError(json.error || "עדכון הגישה נכשל");
+                          return;
+                        }
+                        await load();
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    className="font-semibold text-violet-800 hover:underline disabled:opacity-60"
+                  >
+                    {org.active ? "פעילה, אפשר לסגור" : "סגורה, אפשר לפתוח"}
+                  </button>
                 </td>
               </tr>
             ))}

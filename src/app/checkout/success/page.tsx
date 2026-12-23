@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function CheckoutSuccessPage() {
-  redirect("/welcome");
+  redirect("/welcome?paid=1");
 }

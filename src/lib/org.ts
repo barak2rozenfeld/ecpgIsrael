@@ -72,12 +72,23 @@ export async function emailHasOrgAccess(email: string) {
   if (!normalized) return false;
 
   const invite = await pendingInviteForEmail(normalized);
-  if (invite) return true;
+  if (invite && (await orgIsActive(invite.org_id))) return true;
 
   const userId = await findUserIdByEmail(normalized);
   if (!userId) return false;
   const profile = await profileForUser(userId);
-  return Boolean(profile?.org_id);
+  if (!profile?.org_id) return false;
+  return orgIsActive(profile.org_id);
+}
+
+async function orgIsActive(orgId: string) {
+  const admin = createAdminClient();
+  const { data } = await admin
+    .from("orgs")
+    .select("active")
+    .eq("id", orgId)
+    .maybeSingle();
+  return data?.active !== false;
 }
 
 export async function findUserIdByEmail(email: string) {
@@ -131,10 +142,10 @@ export async function getOrgMembership(): Promise<OrgMembership | null> {
   const admin = createAdminClient();
   const { data: org } = await admin
     .from("orgs")
-    .select("id, name, seat_limit")
+    .select("id, name, seat_limit, active")
     .eq("id", profile.org_id)
     .maybeSingle();
-  if (!org) return null;
+  if (!org || org.active === false) return null;
 
   return {
     orgId: org.id as string,
@@ -145,8 +156,9 @@ export async function getOrgMembership(): Promise<OrgMembership | null> {
 }
 
 export async function getOrgDashboard() {
+  const user = await getUser();
   const membership = await getOrgMembership();
-  if (!membership) return null;
+  if (!user || !membership) return null;
 
   const admin = createAdminClient();
   const { data: profiles } = await admin
@@ -176,6 +188,10 @@ export async function getOrgDashboard() {
     const userId = report.user_id as string;
     reportCountByUser.set(userId, (reportCountByUser.get(userId) ?? 0) + 1);
   }
+  const visibleReports =
+    membership.role === "admin"
+      ? reports ?? []
+      : (reports ?? []).filter((report) => report.user_id === user.id);
 
   const { data: invites } = await admin
     .from("org_invites")
@@ -199,7 +215,7 @@ export async function getOrgDashboard() {
       role: (invite.role === "admin" ? "admin" : "guide") as OrgRole,
       createdAt: invite.created_at as string,
     })) satisfies OrgInvite[],
-    reports: (reports ?? []).map((report) => ({
+    reports: visibleReports.map((report) => ({
       id: report.id as string,
       userId: report.user_id as string,
       instructorName: (report.instructor_name as string) ?? "",

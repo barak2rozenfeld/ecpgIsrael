@@ -21,6 +21,7 @@ create table if not exists public.orgs (
   paddle_subscription_id text,
   contact_email text,
   seat_limit integer not null default 5,
+  active boolean not null default true,
   created_at timestamptz not null default now(),
   constraint orgs_seat_limit_check check (seat_limit > 0)
 );
@@ -43,7 +44,8 @@ create index if not exists org_invites_email_idx
 
 alter table public.orgs
   add column if not exists contact_email text,
-  add column if not exists seat_limit integer not null default 5;
+  add column if not exists seat_limit integer not null default 5,
+  add column if not exists active boolean not null default true;
 
 alter table public.orgs
   drop constraint if exists orgs_seat_limit_check;
@@ -100,6 +102,18 @@ create table if not exists public.reports (
 create index if not exists reports_user_created_idx
   on public.reports (user_id, created_at desc);
 
+create table if not exists public.saved_kindergartens (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null,
+  kindergarten_symbol text not null default '',
+  authority text not null default '',
+  updated_at timestamptz not null default now()
+);
+
+create unique index if not exists saved_kindergartens_user_name_idx
+  on public.saved_kindergartens (user_id, lower(name));
+
 create or replace function public.touch_updated_at()
 returns trigger language plpgsql as $$
 begin
@@ -118,6 +132,7 @@ alter table public.profiles enable row level security;
 alter table public.reports  enable row level security;
 alter table public.orgs     enable row level security;
 alter table public.org_invites enable row level security;
+alter table public.saved_kindergartens enable row level security;
 
 -- Profiles: a user can read/update only their own profile.
 drop policy if exists "profiles_select_own" on public.profiles;
@@ -142,6 +157,10 @@ create policy "orgs_select_member" on public.orgs
       where p.id = auth.uid() and p.org_id = orgs.id
     )
   );
+
+drop policy if exists "saved_kindergartens_all_own" on public.saved_kindergartens;
+create policy "saved_kindergartens_all_own" on public.saved_kindergartens
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 drop policy if exists "org_invites_select_member" on public.org_invites;
 create policy "org_invites_select_member" on public.org_invites

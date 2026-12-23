@@ -3,6 +3,21 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+function formatPreview(preview: {
+  action: "charge" | "credit" | null;
+  amount: string;
+  currencyCode: string;
+}) {
+  const value = Number(preview.amount) / 100;
+  const formatted = new Intl.NumberFormat("he-IL", {
+    style: "currency",
+    currency: preview.currencyCode || "ILS",
+  }).format(Number.isFinite(value) ? value : 0);
+  if (preview.action === "charge") return `החיוב היחסי עכשיו: ${formatted}.`;
+  if (preview.action === "credit") return `הזיכוי היחסי עכשיו: ${formatted}.`;
+  return "לא צפוי חיוב או זיכוי מיידי.";
+}
+
 export default function ChangePlanButtons({
   currentPlan,
 }: {
@@ -16,16 +31,36 @@ export default function ChangePlanButtons({
     nextPlan === "guide" ? "שדרוג למסלול מקצועי" : "מעבר למסלול בסיסי";
 
   async function changePlan() {
-    const confirmed = window.confirm(
-      nextPlan === "guide"
-        ? "לשדרג למסלול מקצועי? ייתכן חיוב יחסי על יתרת התקופה הנוכחית."
-        : "לעבור למסלול בסיסי? ייתכן זיכוי יחסי, והיכולות המקצועיות ייסגרו."
-    );
-    if (!confirmed) return;
-
     setBusy(true);
     setError("");
     try {
+      const previewResponse = await fetch("/api/account/plan-change", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan: nextPlan, preview: true }),
+      });
+      const previewData = (await previewResponse.json()) as {
+        ok?: boolean;
+        error?: string;
+        preview?: {
+          action: "charge" | "credit" | null;
+          amount: string;
+          currencyCode: string;
+        };
+      };
+      if (!previewResponse.ok || !previewData.ok || !previewData.preview) {
+        throw new Error(previewData.error || "preview failed");
+      }
+
+      const confirmed = window.confirm(
+        `${
+          nextPlan === "guide"
+            ? "לשדרג למסלול מקצועי?"
+            : "לעבור למסלול בסיסי? היכולות המקצועיות ייסגרו."
+        } ${formatPreview(previewData.preview)}`
+      );
+      if (!confirmed) return;
+
       const response = await fetch("/api/account/plan-change", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

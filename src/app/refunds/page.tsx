@@ -82,7 +82,7 @@ export default function RefundsPage() {
               <Link href="/home" className="font-semibold text-violet-800 underline-offset-2 hover:underline">
                 האזור שלי
               </Link>
-              . בשינוי כזה עשוי לחול חיוב או זיכוי יחסי על יתרת התקופה
+              . לפני האישור מוצג החיוב או הזיכוי היחסי על יתרת התקופה
               הנוכחית. מסלול ארגוני אינו מוחלף במסך הזה. שינוי מחיר למנויים
               קיימים, אם יהיה, יודע מראש בהתאם לתנאי המנוי ולדין החל.
             </p>
