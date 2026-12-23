@@ -23,7 +23,7 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
   const [signedIn, setSignedIn] = useState(false);
-  const [email, setEmail] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const [canSaveHistory, setCanSaveHistory] = useState(false);
   const [orgMember, setOrgMember] = useState(false);
   const menuId = useId();
@@ -38,15 +38,46 @@ export default function Navbar() {
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     const supabase = createClient();
-    supabase.auth.getUser().then(({ data }) => {
-      setSignedIn(Boolean(data.user));
-      setEmail(data.user?.email ?? "");
+
+    async function applyUser(
+      user: {
+        id: string;
+        user_metadata?: { full_name?: unknown };
+      } | null
+    ) {
+      if (!user) {
+        setSignedIn(false);
+        setDisplayName("");
+        setAuthReady(true);
+        return;
+      }
+      const metaName =
+        typeof user.user_metadata?.full_name === "string"
+          ? user.user_metadata.full_name.trim()
+          : "";
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("full_name")
+        .eq("id", user.id)
+        .maybeSingle();
+      const profileName =
+        typeof profile?.full_name === "string" ? profile.full_name.trim() : "";
+      setDisplayName(profileName || metaName);
+      setSignedIn(true);
       setAuthReady(true);
+    }
+
+    supabase.auth.getUser().then(({ data }) => {
+      applyUser(data.user).catch(() => {
+        setSignedIn(Boolean(data.user));
+        setAuthReady(true);
+      });
     });
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSignedIn(Boolean(session?.user));
-      setEmail(session?.user?.email ?? "");
-      setAuthReady(true);
+      applyUser(session?.user ?? null).catch(() => {
+        setSignedIn(Boolean(session?.user));
+        setAuthReady(true);
+      });
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -117,9 +148,9 @@ export default function Navbar() {
               : null}
             {authReady && signedIn ? (
               <>
-                <span className="mr-2 max-w-[12rem] truncate rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900">
+                <span className="mr-2 whitespace-nowrap rounded-full bg-emerald-50 px-3.5 py-1.5 text-sm font-semibold text-emerald-900">
                   החיבור פעיל
-                  {email ? ` · ${email}` : ""}
+                  {displayName ? ` · ${displayName}` : ""}
                 </span>
                 <form action="/auth/signout" method="post">
                   <button
@@ -189,7 +220,7 @@ export default function Navbar() {
                 <>
                   <p className="px-4 py-2 text-sm font-semibold text-emerald-900">
                     החיבור פעיל
-                    {email ? ` · ${email}` : ""}
+                    {displayName ? ` · ${displayName}` : ""}
                   </p>
                   <form action="/auth/signout" method="post">
                     <button
