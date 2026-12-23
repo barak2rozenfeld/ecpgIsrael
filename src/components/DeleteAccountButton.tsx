@@ -1,0 +1,51 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+export default function DeleteAccountButton() {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function removeAccount() {
+    const confirmed = window.confirm(
+      "למחוק את החשבון? הדוחות השמורים יימחקו, ואם יש מנוי פעיל הוא יבוטל בסוף התקופה."
+    );
+    if (!confirmed) return;
+
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/account/delete", { method: "POST" });
+      const data = (await response.json()) as { ok?: boolean; error?: string };
+      if (!response.ok || !data.ok) {
+        throw new Error(data.error || "delete failed");
+      }
+      router.push("/");
+      router.refresh();
+    } catch (err) {
+      setError((err as Error).message || "לא הצלחנו למחוק את החשבון כרגע.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={removeAccount}
+        disabled={busy}
+        className="rounded-full border border-rose-200 bg-white px-6 py-3 text-base font-semibold text-rose-800 disabled:opacity-60"
+      >
+        {busy ? "מחיקה" : "מחיקת החשבון"}
+      </button>
+      {error ? (
+        <p role="alert" className="mt-2 text-sm font-semibold text-rose-800">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}

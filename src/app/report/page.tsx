@@ -326,6 +326,7 @@ function ReportForm({ openReportId }: { openReportId: string | null }) {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [formError, setFormError] = useState("");
+  const [shareNote, setShareNote] = useState("");
   const [showPreview, setShowPreview] = useState(false);
   const [features, setFeatures] = useState<PlanFeatures | null>(null);
   const [reports, setReports] = useState<SavedReport[]>([]);
@@ -489,6 +490,7 @@ function ReportForm({ openReportId }: { openReportId: string | null }) {
   async function handleShare() {
     if (missingRequired(false)) return;
     setBusy(true);
+    setShareNote("");
     try {
       const pdf = await buildPdf();
       if (features?.canSaveHistory) await saveReport();
@@ -509,6 +511,9 @@ function ReportForm({ openReportId }: { openReportId: string | null }) {
         }
       }
       pdf.save(name);
+      setShareNote(
+        "קובץ ה־PDF ירד למחשב. נפתחה הודעת וואטסאפ, ואפשר לצרף אליה את הקובץ."
+      );
       window.open(
         `${"https://wa.me/"}?text=${encodeURIComponent(text)}`,
         "_blank"
@@ -576,6 +581,11 @@ function ReportForm({ openReportId }: { openReportId: string | null }) {
             {formError}
           </p>
         )}
+        {shareNote ? (
+          <p role="status" className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">
+            {shareNote}
+          </p>
+        ) : null}
 
         {/* Top details */}
         <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

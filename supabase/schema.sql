@@ -19,8 +19,37 @@ create table if not exists public.orgs (
   -- billing linkage (Paddle)
   paddle_customer_id text,
   paddle_subscription_id text,
+  contact_email text,
+  seat_limit integer not null default 5,
+  created_at timestamptz not null default now(),
+  constraint orgs_seat_limit_check check (seat_limit > 0)
+);
+
+create table if not exists public.org_invites (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references public.orgs(id) on delete cascade,
+  email text not null,
+  role member_role not null default 'guide',
+  invited_by uuid references auth.users(id) on delete set null,
+  accepted_at timestamptz,
   created_at timestamptz not null default now()
 );
+
+create unique index if not exists org_invites_org_email_idx
+  on public.org_invites (org_id, lower(email));
+
+create index if not exists org_invites_email_idx
+  on public.org_invites (lower(email));
+
+alter table public.orgs
+  add column if not exists contact_email text,
+  add column if not exists seat_limit integer not null default 5;
+
+alter table public.orgs
+  drop constraint if exists orgs_seat_limit_check;
+
+alter table public.orgs
+  add constraint orgs_seat_limit_check check (seat_limit > 0);
 
 -- ---------- Profiles (1:1 with auth.users) ----------
 create table if not exists public.profiles (
@@ -88,6 +117,7 @@ create trigger reports_touch_updated_at
 alter table public.profiles enable row level security;
 alter table public.reports  enable row level security;
 alter table public.orgs     enable row level security;
+alter table public.org_invites enable row level security;
 
 -- Profiles: a user can read/update only their own profile.
 drop policy if exists "profiles_select_own" on public.profiles;
@@ -112,5 +142,36 @@ create policy "orgs_select_member" on public.orgs
       where p.id = auth.uid() and p.org_id = orgs.id
     )
   );
+
+drop policy if exists "org_invites_select_member" on public.org_invites;
+create policy "org_invites_select_member" on public.org_invites
+  for select using (
+    exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid() and p.org_id = org_invites.org_id
+    )
+  );
+
+create or replace function public.protect_profile_privileged_fields()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.role() = 'service_role' then
+    return new;
+  end if;
+  new.org_id := old.org_id;
+  new.role := old.role;
+  new.tier := old.tier;
+  return new;
+end;
+$$;
+
+drop trigger if exists profiles_protect_privileged_fields on public.profiles;
+create trigger profiles_protect_privileged_fields
+  before update on public.profiles
+  for each row execute function public.protect_profile_privileged_fields();
 
 -- Paddle fulfillment tables live in paddle.sql (customers, subscriptions).

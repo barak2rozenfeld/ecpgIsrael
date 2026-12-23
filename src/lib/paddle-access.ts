@@ -1,3 +1,5 @@
+import { isSandbox } from "@/lib/paddle";
+
 export type MirroredSubscription = {
   subscription_id: string;
   customer_id: string;
@@ -8,16 +10,64 @@ export type MirroredSubscription = {
   scheduled_change_at: string | null;
 };
 
+const LIVE_CATALOG_PRICE_IDS = new Set([
+  "pri_01mafmrqrje4dhx9kxegaf3tg4",
+  "pri_01mafmrr0qxc6rw4385rta9pac",
+]);
+
+const SANDBOX_CATALOG_PRICE_IDS = new Set([
+  "pri_01maftwc86d5avy27xdtt8bptv",
+  "pri_01maftwcr6dta4t4whsy6ajtr1",
+]);
+
+export function catalogPriceIds() {
+  return isSandbox ? SANDBOX_CATALOG_PRICE_IDS : LIVE_CATALOG_PRICE_IDS;
+}
+
+export function isCatalogPriceId(priceId: string | null | undefined) {
+  if (!priceId) return false;
+  return catalogPriceIds().has(priceId);
+}
+
+export function isGuidePriceId(priceId: string | null | undefined) {
+  if (!priceId) return false;
+  return isSandbox
+    ? priceId === "pri_01maftwcr6dta4t4whsy6ajtr1"
+    : priceId === "pri_01mafmrr0qxc6rw4385rta9pac";
+}
+
+export function isBasicPriceId(priceId: string | null | undefined) {
+  if (!priceId) return false;
+  return isSandbox
+    ? priceId === "pri_01maftwc86d5avy27xdtt8bptv"
+    : priceId === "pri_01mafmrqrje4dhx9kxegaf3tg4";
+}
+
+export function catalogPriceIdForPlan(plan: "basic" | "guide") {
+  if (plan === "guide") {
+    return isSandbox
+      ? "pri_01maftwcr6dta4t4whsy6ajtr1"
+      : "pri_01mafmrr0qxc6rw4385rta9pac";
+  }
+  return isSandbox
+    ? "pri_01maftwc86d5avy27xdtt8bptv"
+    : "pri_01mafmrqrje4dhx9kxegaf3tg4";
+}
+
 /**
- * Paid access follows subscription.status.
+ * Paid access follows subscription.status and the current catalog.
  * A scheduled cancel or pause does not revoke access while status is still
  * active, trialing, or past_due. Access ends when status is actually canceled
- * or paused.
+ * or paused. Prices outside the current catalog do not grant access.
  */
 export function subscriptionGrantsPaidAccess(
-  subscription: Pick<MirroredSubscription, "status"> | null | undefined
+  subscription:
+    | Pick<MirroredSubscription, "status" | "price_id">
+    | null
+    | undefined
 ) {
   if (!subscription) return false;
+  if (!isCatalogPriceId(subscription.price_id)) return false;
 
   switch (subscription.status) {
     case "active":
@@ -39,5 +89,8 @@ export function pickAccessSubscription(
   const granting = subscriptions.find((row) =>
     subscriptionGrantsPaidAccess(row)
   );
-  return granting ?? subscriptions[0] ?? null;
+  if (granting) return granting;
+  const catalog = subscriptions.find((row) => isCatalogPriceId(row.price_id));
+  if (catalog) return catalog;
+  return subscriptions[0] ?? null;
 }

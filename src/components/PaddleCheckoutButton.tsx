@@ -48,7 +48,7 @@ export default function PaddleCheckoutButton({
         settings: {
           displayMode: "overlay",
           variant: "one-page",
-          successUrl: `${window.location.origin}/welcome`,
+          successUrl: `${window.location.origin}/welcome?paid=1`,
         },
       });
     } catch {

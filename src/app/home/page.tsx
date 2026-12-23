@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Background from "@/components/Background";
 import CancelSubscriptionButton from "@/components/CancelSubscriptionButton";
+import ChangePlanButtons from "@/components/ChangePlanButtons";
+import DeleteAccountButton from "@/components/DeleteAccountButton";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
 import SandboxBanner from "@/components/SandboxBanner";
@@ -21,6 +23,8 @@ function planLabel(plan: string) {
       return "בסיסי";
     case "guide":
       return "מקצועי";
+    case "org":
+      return "ארגוני";
     case "admin":
       return "ניהול";
     default:
@@ -57,10 +61,16 @@ export default async function SignedInHomePage({
   const admin = await getAdminUser();
   const params = await searchParams;
   const name = profile?.full_name?.trim();
-  const canOpenReport = Boolean(billing?.hasPaidAccess || admin);
+  const canOpenReport = features.plan !== "none";
   const canCancel =
     Boolean(billing?.subscription) &&
+    billing?.hasPaidAccess &&
     billing?.subscription?.status !== "canceled" &&
+    billing?.subscription?.scheduled_change_action !== "cancel";
+  const canChangePlan =
+    (features.plan === "basic" || features.plan === "guide") &&
+    Boolean(billing?.hasPaidAccess) &&
+    billing?.subscription?.status !== "past_due" &&
     billing?.subscription?.scheduled_change_action !== "cancel";
 
   return (
@@ -131,7 +141,7 @@ export default async function SignedInHomePage({
                   דוחות היסטוריים
                 </h2>
                 <p className="mt-2 text-sm text-slate-700">
-                  שמירה בענן וצפייה בהיסטוריה כלולות במסלול מקצועי.
+                  שמירה בענן וצפייה בהיסטוריה כלולות במסלול מקצועי ובמסלול ארגוני.
                 </p>
                 <Link
                   href="/prices"
@@ -155,7 +165,9 @@ export default async function SignedInHomePage({
               <div className="rounded-2xl bg-violet-50 px-4 py-3">
                 <dt className="text-sm font-semibold text-violet-800">סטטוס מנוי</dt>
                 <dd className="mt-1 text-lg font-bold text-slate-900">
-                  {statusLabel(billing?.subscription?.status)}
+                  {features.plan === "org"
+                    ? "דרך הארגון"
+                    : statusLabel(billing?.subscription?.status)}
                 </dd>
               </div>
               <div className="rounded-2xl bg-violet-50 px-4 py-3">
@@ -217,7 +229,7 @@ export default async function SignedInHomePage({
                     ניהול מנוי וחשבוניות
                   </button>
                 </form>
-              ) : (
+              ) : features.plan === "org" || features.plan === "admin" ? null : (
                 <Link
                   href="/prices"
                   className="rounded-full gradient-bg px-6 py-3 text-base font-bold text-white shadow-lg shadow-violet-500/30"
@@ -225,8 +237,19 @@ export default async function SignedInHomePage({
                   לבחירת מסלול
                 </Link>
               )}
-              {canCancel ? <CancelSubscriptionButton /> : null}
-              {!billing?.hasPaidAccess && billing?.customerId ? (
+            {canChangePlan && (features.plan === "basic" || features.plan === "guide") ? (
+              <ChangePlanButtons currentPlan={features.plan} />
+            ) : null}
+            {canCancel ? <CancelSubscriptionButton /> : null}
+            {features.plan === "org" ? (
+              <Link
+                href="/org"
+                className="rounded-full border border-violet-200 bg-white px-6 py-3 text-base font-semibold text-violet-800"
+              >
+                לוח בקרה ארגוני
+              </Link>
+            ) : null}
+            {!billing?.hasPaidAccess && billing?.customerId && features.plan !== "org" ? (
                 <Link
                   href="/prices"
                   className="rounded-full border border-violet-200 bg-white px-6 py-3 text-base font-semibold text-violet-800"
@@ -250,6 +273,7 @@ export default async function SignedInHomePage({
                   יציאה
                 </button>
               </form>
+              {!admin ? <DeleteAccountButton /> : null}
             </div>
             <p className="mt-6 text-sm text-slate-600">
               במחשב משותף כדאי לצאת בסיום העבודה. בלי פעילות החיבור מתנתק אחרי 30 דקות.

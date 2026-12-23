@@ -56,7 +56,7 @@ export async function GET() {
 
   const { data: profiles } = await admin
     .from("profiles")
-    .select("id, full_name, tier, created_at");
+    .select("id, full_name, tier, org_id, created_at");
 
   const profileById = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
 
@@ -117,11 +117,13 @@ export async function GET() {
         return {
           ...user,
           full_name: profileById.get(user.id)?.full_name ?? "",
-          tier: planLabel(
-            user.email,
-            subscription?.price_id ?? null,
-            subscription?.status ?? null
-          ),
+          tier: profileById.get(user.id)?.org_id
+            ? "ארגוני"
+            : planLabel(
+                user.email,
+                subscription?.price_id ?? null,
+                subscription?.status ?? null
+              ),
         };
       }),
     coupons: coupons ?? [],

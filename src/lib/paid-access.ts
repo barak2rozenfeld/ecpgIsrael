@@ -1,4 +1,5 @@
 import { adminEmails } from "@/lib/admin";
+import { emailHasOrgAccess } from "@/lib/org";
 import {
   pickAccessSubscription,
   subscriptionGrantsPaidAccess,
@@ -89,12 +90,13 @@ async function syncPaidAccessFromPaddle(email: string) {
   }
 }
 
-/** True when this email has an active, trialing, or past_due subscription. */
+/** True when this email has a catalog subscription, org membership, or a pending org invite. */
 export async function emailHasPaidAccess(email: string) {
   const normalized = normalizeEmail(email);
   if (!normalized) return false;
   if (isAdminEmail(normalized)) return true;
   if (!isAdminConfigured()) return false;
+  if (await emailHasOrgAccess(normalized)) return true;
 
   const mirrored = await billingFromMirror(normalized);
   if (mirrored.hasPaidAccess) return true;

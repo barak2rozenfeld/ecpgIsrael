@@ -1,13 +1,17 @@
 import { isAdminEmail } from "@/lib/paid-access";
+import { getOrgMembership } from "@/lib/org";
+import { isBasicPriceId, isGuidePriceId } from "@/lib/paddle-access";
 import { getAccountBilling } from "@/lib/paddle-portal";
 import { getUser } from "@/lib/supabase/user";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 
-export type AppPlan = "basic" | "guide" | "admin" | "none";
+export type AppPlan = "basic" | "guide" | "org" | "admin" | "none";
 
 export type PlanFeatures = {
   plan: AppPlan;
   isAdmin: boolean;
+  isOrgAdmin: boolean;
+  orgName: string | null;
   canSaveHistory: boolean;
   canUseSavedKindergartens: boolean;
   canContinueLastVisit: boolean;
@@ -15,21 +19,18 @@ export type PlanFeatures = {
   brandLogo: string | null;
 };
 
-const BASIC_PRICE_IDS = new Set([
-  "pri_01mafmrqrje4dhx9kxegaf3tg4",
-  "pri_01maftwc86d5avy27xdtt8bptv",
-]);
-
-const GUIDE_PRICE_IDS = new Set([
-  "pri_01mafmrr0qxc6rw4385rta9pac",
-  "pri_01maftwcr6dta4t4whsy6ajtr1",
-]);
-
-function featuresFor(plan: AppPlan, isAdmin: boolean, brandLogo: string | null): PlanFeatures {
-  const professional = plan === "guide" || plan === "admin";
+function featuresFor(
+  plan: AppPlan,
+  isAdmin: boolean,
+  brandLogo: string | null,
+  extras?: { isOrgAdmin?: boolean; orgName?: string | null }
+): PlanFeatures {
+  const professional = plan === "guide" || plan === "org" || plan === "admin";
   return {
     plan,
     isAdmin,
+    isOrgAdmin: Boolean(extras?.isOrgAdmin),
+    orgName: extras?.orgName ?? null,
     canSaveHistory: professional,
     canUseSavedKindergartens: professional,
     canContinueLastVisit: professional,
@@ -57,10 +58,20 @@ export async function getPlanFeatures(): Promise<PlanFeatures> {
 
   if (isAdmin) return featuresFor("admin", true, brandLogo);
 
+  const membership = await getOrgMembership();
+  if (membership) {
+    return featuresFor("org", false, brandLogo, {
+      isOrgAdmin: membership.role === "admin",
+      orgName: membership.orgName,
+    });
+  }
+
   const billing = await getAccountBilling();
   const priceId = billing?.subscription?.price_id ?? "";
-  if (GUIDE_PRICE_IDS.has(priceId)) return featuresFor("guide", false, brandLogo);
-  if (BASIC_PRICE_IDS.has(priceId) || billing?.hasPaidAccess) {
+  if (billing?.hasPaidAccess && isGuidePriceId(priceId)) {
+    return featuresFor("guide", false, brandLogo);
+  }
+  if (billing?.hasPaidAccess && isBasicPriceId(priceId)) {
     return featuresFor("basic", false, null);
   }
   return featuresFor("none", false, null);

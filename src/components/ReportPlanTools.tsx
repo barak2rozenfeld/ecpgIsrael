@@ -3,8 +3,10 @@
 import { useMemo, useState } from "react";
 
 export type PlanFeatures = {
-  plan: "basic" | "guide" | "admin" | "none";
+  plan: "basic" | "guide" | "org" | "admin" | "none";
   isAdmin: boolean;
+  isOrgAdmin?: boolean;
+  orgName?: string | null;
   canSaveHistory: boolean;
   canUseSavedKindergartens: boolean;
   canContinueLastVisit: boolean;
@@ -103,7 +105,7 @@ export default function ReportPlanTools({
     return (
       <div className="mb-6 rounded-2xl border border-violet-100 bg-violet-50 px-4 py-3 text-sm text-violet-950">
         במסלול הבסיסי אפשר למלא דוח, להפיק PDF ולשתף בוואטסאפ. היסטוריה, שמירה
-        בענן, מעונות שמורים, המשך מביקור קודם ומיתוג אישי כלולים במסלול מקצועי.
+        בענן, מעונות שמורים, המשך מביקור קודם ומיתוג אישי כלולים במסלול מקצועי ובמסלול ארגוני.
       </div>
     );
   }

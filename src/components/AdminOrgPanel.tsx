@@ -1,0 +1,139 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+type OrgRow = {
+  id: string;
+  name: string;
+  contactEmail: string | null;
+  seatLimit: number;
+  seatsUsed: number;
+  createdAt: string;
+};
+
+export default function AdminOrgPanel() {
+  const [orgs, setOrgs] = useState<OrgRow[]>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [name, setName] = useState("");
+  const [adminEmail, setAdminEmail] = useState("");
+  const [seatLimit, setSeatLimit] = useState("5");
+
+  async function load() {
+    const res = await fetch("/api/admin/orgs");
+    const json = await res.json();
+    if (!res.ok) {
+      setError(json.error || "לא ניתן לטעון ארגונים");
+      return;
+    }
+    setOrgs(json.orgs ?? []);
+  }
+
+  useEffect(() => {
+    load().catch(() => setError("לא ניתן לטעון ארגונים"));
+  }, []);
+
+  async function createOrg(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/admin/orgs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          adminEmail,
+          seatLimit: Number(seatLimit),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || "יצירת הארגון נכשלה");
+        return;
+      }
+      setName("");
+      setAdminEmail("");
+      setSeatLimit("5");
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="rounded-[2rem] border border-white/80 bg-white/85 p-6 shadow-xl shadow-violet-900/5">
+      <h2 className="text-xl font-extrabold text-slate-900">ארגונים</h2>
+      <p className="mt-2 text-sm text-slate-700">
+        אחרי פנייה של ארגון אפשר לפתוח כאן ארגון, לקבוע מספר מקומות ולהזמין את מי שמנהל את הצוות.
+      </p>
+      {error ? (
+        <p role="alert" className="mt-4 rounded-xl bg-rose-50 px-4 py-3 font-semibold text-rose-800">
+          {error}
+        </p>
+      ) : null}
+      <form onSubmit={createOrg} className="mt-5 grid gap-4 sm:grid-cols-3">
+        <label className="block text-sm font-semibold text-slate-800">
+          שם הארגון
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3"
+            required
+          />
+        </label>
+        <label className="block text-sm font-semibold text-slate-800">
+          אימייל לניהול הארגון
+          <input
+            value={adminEmail}
+            onChange={(e) => setAdminEmail(e.target.value)}
+            className="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3"
+            dir="ltr"
+            type="email"
+            required
+          />
+        </label>
+        <label className="block text-sm font-semibold text-slate-800">
+          מספר מקומות
+          <input
+            type="number"
+            min={1}
+            value={seatLimit}
+            onChange={(e) => setSeatLimit(e.target.value)}
+            className="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3"
+            required
+          />
+        </label>
+        <button
+          type="submit"
+          disabled={busy}
+          className="rounded-xl gradient-bg px-5 py-3 font-bold text-white disabled:opacity-60 sm:col-span-3"
+        >
+          יצירת ארגון
+        </button>
+      </form>
+      <div className="mt-6 overflow-x-auto">
+        <table className="min-w-full text-right text-sm">
+          <thead>
+            <tr className="border-b border-slate-200 text-slate-600">
+              <th className="px-3 py-2">שם</th>
+              <th className="px-3 py-2">אימייל</th>
+              <th className="px-3 py-2">מקומות</th>
+            </tr>
+          </thead>
+          <tbody>
+            {orgs.map((org) => (
+              <tr key={org.id} className="border-b border-slate-100">
+                <td className="px-3 py-3">{org.name}</td>
+                <td className="px-3 py-3" dir="ltr">{org.contactEmail || "אין"}</td>
+                <td className="px-3 py-3">
+                  {org.seatsUsed} מתוך {org.seatLimit}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}

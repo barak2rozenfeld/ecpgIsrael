@@ -27,7 +27,7 @@ export default async function HistoryPage() {
             <h1 className="text-3xl font-extrabold text-slate-900">דוחות היסטוריים</h1>
             <p className="mt-3 text-slate-700">
               במסלול הבסיסי אפשר למלא דוח, להפיק PDF ולשתף בוואטסאפ. שמירה
-              בענן וצפייה בהיסטוריה כלולות במסלול מקצועי.
+              בענן וצפייה בהיסטוריה כלולות במסלול מקצועי ובמסלול ארגוני.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link

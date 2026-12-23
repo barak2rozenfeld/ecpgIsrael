@@ -110,12 +110,12 @@ export default function AuthForm({
             </svg>
           </span>
           <h1 className="mt-5 text-2xl font-extrabold text-slate-900">
-            {isSignup ? "הרשמה אחרי תשלום" : "התחברות"}
+            {isSignup ? "הרשמה" : "התחברות"}
           </h1>
           <p className="mt-2 text-sm text-slate-700">
             {isSignup
-              ? "ההרשמה פתוחה רק אחרי תשלום, עם אותו אימייל שבו שולם."
-              : "אחרי ההתחברות אפשר למלא דוח. במסלול מקצועי אפשר גם לצפות בדוחות היסטוריים."}
+              ? "אפשר להירשם אחרי תשלום עם אותו אימייל, או אחרי הזמנה לארגון."
+              : "אחרי ההתחברות אפשר למלא דוח. במסלול מקצועי ובמסלול ארגוני אפשר גם לצפות בדוחות היסטוריים."}
           </p>
           {notice ? (
             <p role="status" className="mt-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-950">
@@ -247,13 +247,13 @@ export default function AuthForm({
             </>
           ) : (
             <>
-              עדיין אין חשבון? קודם{" "}
-              <Link href="/prices" className="font-semibold text-violet-800 underline-offset-2 hover:underline">
-                אפשר לבחור מסלול
-              </Link>
-              , ואחרי התשלום{" "}
+              עדיין אין חשבון? אחרי תשלום או אחרי הזמנה לארגון{" "}
               <Link href="/signup" className="font-semibold text-violet-800 underline-offset-2 hover:underline">
                 אפשר להירשם
+              </Link>
+              . קודם{" "}
+              <Link href="/prices" className="font-semibold text-violet-800 underline-offset-2 hover:underline">
+                אפשר לבחור מסלול
               </Link>
             </>
           )}

@@ -23,9 +23,9 @@ export default function SignupPage() {
           <SignupCouponNote />
         </Suspense>
         <p className="mx-auto mb-2 max-w-md px-5 text-center text-sm text-slate-700">
-          עדיין לא בוצע תשלום?{" "}
+          אחרי תשלום אפשר להירשם עם אותו אימייל. אם התקבלה הזמנה לארגון, אפשר להירשם עם האימייל שהוזמן.{" "}
           <Link href="/prices" className="font-semibold text-violet-800 underline-offset-2 hover:underline">
-            קודם אפשר לבחור מסלול במחירון
+            לבחירת מסלול במחירון
           </Link>
           .
         </p>
