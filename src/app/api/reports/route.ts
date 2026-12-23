@@ -22,7 +22,7 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: "יש להתחבר" }, { status: 401 });
 
   const features = await getPlanFeatures();
-  if (!features.canSaveHistory) {
+  if (!features.canAccessHistory) {
     return NextResponse.json(
       { error: "הדוחות שלי זמינים במסלול מקצועי" },
       { status: 403 }
@@ -33,6 +33,7 @@ export async function GET() {
   const { data, error } = await supabase
     .from("reports")
     .select("id, kindergarten_name, instructor_name, report_date, created_at, updated_at, data")
+    .eq("user_id", user.id)
     .order("created_at", { ascending: false });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
@@ -66,18 +67,29 @@ export async function POST(request: Request) {
 
   const supabase = await createClient();
   if (body?.id) {
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from("reports")
       .update(denormalize(data))
-      .eq("id", body.id);
+      .eq("id", body.id)
+      .eq("user_id", user.id)
+      .select("id");
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    if (!updated?.length) {
+      return NextResponse.json({ error: "הדוח לא נמצא" }, { status: 404 });
+    }
     await upsertSavedKindergarten(user.id, normalizeReportData(data));
     return NextResponse.json({ id: body.id });
   }
 
+  const { getOrgMembership } = await import("@/lib/org");
+  const membership = await getOrgMembership();
   const { data: row, error } = await supabase
     .from("reports")
-    .insert({ user_id: user.id, ...denormalize(data) })
+    .insert({
+      user_id: user.id,
+      org_id: membership?.orgId ?? null,
+      ...denormalize(data),
+    })
     .select("id")
     .single();
 

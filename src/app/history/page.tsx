@@ -9,6 +9,7 @@ import { getPlanFeatures } from "@/lib/plan-access";
 import { reportToForm } from "@/lib/report-form";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { getUser } from "@/lib/supabase/user";
 
 export const metadata: Metadata = {
   title: "הדוחות שלי",
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
 export default async function HistoryPage() {
   const features = await getPlanFeatures();
 
-  if (!features.canSaveHistory) {
+  if (!features.canAccessHistory) {
     return (
       <>
         <Background />
@@ -53,10 +54,12 @@ export default async function HistoryPage() {
 
   let reports: SavedReport[] = [];
   if (isSupabaseConfigured) {
+    const user = await getUser();
     const supabase = await createClient();
     const { data } = await supabase
       .from("reports")
       .select("id, kindergarten_name, instructor_name, report_date, created_at, updated_at, data")
+      .eq("user_id", user?.id ?? "")
       .order("created_at", { ascending: false });
     reports = (data ?? []).map((report) => {
       const form = reportToForm(report);
@@ -80,7 +83,9 @@ export default async function HistoryPage() {
             <div>
               <h1 className="text-3xl font-extrabold text-slate-900">הדוחות שלי</h1>
               <p className="mt-3 text-slate-700">
-                כאן מופיעים הדוחות שנשמרו באתר. אפשר לסנן, לצפות בדוח, להוריד PDF, להדפיס, למלא דוח דומה או למחוק.
+                {features.canSaveHistory
+                  ? "כאן מופיעים הדוחות שנשמרו באתר. אפשר לסנן, לצפות בדוח, להוריד PDF, להדפיס, למלא דוח דומה או למחוק."
+                  : "כאן מופיעים דוחות שנשמרו קודם. אפשר לצפות, להוריד PDF או למחוק. שמירת דוחות חדשים כלולה במסלול מקצועי ובמסלול ארגוני."}
               </p>
             </div>
             <Link

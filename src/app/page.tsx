@@ -24,7 +24,7 @@ function Icon({ path }: { path: React.ReactNode }) {
 
 const features = [
   {
-    title: "עברית מלאה ו‑RTL",
+    title: "עברית מלאה וכיוון מימין לשמאל",
     text: "הטופס, הדוח וה־PDF כתובים בעברית תקינה, מיושרים לימין, בלי ג׳יבריש.",
     icon: (
       <>

@@ -22,18 +22,12 @@ export async function GET(
   const admin = createAdminClient();
   const { data: report, error } = await admin
     .from("reports")
-    .select("id, user_id, kindergarten_name, instructor_name, report_date, created_at, data")
+    .select("id, user_id, org_id, kindergarten_name, instructor_name, report_date, created_at, data")
     .eq("id", id)
     .maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   if (!report) return NextResponse.json({ error: "הדוח לא נמצא" }, { status: 404 });
-
-  const { data: owner } = await admin
-    .from("profiles")
-    .select("org_id")
-    .eq("id", report.user_id)
-    .maybeSingle();
-  if (owner?.org_id !== membership.orgId) {
+  if (report.org_id !== membership.orgId) {
     return NextResponse.json({ error: "הדוח לא נמצא" }, { status: 404 });
   }
   if (membership.role !== "admin" && report.user_id !== user.id) {

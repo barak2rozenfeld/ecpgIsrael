@@ -1,5 +1,5 @@
 export const HTML_REVALIDATE =
-  "public, max-age=0, no-cache, must-revalidate";
+  "public, max-age=0, no-cache, no-store, must-revalidate";
 
 export const HTML_PRIVATE =
   "private, no-cache, no-store, max-age=0, must-revalidate";

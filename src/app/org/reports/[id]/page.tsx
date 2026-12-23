@@ -31,17 +31,11 @@ export default async function OrgReportPage({
   const admin = createAdminClient();
   const { data: report } = await admin
     .from("reports")
-    .select("id, user_id, kindergarten_name, instructor_name, report_date, data")
+    .select("id, user_id, org_id, kindergarten_name, instructor_name, report_date, data")
     .eq("id", id)
     .maybeSingle();
   if (!report) redirect("/org");
-
-  const { data: owner } = await admin
-    .from("profiles")
-    .select("org_id")
-    .eq("id", report.user_id)
-    .maybeSingle();
-  if (owner?.org_id !== membership.orgId) redirect("/org");
+  if (report.org_id !== membership.orgId) redirect("/org");
   if (membership.role !== "admin" && report.user_id !== user.id) redirect("/org");
 
   const form = reportToForm(report);

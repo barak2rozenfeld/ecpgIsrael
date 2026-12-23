@@ -93,16 +93,11 @@ async function orgIsActive(orgId: string) {
 
 export async function findUserIdByEmail(email: string) {
   const admin = createAdminClient();
-  const normalized = normalizeEmail(email);
-  for (let page = 1; page <= 20; page += 1) {
-    const { data } = await admin.auth.admin.listUsers({ page, perPage: 100 });
-    const match = data.users.find(
-      (user) => normalizeEmail(user.email ?? "") === normalized
-    );
-    if (match) return match.id;
-    if (data.users.length < 100) break;
-  }
-  return null;
+  const { data, error } = await admin.rpc("find_user_id_by_email", {
+    p_email: normalizeEmail(email),
+  });
+  if (error) throw error;
+  return (data as string | null) ?? null;
 }
 
 export async function acceptPendingInvite(userId: string, email: string) {
@@ -135,7 +130,6 @@ export async function getOrgMembership(): Promise<OrgMembership | null> {
   const user = await getUser();
   if (!user?.email || !isAdminConfigured()) return null;
 
-  await acceptPendingInvite(user.id, user.email);
   const profile = await profileForUser(user.id);
   if (!profile?.org_id) return null;
 
@@ -167,21 +161,19 @@ export async function getOrgDashboard() {
     .eq("org_id", membership.orgId);
 
   const memberIds = (profiles ?? []).map((profile) => profile.id as string);
-  const { data: authUsers } = await admin.auth.admin.listUsers({
-    page: 1,
-    perPage: 200,
-  });
-  const emailById = new Map(
-    authUsers.users.map((user) => [user.id, user.email ?? ""])
+  const emailEntries = await Promise.all(
+    memberIds.map(async (id) => {
+      const { data } = await admin.auth.admin.getUserById(id);
+      return [id, data.user?.email ?? ""] as const;
+    })
   );
+  const emailById = new Map(emailEntries);
 
-  const { data: reports } = memberIds.length
-    ? await admin
-        .from("reports")
-        .select("id, user_id, instructor_name, kindergarten_name, report_date, created_at")
-        .in("user_id", memberIds)
-        .order("created_at", { ascending: false })
-    : { data: [] };
+  const { data: reports } = await admin
+    .from("reports")
+    .select("id, user_id, instructor_name, kindergarten_name, report_date, created_at")
+    .eq("org_id", membership.orgId)
+    .order("created_at", { ascending: false });
 
   const reportCountByUser = new Map<string, number>();
   for (const report of reports ?? []) {

@@ -89,6 +89,7 @@ create trigger on_auth_user_created
 create table if not exists public.reports (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
+  org_id uuid references public.orgs(id) on delete set null,
   -- denormalized fields for fast listing / search
   kindergarten_name text not null default '',
   instructor_name text not null default '',

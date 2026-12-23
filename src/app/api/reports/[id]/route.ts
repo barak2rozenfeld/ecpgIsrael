@@ -12,7 +12,7 @@ export async function GET(
   if (!user) return NextResponse.json({ error: "יש להתחבר" }, { status: 401 });
 
   const features = await getPlanFeatures();
-  if (!features.canSaveHistory) {
+  if (!features.canAccessHistory) {
     return NextResponse.json(
       { error: "הדוחות שלי זמינים במסלול מקצועי" },
       { status: 403 }
@@ -25,6 +25,7 @@ export async function GET(
     .from("reports")
     .select("id, kindergarten_name, instructor_name, report_date, created_at, updated_at, data")
     .eq("id", id)
+    .eq("user_id", user.id)
     .maybeSingle();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
@@ -45,16 +46,24 @@ export async function DELETE(
   if (!user) return NextResponse.json({ error: "יש להתחבר" }, { status: 401 });
 
   const features = await getPlanFeatures();
-  if (!features.canSaveHistory) {
+  if (!features.canAccessHistory) {
     return NextResponse.json(
-      { error: "מחיקת דוחות זמינה במסלול מקצועי" },
+      { error: "מחיקת דוחות זמינה לדוחות שמורים בחשבון" },
       { status: 403 }
     );
   }
 
   const { id } = await params;
   const supabase = await createClient();
-  const { error } = await supabase.from("reports").delete().eq("id", id);
+  const { data, error } = await supabase
+    .from("reports")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .select("id");
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (!data?.length) {
+    return NextResponse.json({ error: "הדוח לא נמצא" }, { status: 404 });
+  }
   return NextResponse.json({ ok: true });
 }

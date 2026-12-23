@@ -7,10 +7,13 @@ import ChangePlanButtons from "@/components/ChangePlanButtons";
 import DeleteAccountButton from "@/components/DeleteAccountButton";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
+import OrgInviteBanner from "@/components/OrgInviteBanner";
 import SandboxBanner from "@/components/SandboxBanner";
 import { getAdminUser } from "@/lib/admin";
+import { pendingInviteForEmail } from "@/lib/org";
 import { getAccountBilling } from "@/lib/paddle-portal";
 import { getPlanFeatures } from "@/lib/plan-access";
+import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { getProfile, getUser } from "@/lib/supabase/user";
 
 export const metadata: Metadata = {
@@ -61,6 +64,22 @@ export default async function SignedInHomePage({
   const billing = await getAccountBilling();
   const admin = await getAdminUser();
   const params = await searchParams;
+  const pendingInvite =
+    user?.email && features.plan !== "org"
+      ? await pendingInviteForEmail(user.email)
+      : null;
+  let pendingOrgName = "";
+  if (pendingInvite && isAdminConfigured()) {
+    const adminClient = createAdminClient();
+    const { data: org } = await adminClient
+      .from("orgs")
+      .select("name, active")
+      .eq("id", pendingInvite.org_id)
+      .maybeSingle();
+    if (org && org.active !== false) {
+      pendingOrgName = (org.name as string) || "ארגון";
+    }
+  }
   const name = profile?.full_name?.trim();
   const canOpenReport = features.plan !== "none";
   const canCancel =
@@ -86,7 +105,7 @@ export default async function SignedInHomePage({
             {name ? `שלום, ${name}` : "האזור שלי"}
           </h1>
           <p className="mt-3 text-slate-700">
-            {features.canSaveHistory
+            {features.canAccessHistory
               ? "אפשר למלא דוח חדש, או לפתוח דוחות שכבר נשמרו."
               : canOpenReport
                 ? "אפשר למלא דוח הדרכה, להפיק PDF ולשתף בוואטסאפ."
@@ -96,6 +115,12 @@ export default async function SignedInHomePage({
             <p className="mt-2 text-sm text-slate-600" dir="ltr">
               {user.email}
             </p>
+          ) : null}
+          {pendingInvite && pendingOrgName ? (
+            <OrgInviteBanner
+              orgName={pendingOrgName}
+              roleLabel={pendingInvite.role === "admin" ? "ניהול הארגון" : "צוות הדרכה"}
+            />
           ) : null}
 
           <div className="mt-8 grid gap-4 sm:grid-cols-2">
@@ -124,7 +149,7 @@ export default async function SignedInHomePage({
               </div>
             )}
 
-            {features.canSaveHistory ? (
+            {features.canAccessHistory ? (
               <Link
                 href="/history"
                 className="rounded-2xl border border-violet-200 bg-white px-5 py-6 transition-colors hover:bg-violet-50"
@@ -187,6 +212,8 @@ export default async function SignedInHomePage({
                 ? "במסלול הבסיסי אפשר למלא דוח, להפיק PDF ולשתף בוואטסאפ."
                 : features.canSaveHistory
                   ? "במסלול הזה הדוח נשמר אוטומטית, ואפשר לחזור לדוחות שלי, לבחור מעון קיים ולהוסיף לוגו."
+                : features.canAccessHistory
+                  ? "אפשר לפתוח דוחות שנשמרו קודם, לצפות בהם או למחוק אותם. שמירת דוחות חדשים כלולה במסלול מקצועי."
                   : "כדי ליצור דוח צריך מנוי פעיל."}
             </p>
 

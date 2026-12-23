@@ -32,7 +32,7 @@ export default function ForgotPasswordForm() {
         redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
       });
       if (error) throw error;
-      setInfo("אם החשבון קיים, נשלח אליו קישור לאיפוס הסיסמה.");
+      setInfo("אם החשבון קיים, יישלח קישור לאיפוס הסיסמה לכתובת האימייל.");
     } catch (err) {
       setError((err as Error).message || "אירעה שגיאה. אפשר לנסות שוב.");
     } finally {
@@ -53,7 +53,7 @@ export default function ForgotPasswordForm() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           className={inputCls}
-          placeholder="name@example.com"
+          placeholder="אימייל"
           autoComplete="email"
           required
           dir="ltr"

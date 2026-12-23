@@ -98,6 +98,8 @@ export default function HistoryReportList({
   }
 
   async function deleteReport(id: string) {
+    const confirmed = window.confirm("למחוק את הדוח השמור?");
+    if (!confirmed) return;
     setError("");
     setBusyId(id);
     try {

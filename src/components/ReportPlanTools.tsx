@@ -9,6 +9,7 @@ export type PlanFeatures = {
   isOrgAdmin?: boolean;
   orgName?: string | null;
   canSaveHistory: boolean;
+  canAccessHistory?: boolean;
   canUseSavedKindergartens: boolean;
   canContinueLastVisit: boolean;
   canBrandReport: boolean;

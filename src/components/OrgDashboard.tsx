@@ -93,6 +93,8 @@ export default function OrgDashboard() {
   }
 
   async function cancelInvite(id: string) {
+    const confirmed = window.confirm("לבטל את ההזמנה?");
+    if (!confirmed) return;
     setBusy(true);
     try {
       const res = await fetch("/api/org/invites", {
@@ -109,6 +111,12 @@ export default function OrgDashboard() {
   }
 
   async function changeRole(userId: string, nextRole: OrgRole) {
+    const confirmed = window.confirm(
+      nextRole === "admin"
+        ? "להעביר את החשבון לניהול הארגון?"
+        : "להעביר את החשבון לצוות ההדרכה?"
+    );
+    if (!confirmed) return;
     setBusy(true);
     try {
       const res = await fetch("/api/org/members", {
@@ -183,7 +191,7 @@ export default function OrgDashboard() {
         <section className="rounded-[2rem] border border-white/80 bg-white/85 p-6 shadow-xl shadow-violet-900/5">
           <h2 className="text-xl font-extrabold text-slate-900">הזמנת צוות</h2>
           <p className="mt-2 text-sm text-slate-700">
-            אחרי ההזמנה אפשר להירשם עם אותו אימייל, בלי תשלום אישי. אם כבר יש חשבון, הוא ישויך לארגון.
+            אחרי ההזמנה אפשר להירשם עם אותו אימייל, בלי תשלום אישי. אם כבר יש חשבון, תופיע הזמנה לאישור באזור האישי.
           </p>
           {inviteNote ? (
             <p role="status" className="mt-3 text-sm font-semibold text-emerald-900">

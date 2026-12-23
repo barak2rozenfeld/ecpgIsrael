@@ -54,9 +54,19 @@ export async function createReport(data: ReportData): Promise<string> {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("not authenticated");
 
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("org_id")
+    .eq("id", user.id)
+    .maybeSingle();
+
   const { data: row, error } = await supabase
     .from("reports")
-    .insert({ user_id: user.id, ...denormalize(data) })
+    .insert({
+      user_id: user.id,
+      org_id: (profile?.org_id as string | null) ?? null,
+      ...denormalize(data),
+    })
     .select("id")
     .single();
   if (error) throw error;
@@ -66,10 +76,15 @@ export async function createReport(data: ReportData): Promise<string> {
 /** Update an existing report. */
 export async function updateReport(id: string, data: ReportData): Promise<void> {
   const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("not authenticated");
   const { error } = await supabase
     .from("reports")
     .update(denormalize(data))
-    .eq("id", id);
+    .eq("id", id)
+    .eq("user_id", user.id);
   if (error) throw error;
 }
 

@@ -23,11 +23,6 @@ import { buildReportPdf } from "@/lib/report-pdf";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
 
-/* Fallback shared credentials — used only when Supabase is not configured. */
-const AUTH_USER = "Hila";
-const AUTH_PASS = "123456";
-const AUTH_KEY = "retzef-auth";
-
 const rows = REPORT_ROWS;
 type FormState = ReportForm;
 
@@ -54,7 +49,6 @@ export default function ReportPage() {
 }
 
 function ReportPageInner() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const openReportId = searchParams.get("id");
   const copyFromId = searchParams.get("from");
@@ -77,11 +71,6 @@ function ReportPageInner() {
         return;
       }
 
-      try {
-        if (sessionStorage.getItem(AUTH_KEY) === "1") setAuthed(true);
-      } catch {
-        /* ignore */
-      }
       if (!cancelled) setChecking(false);
     }
 
@@ -90,31 +79,6 @@ function ReportPageInner() {
       cancelled = true;
     };
   }, []);
-
-  function login() {
-    try {
-      sessionStorage.setItem(AUTH_KEY, "1");
-    } catch {
-      /* ignore */
-    }
-    setAuthed(true);
-  }
-
-  async function logout() {
-    if (isSupabaseConfigured) {
-      const supabase = createClient();
-      await supabase.auth.signOut();
-      router.push("/login");
-      router.refresh();
-      return;
-    }
-    try {
-      sessionStorage.removeItem(AUTH_KEY);
-    } catch {
-      /* ignore */
-    }
-    setAuthed(false);
-  }
 
   return (
     <>
@@ -126,23 +90,6 @@ function ReportPageInner() {
           <Link href="/" aria-label="דוח הדרכה, דף הבית">
             <Logo />
           </Link>
-          {authed && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href="/home"
-                className="rounded-full border border-violet-200 bg-white/70 px-4 py-2 text-sm font-semibold text-violet-800 transition-colors hover:bg-violet-50"
-              >
-                האזור שלי
-              </Link>
-              <button
-                type="button"
-                onClick={logout}
-                className="rounded-full border border-violet-200 bg-white/70 px-4 py-2 text-sm font-semibold text-violet-800 transition-colors hover:bg-violet-50"
-              >
-                יציאה
-              </button>
-            </div>
-          )}
         </header>
       )}
 
@@ -156,7 +103,9 @@ function ReportPageInner() {
         ) : isSupabaseConfigured ? (
           <RedirectToLogin />
         ) : (
-          <LoginCard onSuccess={login} />
+          <p role="status" className="mx-auto max-w-md px-5 py-20 text-center text-sm text-slate-700">
+            ההתחברות עדיין לא הופעלה.
+          </p>
         )}
       </main>
       <Footer />
@@ -173,132 +122,6 @@ function RedirectToLogin() {
     <p role="status" className="mx-auto max-w-md px-5 py-20 text-center text-sm text-slate-700">
       מעבר להתחברות…
     </p>
-  );
-}
-
-function LoginCard({ onSuccess }: { onSuccess: () => void }) {
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [show, setShow] = useState(false);
-  const [error, setError] = useState("");
-
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (username.trim() === AUTH_USER && password === AUTH_PASS) {
-      setError("");
-      onSuccess();
-    } else {
-      setError("שם משתמש או סיסמה שגויים");
-    }
-  }
-
-  return (
-    <div className="mx-auto flex max-w-md flex-col items-center px-5 py-14">
-      <div className="w-full rounded-[2rem] border border-white/80 bg-white/85 p-8 shadow-2xl shadow-violet-900/10 backdrop-blur">
-        <div className="flex flex-col items-center text-center">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl gradient-bg text-white shadow-lg shadow-violet-500/30">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-7 w-7"
-              aria-hidden
-            >
-              <rect x="4" y="10" width="16" height="11" rx="2" />
-              <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-            </svg>
-          </span>
-          <h1 className="mt-5 text-2xl font-extrabold text-slate-900">
-            יצירת דוח הדרכה
-          </h1>
-          <p className="mt-2 text-sm text-slate-700">
-            האזור מוגן. נא להזין פרטי התחברות
-          </p>
-        </div>
-
-        <form onSubmit={submit} className="mt-7 space-y-4">
-          <div>
-            <label htmlFor="report-username" className="mb-1.5 block text-sm font-semibold text-slate-800">
-              שם משתמש <span aria-hidden="true">*</span>
-              <span className="sr-only"> (חובה)</span>
-            </label>
-            <input
-              id="report-username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition-colors focus:border-violet-700 focus:ring-4 focus:ring-violet-200"
-              placeholder="שם משתמש"
-              autoComplete="username"
-              required
-              aria-required="true"
-              aria-invalid={Boolean(error)}
-              aria-describedby={error ? "report-login-error" : undefined}
-            />
-          </div>
-          <div>
-            <label htmlFor="report-password" className="mb-1.5 block text-sm font-semibold text-slate-800">
-              סיסמה <span aria-hidden="true">*</span>
-              <span className="sr-only"> (חובה)</span>
-            </label>
-            <div className="relative">
-              <input
-                id="report-password"
-                type={show ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 pl-11 text-slate-900 outline-none transition-colors focus:border-violet-700 focus:ring-4 focus:ring-violet-200"
-                placeholder="סיסמה"
-                autoComplete="current-password"
-                required
-                aria-required="true"
-                aria-invalid={Boolean(error)}
-                aria-describedby={error ? "report-login-error" : undefined}
-              />
-              <button
-                type="button"
-                onClick={() => setShow((v) => !v)}
-                aria-label={show ? "הסתרת סיסמה" : "הצגת סיסמה"}
-                aria-pressed={show}
-                className="absolute inset-y-0 left-0 flex w-11 items-center justify-center text-slate-600 hover:text-violet-800"
-              >
-                {show ? (
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden>
-                    <path d="M3 3l18 18" />
-                    <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
-                    <path d="M9.4 5.1A9 9 0 0 1 21 12a9.7 9.7 0 0 1-2.3 3" />
-                    <path d="M6.1 6.1A9.7 9.7 0 0 0 3 12a9 9 0 0 0 12 6.2" />
-                  </svg>
-                ) : (
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden>
-                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                )}
-              </button>
-            </div>
-          </div>
-
-          {error && (
-            <p id="report-login-error" role="alert" className="rounded-xl bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-800">
-              {error}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            className="w-full rounded-xl gradient-bg px-5 py-3.5 text-base font-bold text-white shadow-lg shadow-violet-500/30 transition-transform hover:scale-[1.02]"
-          >
-            כניסה
-          </button>
-          <p className="text-center text-xs text-slate-600">
-            האזור מיועד למדריכות ולמדריכים חינוכיים
-          </p>
-        </form>
-      </div>
-    </div>
   );
 }
 

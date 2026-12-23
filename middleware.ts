@@ -32,10 +32,7 @@ function applyCacheHeaders(request: NextRequest, response: NextResponse) {
     response.headers.set("CDN-Cache-Control", "no-store");
   } else {
     response.headers.set("Cache-Control", HTML_REVALIDATE);
-    response.headers.set(
-      "CDN-Cache-Control",
-      "public, max-age=0, must-revalidate"
-    );
+    response.headers.set("CDN-Cache-Control", "no-store");
   }
 
   return response;

@@ -64,27 +64,6 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    const { error } = await admin
-      .from("profiles")
-      .update({ org_id: membership.orgId, role, tier: "org" })
-      .eq("id", existingUserId);
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
-    }
-    const origin = new URL(request.url).origin;
-    const delivery = await deliverOrgInvite({
-      email,
-      origin,
-      orgName: membership.orgName,
-      existingAccount: true,
-    });
-    return NextResponse.json({
-      ok: true,
-      attached: true,
-      emailed: delivery.emailed,
-      actionUrl: delivery.loginUrl,
-      mailto: inviteMailto(email, membership.orgName, delivery.loginUrl),
-    });
   }
 
   const { error } = await admin.from("org_invites").insert({
@@ -100,18 +79,20 @@ export async function POST(request: Request) {
     );
   }
   const origin = new URL(request.url).origin;
+  const existingAccount = Boolean(existingUserId);
   const delivery = await deliverOrgInvite({
     email,
     origin,
     orgName: membership.orgName,
-    existingAccount: false,
+    existingAccount,
   });
+  const actionUrl = existingAccount ? delivery.loginUrl : delivery.signupUrl;
   return NextResponse.json({
     ok: true,
     invited: true,
     emailed: delivery.emailed,
-    actionUrl: delivery.signupUrl,
-    mailto: inviteMailto(email, membership.orgName, delivery.signupUrl),
+    actionUrl,
+    mailto: inviteMailto(email, membership.orgName, actionUrl),
   });
 }
 

@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { isPaddleConfigured, isSandbox } from "@/lib/paddle";
 import { loadPaddle } from "@/lib/paddle-browser";
+import { bindCheckoutEscape, checkoutLocale } from "@/lib/paddle-checkout";
 
 export default function PayCheckout({
   paddleCustomerId,
@@ -35,9 +36,11 @@ export default function PayCheckout({
           settings: {
             displayMode: "overlay",
             variant: "one-page",
+            ...(checkoutLocale() ? { locale: checkoutLocale() } : {}),
             successUrl: `${window.location.origin}/welcome?paid=1`,
           },
         });
+        bindCheckoutEscape(paddle);
         setMessage("הקופה נפתחה. אם החלון לא מופיע, אפשר לרענן את הדף.");
       })
       .catch(() => {

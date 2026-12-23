@@ -8,7 +8,7 @@ import {
 
 const publicHtmlHeaders = [
   { key: "Cache-Control", value: HTML_REVALIDATE },
-  { key: "CDN-Cache-Control", value: "public, max-age=0, must-revalidate" },
+  { key: "CDN-Cache-Control", value: "no-store" },
 ];
 
 const privateHtmlHeaders = [
@@ -29,8 +29,15 @@ const nextConfig: NextConfig = {
   experimental: {
     staleTimes: {
       dynamic: 0,
-      static: 30,
+      static: 0,
     },
+  },
+  async redirects() {
+    return [
+      { source: "/index.html", destination: "/", permanent: true },
+      { source: "/report.html", destination: "/report", permanent: true },
+      { source: "/join.html", destination: "/signup", permanent: true },
+    ];
   },
   async headers() {
     return [

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { deletedAccountBlocksSignup } from "@/lib/account-delete";
 import { emailHasPaidAccess, normalizeEmail } from "@/lib/paid-access";
+import { isAdminConfigured } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 
@@ -28,10 +30,21 @@ export async function POST(request: Request) {
     );
   }
 
-  if (password.length < 6) {
+  if (password.length < 8) {
     return NextResponse.json(
-      { ok: false, error: "הסיסמה חייבת להיות לפחות 6 תווים" },
+      { ok: false, error: "הסיסמה חייבת להיות לפחות 8 תווים" },
       { status: 400 }
+    );
+  }
+
+  if (isAdminConfigured() && (await deletedAccountBlocksSignup(email))) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error:
+          "החשבון עם האימייל הזה נמחק, והמנוי הקודם עדיין פעיל עד סוף התקופה. אפשר להירשם מחדש אחרי שהמנוי מסתיים, או אחרי תשלום חדש.",
+      },
+      { status: 403 }
     );
   }
 
@@ -67,6 +80,6 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     ok: true,
-    message: "נשלח מייל אימות לכתובת האימייל. יש לאשר אותו כדי להשלים את ההרשמה.",
+    message: "נשלח מייל אימות לכתובת האימייל. יש לאשר את המייל כדי להשלים את ההרשמה.",
   });
 }

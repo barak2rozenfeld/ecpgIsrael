@@ -24,7 +24,7 @@ export default function Navbar() {
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
   const [signedIn, setSignedIn] = useState(false);
   const [displayName, setDisplayName] = useState("");
-  const [canSaveHistory, setCanSaveHistory] = useState(false);
+  const [canAccessHistory, setCanAccessHistory] = useState(false);
   const [orgMember, setOrgMember] = useState(false);
   const menuId = useId();
 
@@ -93,18 +93,18 @@ export default function Navbar() {
 
   useEffect(() => {
     if (!signedIn) {
-      setCanSaveHistory(false);
+      setCanAccessHistory(false);
       setOrgMember(false);
       return;
     }
     fetch("/api/account/plan")
       .then((res) => (res.ok ? res.json() : null))
-      .then((plan: { canSaveHistory?: boolean; plan?: string } | null) => {
-        setCanSaveHistory(Boolean(plan?.canSaveHistory));
+      .then((plan: { canAccessHistory?: boolean; canSaveHistory?: boolean; plan?: string } | null) => {
+        setCanAccessHistory(Boolean(plan?.canAccessHistory ?? plan?.canSaveHistory));
         setOrgMember(plan?.plan === "org");
       })
       .catch(() => {
-        setCanSaveHistory(false);
+        setCanAccessHistory(false);
         setOrgMember(false);
       });
   }, [signedIn]);
@@ -112,7 +112,7 @@ export default function Navbar() {
   const links = signedIn
     ? [
         ...signedInLinks,
-        ...(canSaveHistory ? [{ href: "/history", label: "הדוחות שלי" }] : []),
+        ...(canAccessHistory ? [{ href: "/history", label: "הדוחות שלי" }] : []),
         ...(orgMember ? [{ href: "/org", label: "לוח ארגוני" }] : []),
       ]
     : publicLinks;

@@ -70,7 +70,7 @@ export default function AuthForm({
         }
         setInfo(
           data.message ||
-            "נשלח מייל אימות לכתובת האימייל. יש לאשר אותו כדי להשלים את ההרשמה."
+            "נשלח מייל אימות לכתובת האימייל. יש לאשר את המייל כדי להשלים את ההרשמה."
         );
       } else {
         const { error } = await supabase.auth.signInWithPassword({
@@ -152,7 +152,7 @@ export default function AuthForm({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className={inputCls}
-              placeholder="name@example.com"
+              placeholder="אימייל"
               autoComplete="email"
               required
               aria-required="true"
@@ -174,9 +174,9 @@ export default function AuthForm({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className={`${inputCls} pl-11`}
-                placeholder={isSignup ? "לפחות 6 תווים" : "סיסמה"}
+                placeholder={isSignup ? "לפחות 8 תווים" : "סיסמה"}
                 autoComplete={isSignup ? "new-password" : "current-password"}
-                minLength={6}
+                minLength={isSignup ? 8 : 6}
                 required
                 aria-required="true"
                 aria-invalid={Boolean(error)}
@@ -268,7 +268,10 @@ function translateAuthError(message: string): string {
   if (m.includes("invalid login credentials")) return "אימייל או סיסמה שגויים";
   if (m.includes("already registered") || m.includes("already been registered"))
     return "כתובת האימייל כבר רשומה";
-  if (m.includes("password should be")) return "הסיסמה חייבת להיות לפחות 6 תווים";
+  if (m.includes("password should be")) return "הסיסמה חייבת להיות לפחות 8 תווים";
+  if (m.includes("pwned") || m.includes("leaked") || m.includes("compromised")) {
+    return "הסיסמה הזו מופיעה ברשימת סיסמאות שדלפו. כדאי לבחור סיסמה אחרת.";
+  }
   if (m.includes("email not confirmed")) return "יש לאשר קודם את מייל האימות";
   return message || "אירעה שגיאה. אפשר לנסות שוב.";
 }

@@ -23,7 +23,7 @@ export default async function HistoryReportPage({
   if (!user) redirect("/login?next=/history");
 
   const features = await getPlanFeatures();
-  if (!features.canSaveHistory) redirect("/history");
+  if (!features.canAccessHistory) redirect("/history");
 
   const { id } = await params;
   const supabase = await createClient();
@@ -31,6 +31,7 @@ export default async function HistoryReportPage({
     .from("reports")
     .select("id, kindergarten_name, instructor_name, report_date, created_at, updated_at, data")
     .eq("id", id)
+    .eq("user_id", user.id)
     .maybeSingle();
 
   if (!data) notFound();

@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { isPaddleConfigured } from "@/lib/paddle";
 import { loadPaddle } from "@/lib/paddle-browser";
+import { bindCheckoutEscape, checkoutLocale } from "@/lib/paddle-checkout";
 
 export default function PaddleCheckoutButton({
   priceId,
@@ -48,9 +49,11 @@ export default function PaddleCheckoutButton({
         settings: {
           displayMode: "overlay",
           variant: "one-page",
+          ...(checkoutLocale() ? { locale: checkoutLocale() } : {}),
           successUrl: `${window.location.origin}/welcome?paid=1`,
         },
       });
+      bindCheckoutEscape(paddle);
     } catch {
       setError("לא ניתן לפתוח את הקופה כרגע");
     }
