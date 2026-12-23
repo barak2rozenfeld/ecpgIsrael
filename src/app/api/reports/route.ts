@@ -24,7 +24,12 @@ export async function GET() {
   const features = await getPlanFeatures();
   if (!features.canAccessHistory) {
     return NextResponse.json(
-      { error: "הדוחות שלי זמינים במסלול מקצועי" },
+      {
+        error:
+          features.plan === "none"
+            ? "כדי לפתוח דוחות שמורים צריך מנוי פעיל."
+            : "הדוחות שלי זמינים במסלול מקצועי ובמסלול ארגוני",
+      },
       { status: 403 }
     );
   }
@@ -52,7 +57,12 @@ export async function POST(request: Request) {
   const features = await getPlanFeatures();
   if (!features.canSaveHistory) {
     return NextResponse.json(
-      { error: "שמירת דוחות זמינה במסלול מקצועי" },
+      {
+        error:
+          features.plan === "none"
+            ? "כדי לשמור דוח צריך מנוי פעיל."
+            : "שמירת דוחות זמינה במסלול מקצועי ובמסלול ארגוני",
+      },
       { status: 403 }
     );
   }

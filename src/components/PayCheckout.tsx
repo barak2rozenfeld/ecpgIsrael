@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { isPaddleConfigured, isSandbox } from "@/lib/paddle";
@@ -57,6 +58,17 @@ export default function PayCheckout({
         </p>
       ) : null}
       <p className="mt-4 text-slate-700">{message}</p>
+      <p className="mt-3 text-sm text-slate-600">
+        חלון התשלום של Paddle מוצג באנגלית.
+      </p>
+      <p className="mt-6">
+        <Link
+          href="/prices"
+          className="text-sm font-semibold text-violet-800 underline-offset-2 hover:underline"
+        >
+          חזרה למחירון
+        </Link>
+      </p>
     </div>
   );
 }

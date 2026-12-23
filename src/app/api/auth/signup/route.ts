@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { deletedAccountBlocksSignup } from "@/lib/account-delete";
-import { emailHasPaidAccess, normalizeEmail } from "@/lib/paid-access";
+import { emailCanSignUp, normalizeEmail } from "@/lib/paid-access";
 import { isAdminConfigured } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const paid = await emailHasPaidAccess(email);
+  const paid = await emailCanSignUp(email);
   if (!paid) {
     return NextResponse.json(
       {

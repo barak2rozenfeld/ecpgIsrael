@@ -18,6 +18,7 @@ export default async function ManagePage() {
   if (!user) redirect("/login?next=/manage");
 
   const admin = await getAdminUser();
+  if (!admin) redirect("/home");
 
   return (
     <>
@@ -28,17 +29,9 @@ export default async function ManagePage() {
         <p className="mt-2 text-slate-700">
           כאן אפשר לראות משתמשים, הרשמות ומחיקות, את כל קודי הקופון, וליצור קופונים עם הגבלות ולפתוח ארגונים.
         </p>
-        <div className="mt-8">
-          {admin ? (
-            <div className="space-y-8">
-              <AdminOrgPanel />
-              <AdminDashboard />
-            </div>
-          ) : (
-            <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 font-semibold text-rose-800">
-              החשבון הזה אינו מורשה לניהול.
-            </p>
-          )}
+        <div className="mt-8 space-y-8">
+          <AdminOrgPanel />
+          <AdminDashboard />
         </div>
       </main>
       <Footer />

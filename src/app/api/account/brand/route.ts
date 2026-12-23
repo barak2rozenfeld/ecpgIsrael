@@ -12,7 +12,12 @@ export async function POST(request: Request) {
   const features = await getPlanFeatures();
   if (!features.canBrandReport) {
     return NextResponse.json(
-      { error: "מיתוג אישי זמין במסלול מקצועי" },
+      {
+        error:
+          features.plan === "none"
+            ? "כדי להוסיף מיתוג אישי צריך מנוי פעיל."
+            : "מיתוג אישי זמין במסלול מקצועי ובמסלול ארגוני",
+      },
       { status: 403 }
     );
   }

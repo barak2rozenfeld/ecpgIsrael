@@ -40,3 +40,78 @@ drop trigger if exists subscriptions_touch_updated_at on public.subscriptions;
 create trigger subscriptions_touch_updated_at
   before update on public.subscriptions
   for each row execute function public.touch_updated_at();
+
+create or replace function public.upsert_paddle_customer(
+  p_customer_id text,
+  p_email text,
+  p_last_event_at timestamptz
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  held boolean;
+  next_email text;
+begin
+  select exists (
+    select 1
+    from public.deleted_account_holds h
+    where h.customer_id = p_customer_id
+       or lower(h.email) = lower(trim(p_email))
+  ) into held;
+
+  next_email := case
+    when held then 'deleted+' || p_customer_id || '@invalid.local'
+    else p_email
+  end;
+
+  insert into public.customers (customer_id, email, last_event_at)
+  values (p_customer_id, next_email, p_last_event_at)
+  on conflict (customer_id) do update set
+    email = excluded.email,
+    last_event_at = excluded.last_event_at
+  where public.customers.last_event_at is null
+     or excluded.last_event_at is null
+     or public.customers.last_event_at <= excluded.last_event_at;
+end;
+$$;
+
+create or replace function public.link_paddle_customer(
+  p_email text,
+  p_customer_id text,
+  p_subscription_id text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if p_email is null or p_email like 'deleted+%@invalid.local' then
+    return;
+  end if;
+  if exists (
+    select 1
+    from public.deleted_account_holds h
+    where h.customer_id = p_customer_id
+       or lower(h.email) = lower(trim(p_email))
+  ) then
+    return;
+  end if;
+
+  update public.profiles as p
+  set
+    paddle_customer_id = p_customer_id,
+    paddle_subscription_id = coalesce(p_subscription_id, p.paddle_subscription_id)
+  from auth.users as u
+  where u.id = p.id
+    and lower(u.email) = lower(p_email);
+end;
+$$;
+
+revoke all on function public.upsert_paddle_customer(text, text, timestamptz) from public, anon, authenticated;
+revoke all on function public.link_paddle_customer(text, text, text) from public, anon, authenticated;
+grant execute on function public.upsert_paddle_customer(text, text, timestamptz) to service_role;
+grant execute on function public.link_paddle_customer(text, text, text) to service_role;

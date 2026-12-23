@@ -260,7 +260,7 @@ export default function Pricing({
         ) : null}
 
         <p className="mt-8 text-center text-sm text-slate-600">
-          המחירים בשקלים. המס מחושב בקופה לפי מיקום הלקוח.
+          המחירים בשקלים. המס מחושב בקופה לפי מיקום הלקוח. חלון התשלום של Paddle מוצג באנגלית.
         </p>
       </section>
     </>

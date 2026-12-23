@@ -180,9 +180,13 @@ export default function OrgDashboard() {
           <p className="mt-1 text-lg font-bold text-slate-900">{roleLabel(data.membership.role)}</p>
         </div>
         <div className="rounded-2xl bg-violet-50 px-4 py-3">
-          <p className="text-sm font-semibold text-violet-800">מקומות בצוות</p>
+          <p className="text-sm font-semibold text-violet-800">
+            {isAdmin ? "מקומות בצוות" : "חברי צוות"}
+          </p>
           <p className="mt-1 text-lg font-bold text-slate-900">
-            {seatsUsed} מתוך {data.membership.seatLimit}
+            {isAdmin
+              ? `${seatsUsed} מתוך ${data.membership.seatLimit}`
+              : String(data.members.length)}
           </p>
         </div>
       </section>
@@ -244,9 +248,9 @@ export default function OrgDashboard() {
             <thead>
               <tr className="border-b border-slate-200 text-slate-600">
                 <th className="px-3 py-2">שם</th>
-                <th className="px-3 py-2">אימייל</th>
+                {isAdmin ? <th className="px-3 py-2">אימייל</th> : null}
                 <th className="px-3 py-2">הרשאה</th>
-                <th className="px-3 py-2">דוחות</th>
+                {isAdmin ? <th className="px-3 py-2">דוחות</th> : null}
                 {isAdmin ? <th className="px-3 py-2">פעולה</th> : null}
               </tr>
             </thead>
@@ -254,9 +258,13 @@ export default function OrgDashboard() {
               {data.members.map((member) => (
                 <tr key={member.id} className="border-b border-slate-100">
                   <td className="px-3 py-3">{member.fullName || "אין"}</td>
-                  <td className="px-3 py-3" dir="ltr">{member.email}</td>
+                  {isAdmin ? (
+                    <td className="px-3 py-3" dir="ltr">{member.email}</td>
+                  ) : null}
                   <td className="px-3 py-3">{roleLabel(member.role)}</td>
-                  <td className="px-3 py-3">{member.reportCount}</td>
+                  {isAdmin ? (
+                    <td className="px-3 py-3">{member.reportCount}</td>
+                  ) : null}
                   {isAdmin ? (
                     <td className="px-3 py-3">
                       <div className="flex flex-wrap gap-3">

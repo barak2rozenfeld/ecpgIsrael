@@ -164,11 +164,14 @@ create policy "saved_kindergartens_all_own" on public.saved_kindergartens
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 drop policy if exists "org_invites_select_member" on public.org_invites;
-create policy "org_invites_select_member" on public.org_invites
+drop policy if exists "org_invites_select_admin" on public.org_invites;
+create policy "org_invites_select_admin" on public.org_invites
   for select using (
     exists (
       select 1 from public.profiles p
-      where p.id = auth.uid() and p.org_id = org_invites.org_id
+      where p.id = auth.uid()
+        and p.org_id = org_invites.org_id
+        and p.role = 'admin'
     )
   );
 
@@ -185,6 +188,8 @@ begin
   new.org_id := old.org_id;
   new.role := old.role;
   new.tier := old.tier;
+  new.paddle_customer_id := old.paddle_customer_id;
+  new.paddle_subscription_id := old.paddle_subscription_id;
   return new;
 end;
 $$;
@@ -193,5 +198,32 @@ drop trigger if exists profiles_protect_privileged_fields on public.profiles;
 create trigger profiles_protect_privileged_fields
   before update on public.profiles
   for each row execute function public.protect_profile_privileged_fields();
+
+create or replace function public.protect_report_org_id()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.role() = 'service_role' then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    select p.org_id into new.org_id
+    from public.profiles p
+    where p.id = new.user_id;
+  else
+    new.user_id := old.user_id;
+    new.org_id := old.org_id;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists reports_protect_org_id on public.reports;
+create trigger reports_protect_org_id
+  before insert or update on public.reports
+  for each row execute function public.protect_report_org_id();
 
 -- Paddle fulfillment tables live in paddle.sql (customers, subscriptions).

@@ -10,7 +10,12 @@ export async function GET() {
   const features = await getPlanFeatures();
   if (!features.canUseSavedKindergartens) {
     return NextResponse.json(
-      { error: "מעונות שמורים זמינים במסלול מקצועי" },
+      {
+        error:
+          features.plan === "none"
+            ? "כדי לשמור מעונות צריך מנוי פעיל."
+            : "מעונות שמורים זמינים במסלול מקצועי ובמסלול ארגוני",
+      },
       { status: 403 }
     );
   }

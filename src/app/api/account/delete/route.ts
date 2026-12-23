@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prepareAccountDeletion } from "@/lib/account-delete";
+import { closeEmptyOrg, orgAccountDeleteState } from "@/lib/org";
 import { isAdminEmail } from "@/lib/paid-access";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -24,6 +25,18 @@ export async function POST() {
   }
 
   try {
+    const orgState = await orgAccountDeleteState(user.id);
+    if (orgState.kind === "blocked") {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "אי אפשר למחוק את החשבון כל עוד יש חברי צוות בארגון ואין מנהל נוסף. אפשר להעביר את ניהול הארגון לחשבון אחר, ואז למחוק.",
+        },
+        { status: 400 }
+      );
+    }
+
     const prepared = await prepareAccountDeletion(user.id, user.email);
 
     const admin = createAdminClient();
@@ -37,6 +50,10 @@ export async function POST() {
         .from("customers")
         .update({ email: `deleted+${prepared.customerId}@invalid.local` })
         .eq("customer_id", prepared.customerId);
+    }
+
+    if (orgState.kind === "last-member") {
+      await closeEmptyOrg(orgState.orgId);
     }
 
     const supabase = await createClient();

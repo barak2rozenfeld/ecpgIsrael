@@ -14,7 +14,12 @@ export async function GET(
   const features = await getPlanFeatures();
   if (!features.canAccessHistory) {
     return NextResponse.json(
-      { error: "הדוחות שלי זמינים במסלול מקצועי" },
+      {
+        error:
+          features.plan === "none"
+            ? "כדי לפתוח דוחות שמורים צריך מנוי פעיל."
+            : "הדוחות שלי זמינים במסלול מקצועי ובמסלול ארגוני",
+      },
       { status: 403 }
     );
   }

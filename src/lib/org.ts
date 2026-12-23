@@ -66,13 +66,17 @@ export async function pendingInviteForEmail(email: string) {
     | null;
 }
 
+export async function emailHasPendingOrgInvite(email: string) {
+  if (!isAdminConfigured()) return false;
+  const invite = await pendingInviteForEmail(email);
+  if (!invite) return false;
+  return orgIsActive(invite.org_id);
+}
+
 export async function emailHasOrgAccess(email: string) {
   if (!isAdminConfigured()) return false;
   const normalized = normalizeEmail(email);
   if (!normalized) return false;
-
-  const invite = await pendingInviteForEmail(normalized);
-  if (invite && (await orgIsActive(invite.org_id))) return true;
 
   const userId = await findUserIdByEmail(normalized);
   if (!userId) return false;
@@ -108,7 +112,26 @@ export async function acceptPendingInvite(userId: string, email: string) {
   const admin = createAdminClient();
   const profile = await profileForUser(userId);
   if (profile?.org_id && profile.org_id !== invite.org_id) {
-    return null;
+    throw new Error("החשבון כבר משויך לארגון אחר");
+  }
+  if (!(await orgIsActive(invite.org_id))) {
+    throw new Error("הארגון הזה אינו פעיל כרגע");
+  }
+
+  const { data: org } = await admin
+    .from("orgs")
+    .select("seat_limit")
+    .eq("id", invite.org_id)
+    .maybeSingle();
+  const { count: memberCount } = await admin
+    .from("profiles")
+    .select("id", { count: "exact", head: true })
+    .eq("org_id", invite.org_id);
+  if (
+    profile?.org_id !== invite.org_id &&
+    (memberCount ?? 0) >= Number(org?.seat_limit ?? 5)
+  ) {
+    throw new Error("מספר המקומות בארגון מלא");
   }
 
   const { error: profileError } = await admin
@@ -160,14 +183,16 @@ export async function getOrgDashboard() {
     .select("id, full_name, role")
     .eq("org_id", membership.orgId);
 
-  const memberIds = (profiles ?? []).map((profile) => profile.id as string);
-  const emailEntries = await Promise.all(
-    memberIds.map(async (id) => {
-      const { data } = await admin.auth.admin.getUserById(id);
-      return [id, data.user?.email ?? ""] as const;
-    })
+  const { data: emailRows } = await admin.rpc("org_member_emails", {
+    p_org_id: membership.orgId,
+  });
+  const emailById = new Map(
+    ((emailRows ?? []) as { id: string; email: string }[]).map((row) => [
+      row.id,
+      row.email ?? "",
+    ])
   );
-  const emailById = new Map(emailEntries);
+  const isAdmin = membership.role === "admin";
 
   const { data: reports } = await admin
     .from("reports")
@@ -194,19 +219,25 @@ export async function getOrgDashboard() {
 
   return {
     membership,
-    members: (profiles ?? []).map((profile) => ({
-      id: profile.id as string,
-      email: emailById.get(profile.id as string) ?? "",
-      fullName: (profile.full_name as string | null) ?? "",
-      role: (profile.role === "admin" ? "admin" : "guide") as OrgRole,
-      reportCount: reportCountByUser.get(profile.id as string) ?? 0,
-    })) satisfies OrgMember[],
-    invites: (invites ?? []).map((invite) => ({
-      id: invite.id as string,
-      email: invite.email as string,
-      role: (invite.role === "admin" ? "admin" : "guide") as OrgRole,
-      createdAt: invite.created_at as string,
-    })) satisfies OrgInvite[],
+    members: (profiles ?? []).map((profile) => {
+      const id = profile.id as string;
+      const own = id === user.id;
+      return {
+        id,
+        email: isAdmin || own ? emailById.get(id) ?? "" : "",
+        fullName: (profile.full_name as string | null) ?? "",
+        role: (profile.role === "admin" ? "admin" : "guide") as OrgRole,
+        reportCount: isAdmin || own ? reportCountByUser.get(id) ?? 0 : 0,
+      };
+    }) satisfies OrgMember[],
+    invites: isAdmin
+      ? (invites ?? []).map((invite) => ({
+          id: invite.id as string,
+          email: invite.email as string,
+          role: (invite.role === "admin" ? "admin" : "guide") as OrgRole,
+          createdAt: invite.created_at as string,
+        }))
+      : [],
     reports: visibleReports.map((report) => ({
       id: report.id as string,
       userId: report.user_id as string,
@@ -216,6 +247,38 @@ export async function getOrgDashboard() {
       createdAt: report.created_at as string,
     })) satisfies OrgReportSummary[],
   };
+}
+
+export async function orgAccountDeleteState(userId: string) {
+  if (!isAdminConfigured()) return { kind: "none" as const };
+  const profile = await profileForUser(userId);
+  if (!profile?.org_id) return { kind: "none" as const };
+
+  const admin = createAdminClient();
+  const { data: members } = await admin
+    .from("profiles")
+    .select("id, role")
+    .eq("org_id", profile.org_id);
+  const others = (members ?? []).filter((member) => member.id !== userId);
+  const otherAdmins = others.filter((member) => member.role === "admin");
+
+  if (profile.role === "admin" && others.length > 0 && otherAdmins.length === 0) {
+    return { kind: "blocked" as const, orgId: profile.org_id };
+  }
+  if (others.length === 0) {
+    return { kind: "last-member" as const, orgId: profile.org_id };
+  }
+  return { kind: "ok" as const, orgId: profile.org_id };
+}
+
+export async function closeEmptyOrg(orgId: string) {
+  const admin = createAdminClient();
+  await admin
+    .from("org_invites")
+    .delete()
+    .eq("org_id", orgId)
+    .is("accepted_at", null);
+  await admin.from("orgs").update({ active: false }).eq("id", orgId);
 }
 
 export async function countOrgSeats(orgId: string) {

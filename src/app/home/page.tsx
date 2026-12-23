@@ -109,7 +109,9 @@ export default async function SignedInHomePage({
               ? "אפשר למלא דוח חדש, או לפתוח דוחות שכבר נשמרו."
               : canOpenReport
                 ? "אפשר למלא דוח הדרכה, להפיק PDF ולשתף בוואטסאפ."
-                : "כדי ליצור דוח צריך מנוי פעיל."}
+                : pendingInvite && pendingOrgName
+                  ? "אחרי אישור ההזמנה לארגון אפשר ליצור דוח."
+                  : "כדי ליצור דוח צריך מנוי פעיל."}
           </p>
           {user?.email ? (
             <p className="mt-2 text-sm text-slate-600" dir="ltr">
@@ -138,7 +140,9 @@ export default async function SignedInHomePage({
               <div className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-6">
                 <h2 className="text-xl font-extrabold text-slate-900">מילוי דוח</h2>
                 <p className="mt-2 text-sm text-slate-700">
-                  כדי ליצור דוח צריך מנוי פעיל.
+                  {pendingInvite && pendingOrgName
+                    ? "אחרי אישור ההזמנה לארגון אפשר ליצור דוח."
+                    : "כדי ליצור דוח צריך מנוי פעיל."}
                 </p>
                 <Link
                   href="/prices"
@@ -213,8 +217,10 @@ export default async function SignedInHomePage({
                 : features.canSaveHistory
                   ? "במסלול הזה הדוח נשמר אוטומטית, ואפשר לחזור לדוחות שלי, לבחור מעון קיים ולהוסיף לוגו."
                 : features.canAccessHistory
-                  ? "אפשר לפתוח דוחות שנשמרו קודם, לצפות בהם או למחוק אותם. שמירת דוחות חדשים כלולה במסלול מקצועי."
-                  : "כדי ליצור דוח צריך מנוי פעיל."}
+                  ? "אפשר לפתוח דוחות שנשמרו קודם, לצפות בהם או למחוק אותם. שמירת דוחות חדשים כלולה במסלול מקצועי ובמסלול ארגוני."
+                  : pendingInvite && pendingOrgName
+                    ? "אחרי אישור ההזמנה לארגון אפשר ליצור דוח."
+                    : "כדי ליצור דוח צריך מנוי פעיל."}
             </p>
 
             {params.need === "plan" && (

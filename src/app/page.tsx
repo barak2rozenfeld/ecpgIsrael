@@ -104,7 +104,7 @@ export default function Home() {
                 <span className="gradient-text">בעברית, בדקות.</span>
               </h1>
               <p className="mt-6 max-w-lg text-lg leading-8 text-slate-700">
-                טופס תיעוד למדריכות ולמדריכים החינוכיים: אפשר למלא את דוח ההדרכה,
+                טופס תיעוד למדריכות ולמדריכים חינוכיים: אפשר למלא את דוח ההדרכה,
                 להפיק PDF מעוצב ולשתף בוואטסאפ, בלי ניירת ובלי כאב ראש.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
