@@ -83,3 +83,71 @@ export async function findPaddleDiscountIdByCode(code: string) {
   const discounts = await paddle.discounts.list({ code: [code] }).next();
   return discounts[0]?.id ?? null;
 }
+
+export async function listPaddleDiscounts() {
+  const paddle = getPaddleInstance();
+  return paddle.discounts.list({ perPage: 50, status: ["active", "archived"] }).next();
+}
+
+function planIdFromRestrictTo(restrictTo: string[] | null): "basic" | "guide" | "all" {
+  if (!restrictTo || restrictTo.length === 0) return "all";
+  const hasBasic = restrictTo.includes(BASIC_PRICE_ID);
+  const hasGuide = restrictTo.includes(GUIDE_PRICE_ID);
+  if (hasBasic && hasGuide) return "all";
+  if (hasBasic) return "basic";
+  if (hasGuide) return "guide";
+  return "all";
+}
+
+function introPriceFromFlat(planId: "basic" | "guide" | "all", amount: string) {
+  const remaining = planAmount(planId) - Number(amount);
+  if (!Number.isFinite(remaining) || remaining <= 0) return null;
+  const shekels = remaining / 100;
+  return Number.isInteger(shekels) ? `₪${shekels}` : `₪${shekels.toFixed(2)}`;
+}
+
+export function couponFromPaddleDiscount(discount: {
+  id: string;
+  code: string | null;
+  status: string;
+  enabledForCheckout: boolean;
+  type: string;
+  amount: string;
+  recur: boolean;
+  maximumRecurringIntervals: number | null;
+  usageLimit: number | null;
+  restrictTo: string[] | null;
+  expiresAt: string | null;
+  timesUsed: number | null;
+  description: string;
+}) {
+  if (!discount.code) return null;
+
+  const planId = planIdFromRestrictTo(discount.restrictTo);
+  const durationMonths = discount.recur
+    ? discount.maximumRecurringIntervals && discount.maximumRecurringIntervals > 0
+      ? discount.maximumRecurringIntervals
+      : 1
+    : 1;
+  const percent = discount.type === "percentage";
+  const percentOff = percent ? Number(discount.amount) : null;
+  const introPrice = percent ? null : introPriceFromFlat(planId, discount.amount);
+
+  if (percent && !(percentOff && percentOff > 0 && percentOff <= 100)) return null;
+  if (!percent && !introPrice) return null;
+
+  return {
+    code: discount.code.trim().toUpperCase(),
+    plan_id: planId,
+    benefit_type: percent ? ("percent" as const) : ("intro_price" as const),
+    intro_price: introPrice,
+    percent_off: percentOff,
+    duration_months: durationMonths,
+    max_redemptions: discount.usageLimit,
+    times_used: discount.timesUsed ?? 0,
+    expires_at: discount.expiresAt,
+    active: discount.status === "active" && discount.enabledForCheckout,
+    note: discount.description,
+    paddle_discount_id: discount.id,
+  };
+}

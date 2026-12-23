@@ -42,7 +42,11 @@ export function couponSummary(coupon: {
     coupon.benefitType === "percent"
       ? `${coupon.percentOff}% הנחה`
       : `${coupon.introPrice} לחודש`;
-  return `${benefit} ל־${coupon.durationMonths} חודשים ראשונים במסלול ${plan}.`;
+  const duration =
+    coupon.durationMonths === 1
+      ? "לחודש הראשון"
+      : `ל־${coupon.durationMonths} חודשים ראשונים`;
+  return `${benefit} ${duration} במסלול ${plan}.`;
 }
 
 export function fallbackCoupon(code: string): PublicCoupon | null {

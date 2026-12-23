@@ -291,14 +291,25 @@ export default function AdminDashboard() {
               </tr>
             </thead>
             <tbody>
+              {data.coupons.length === 0 ? (
+                <tr>
+                  <td className="px-3 py-4 text-slate-600" colSpan={7}>
+                    אין קודי קופון עדיין.
+                  </td>
+                </tr>
+              ) : null}
               {data.coupons.map((coupon) => (
                 <tr key={coupon.id} className="border-b border-slate-100">
                   <td className="px-3 py-3 font-bold" dir="ltr">{coupon.code}</td>
                   <td className="px-3 py-3">{coupon.plan_id === "guide" ? "מקצועי" : coupon.plan_id === "basic" ? "בסיסי" : "הכול"}</td>
                   <td className="px-3 py-3">
                     {coupon.benefit_type === "percent"
-                      ? `${coupon.percent_off}% ל־${coupon.duration_months} חודשים`
-                      : `${coupon.intro_price} ל־${coupon.duration_months} חודשים`}
+                      ? coupon.duration_months === 1
+                        ? `${coupon.percent_off}% לחודש הראשון`
+                        : `${coupon.percent_off}% ל־${coupon.duration_months} חודשים`
+                      : coupon.duration_months === 1
+                        ? `${coupon.intro_price} לחודש הראשון`
+                        : `${coupon.intro_price} ל־${coupon.duration_months} חודשים`}
                   </td>
                   <td className="px-3 py-3">
                     {coupon.times_used}

@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { adminEmails, getAdminUser } from "@/lib/admin";
+import {
+  couponFromPaddleDiscount,
+  listPaddleDiscounts,
+} from "@/lib/paddle-coupons";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 
 const BASIC_PRICE_IDS = new Set([
@@ -93,6 +97,8 @@ export async function GET() {
     .select("*")
     .order("created_at", { ascending: false });
 
+  const syncedCoupons = await syncPaddleCoupons(admin, coupons ?? []);
+
   const schemaReady = !eventsError && !couponsError;
   const signedUpLastMonth = users.filter((user) => user.created_at >= since).length;
   const deletedLastMonth = (events ?? []).filter((event) => event.event === "delete").length;
@@ -105,7 +111,7 @@ export async function GET() {
       signedUpLastMonth,
       deletedLastMonth: schemaReady ? deletedLastMonth : null,
       signupEventsLastMonth: schemaReady ? signupEventsLastMonth : null,
-      activeCoupons: (coupons ?? []).filter((coupon) => coupon.active).length,
+      activeCoupons: syncedCoupons.filter((coupon) => coupon.active).length,
     },
     users: users
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
@@ -126,6 +132,52 @@ export async function GET() {
               ),
         };
       }),
-    coupons: coupons ?? [],
+    coupons: syncedCoupons,
   });
+}
+
+async function syncPaddleCoupons(
+  admin: ReturnType<typeof createAdminClient>,
+  coupons: Array<Record<string, unknown>>
+) {
+  try {
+    const discounts = await listPaddleDiscounts();
+    const byCode = new Map(
+      coupons.map((coupon) => [String(coupon.code ?? "").toUpperCase(), coupon])
+    );
+
+    for (const discount of discounts) {
+      const mapped = couponFromPaddleDiscount(discount);
+      if (!mapped) continue;
+
+      const existing = byCode.get(mapped.code);
+      if (!existing) {
+        const { data } = await admin.from("coupons").insert(mapped).select("*").maybeSingle();
+        if (data) byCode.set(mapped.code, data);
+        continue;
+      }
+
+      const patch: Record<string, unknown> = {
+        times_used: mapped.times_used,
+      };
+      if (!existing.paddle_discount_id) {
+        patch.paddle_discount_id = mapped.paddle_discount_id;
+      }
+
+      const { data } = await admin
+        .from("coupons")
+        .update(patch)
+        .eq("id", existing.id)
+        .select("*")
+        .maybeSingle();
+      if (data) byCode.set(mapped.code, data);
+    }
+
+    return Array.from(byCode.values()).sort((a, b) =>
+      String(b.created_at ?? "").localeCompare(String(a.created_at ?? ""))
+    );
+  } catch (error) {
+    console.error("Paddle coupon sync failed:", error);
+    return coupons;
+  }
 }
