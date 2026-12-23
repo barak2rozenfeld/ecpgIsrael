@@ -1,0 +1,19 @@
+---
+description: Commit and push every local site update, and bump the visible site version
+alwaysApply: true
+---
+
+# Publish every local update
+
+Every local change in `retzef` must go to git. Do not leave finished work only on this computer.
+
+## After every local update
+
+1. Bump the site version in `src/lib/site.ts` and `package.json`.
+   - Patch for a fix or small change: `1.0.0` → `1.0.1`
+   - Minor for a new user-facing feature: `1.0.1` → `1.1.0`
+2. Keep the footer version identical to `site.version`.
+3. Follow `.cursor/skills/git-commit/SKILL.md`: commit and push to `origin/master`.
+4. Never commit `.env.local`, passwords, API keys, or other secrets.
+
+The live site is `https://ecpgisrael.space`. The footer version is how we track what is published.

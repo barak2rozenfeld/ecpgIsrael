@@ -4,7 +4,8 @@ Git and GitHub updates are handled by `.cursor/skills/git-commit/SKILL.md`.
 Paddle connection and catalog updates are handled by `.cursor/skills/paddle/SKILL.md`.
 Sandbox and live Paddle catalogs stay separate.
 Never commit `.env.local`, passwords, or API keys.
-After finished work, commit and push to `origin/master` so GitHub stays current.
+After every local update, bump the site version, then commit and push to `origin/master` so GitHub stays current.
+The footer shows the published version. Start from `src/lib/site.ts`.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

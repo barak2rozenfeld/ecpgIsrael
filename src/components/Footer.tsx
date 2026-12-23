@@ -101,6 +101,13 @@ export default function Footer() {
 
       <div className="border-t border-violet-100 py-5 text-center text-xs text-slate-600">
         © {year} {site.name}. כל הזכויות שמורות.
+        <span className="mx-2" aria-hidden="true">
+          ·
+        </span>
+        <span>
+          גרסה{" "}
+          <span dir="ltr">{site.version}</span>
+        </span>
       </div>
     </footer>
   );

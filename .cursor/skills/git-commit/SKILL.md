@@ -9,11 +9,11 @@ This skill owns every git save and every GitHub update in `retzef`. The site nam
 
 ## Job
 
-Keep GitHub current. After finished work, commit locally and push to `origin/master` so Vercel can deploy the same code.
+Keep GitHub current. After every local update, bump the site version, commit locally, and push to `origin/master` so Vercel can deploy the same code.
 
 ## When to run
 
-Run this skill after a finished piece of work, and whenever the user asks to save, commit, push, or connect git.
+Run this skill after every local update, and whenever the user asks to save, commit, push, or connect git.
 
 ## Never commit or push
 
@@ -28,10 +28,11 @@ If a secret would be staged, stop and leave it unstaged. Do not push.
 
 1. Run `git status`, `git diff`, and `git log -5 --oneline`.
 2. Review staged and unstaged files. Keep secrets out.
-3. Stage only the relevant files.
-4. Commit with a 1-2 sentence message that says why the change exists.
-5. Push `master` to `origin`.
-6. Run `git status` again and confirm the branch matches `origin/master`.
+3. Bump `site.version` in `src/lib/site.ts` and the version in `package.json`, unless this commit is only publishing a version bump that is already in those files.
+4. Stage only the relevant files.
+5. Commit with a 1-2 sentence message that says why the change exists.
+6. Push `master` to `origin`.
+7. Run `git status` again and confirm the branch matches `origin/master`.
 
 On Windows PowerShell, pass the message with a here-string:
 
