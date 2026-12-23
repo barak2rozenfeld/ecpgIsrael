@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
-import { requireAppAccess } from "@/lib/require-app-access";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { getUser } from "@/lib/supabase/user";
 
 export default async function HomeLayout({
   children,
@@ -8,6 +8,7 @@ export default async function HomeLayout({
   children: React.ReactNode;
 }) {
   if (!isSupabaseConfigured) redirect("/report");
-  await requireAppAccess("/home");
+  const user = await getUser();
+  if (!user) redirect("/login?next=/home");
   return children;
 }

@@ -18,7 +18,7 @@ export default function WelcomePage() {
           <h1 className="text-3xl font-extrabold text-slate-900">התשלום התקבל</h1>
           <p className="mt-4 text-slate-700">
             עכשיו אפשר להירשם עם אותו אימייל שבו שולם. אם כבר יש חשבון, אפשר להתחבר
-            ולהיכנס לאזור האישי. בלי תשלום אי אפשר לפתוח חשבון.
+            ולהיכנס לאזור שלי. בלי תשלום אי אפשר לפתוח חשבון.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link

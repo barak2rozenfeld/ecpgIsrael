@@ -3,7 +3,7 @@ import { userHasAppAccess } from "@/lib/paid-access";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getUser } from "@/lib/supabase/user";
 
-/** Sends unsigned users to login, and unpaid users to the account page. */
+/** Sends unsigned users to login, and unpaid users to the signed-in area. */
 export async function requireAppAccess(nextPath: string) {
   if (!isSupabaseConfigured) return;
 
@@ -13,6 +13,6 @@ export async function requireAppAccess(nextPath: string) {
   }
 
   if (!(await userHasAppAccess())) {
-    redirect("/account?need=plan");
+    redirect("/home?need=plan");
   }
 }

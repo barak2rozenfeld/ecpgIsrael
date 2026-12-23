@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Background from "@/components/Background";
 import Footer from "@/components/Footer";
 import Logo from "@/components/Logo";
+import Navbar from "@/components/Navbar";
 import ReportPlanTools, {
   type PlanFeatures,
   type SavedReport,
@@ -137,28 +138,32 @@ function ReportPageInner() {
   return (
     <>
       <Background />
-      <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
-        <Link href="/" aria-label="דוח הדרכה, דף הבית">
-          <Logo />
-        </Link>
-        {authed && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/home"
-              className="rounded-full border border-violet-200 bg-white/70 px-4 py-2 text-sm font-semibold text-violet-800 transition-colors hover:bg-violet-50"
-            >
-              האזור שלי
-            </Link>
-            <button
-              type="button"
-              onClick={logout}
-              className="rounded-full border border-violet-200 bg-white/70 px-4 py-2 text-sm font-semibold text-violet-800 transition-colors hover:bg-violet-50"
-            >
-              יציאה
-            </button>
-          </div>
-        )}
-      </header>
+      {isSupabaseConfigured ? (
+        <Navbar />
+      ) : (
+        <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
+          <Link href="/" aria-label="דוח הדרכה, דף הבית">
+            <Logo />
+          </Link>
+          {authed && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/home"
+                className="rounded-full border border-violet-200 bg-white/70 px-4 py-2 text-sm font-semibold text-violet-800 transition-colors hover:bg-violet-50"
+              >
+                האזור שלי
+              </Link>
+              <button
+                type="button"
+                onClick={logout}
+                className="rounded-full border border-violet-200 bg-white/70 px-4 py-2 text-sm font-semibold text-violet-800 transition-colors hover:bg-violet-50"
+              >
+                יציאה
+              </button>
+            </div>
+          )}
+        </header>
+      )}
 
       <main id="main" tabIndex={-1} className="flex-1">
         {checking ? (

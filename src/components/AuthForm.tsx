@@ -12,7 +12,13 @@ type Mode = "login" | "signup";
 const inputCls =
   "w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition-colors focus:border-violet-700 focus:ring-4 focus:ring-violet-200";
 
-export default function AuthForm({ mode }: { mode: Mode }) {
+export default function AuthForm({
+  mode,
+  notice,
+}: {
+  mode: Mode;
+  notice?: string;
+}) {
   const router = useRouter();
   const formId = useId();
   const [fullName, setFullName] = useState("");
@@ -111,6 +117,11 @@ export default function AuthForm({ mode }: { mode: Mode }) {
               ? "ההרשמה פתוחה רק אחרי תשלום, עם אותו אימייל שבו שולם."
               : "אחרי ההתחברות אפשר למלא דוח. במסלול מקצועי אפשר גם לצפות בדוחות היסטוריים."}
           </p>
+          {notice ? (
+            <p role="status" className="mt-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-950">
+              {notice}
+            </p>
+          ) : null}
         </div>
 
         <form onSubmit={submit} className="mt-7 space-y-4">

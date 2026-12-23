@@ -6,7 +6,7 @@ async function openPortal(request: Request) {
   const user = await getUser();
   if (!user) {
     const login = new URL("/login", request.url);
-    login.searchParams.set("next", "/account");
+    login.searchParams.set("next", "/home");
     return NextResponse.redirect(login);
   }
 
@@ -15,20 +15,20 @@ async function openPortal(request: Request) {
     if ("error" in result) {
       if (result.error === "unauthenticated") {
         const login = new URL("/login", request.url);
-        login.searchParams.set("next", "/account");
+        login.searchParams.set("next", "/home");
         return NextResponse.redirect(login);
       }
-      const account = new URL("/account", request.url);
-      account.searchParams.set("portal", "missing");
-      return NextResponse.redirect(account);
+      const home = new URL("/home", request.url);
+      home.searchParams.set("portal", "missing");
+      return NextResponse.redirect(home);
     }
 
     return NextResponse.redirect(result.url);
   } catch (error) {
     console.error("Portal session failed:", error);
-    const account = new URL("/account", request.url);
-    account.searchParams.set("portal", "error");
-    return NextResponse.redirect(account);
+    const home = new URL("/home", request.url);
+    home.searchParams.set("portal", "error");
+    return NextResponse.redirect(home);
   }
 }
 

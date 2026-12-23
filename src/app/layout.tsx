@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Heebo } from "next/font/google";
+import IdleSession from "@/components/IdleSession";
 import "./globals.css";
 import { site } from "@/lib/site";
 
@@ -29,6 +30,7 @@ export default function RootLayout({
         <a href="#main" className="skip-link">
           דילוג לתוכן הראשי
         </a>
+        <IdleSession />
         {children}
       </body>
     </html>

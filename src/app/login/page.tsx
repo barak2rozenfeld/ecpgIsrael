@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "התחברות" };
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; reason?: string }>;
 }) {
   const user = await getUser();
   const params = await searchParams;
@@ -30,7 +30,14 @@ export default async function LoginPage({
         </Link>
       </header>
       <main id="main" tabIndex={-1} className="flex-1">
-        <AuthForm mode="login" />
+        <AuthForm
+          mode="login"
+          notice={
+            params.reason === "idle"
+              ? "החיבור נותק בגלל חוסר פעילות. אפשר להתחבר שוב."
+              : undefined
+          }
+        />
       </main>
       <Footer />
     </>

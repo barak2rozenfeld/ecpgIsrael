@@ -33,8 +33,8 @@ export default function RefundsPage() {
             </h2>
             <p>
               ניתן לבטל מנוי חודשי בכל עת מעמוד{" "}
-              <Link href="/account" className="font-semibold text-violet-800 underline-offset-2 hover:underline">
-                החשבון שלי
+              <Link href="/home" className="font-semibold text-violet-800 underline-offset-2 hover:underline">
+                האזור שלי
               </Link>
               , או באמצעות פנייה אלינו. הביטול ייכנס לתוקף בסוף
               תקופת החיוב הנוכחית, אלא אם צוין אחרת או אם הדין מחייב אחרת.

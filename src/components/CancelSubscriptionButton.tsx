@@ -22,7 +22,7 @@ export default function CancelSubscriptionButton() {
       if (!response.ok || !data.ok) {
         throw new Error(data.error || "cancel failed");
       }
-      router.push("/account?cancel=scheduled");
+      router.push("/home?cancel=scheduled");
       router.refresh();
     } catch (err) {
       setError((err as Error).message || "לא הצלחנו לבטל את המנוי כרגע.");

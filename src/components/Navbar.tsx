@@ -21,7 +21,9 @@ const signedInLinks = [
 export default function Navbar() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
   const [signedIn, setSignedIn] = useState(false);
+  const [email, setEmail] = useState("");
   const menuId = useId();
 
   useEffect(() => {
@@ -36,9 +38,13 @@ export default function Navbar() {
     const supabase = createClient();
     supabase.auth.getUser().then(({ data }) => {
       setSignedIn(Boolean(data.user));
+      setEmail(data.user?.email ?? "");
+      setAuthReady(true);
     });
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       setSignedIn(Boolean(session?.user));
+      setEmail(session?.user?.email ?? "");
+      setAuthReady(true);
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -53,9 +59,6 @@ export default function Navbar() {
   }, [open]);
 
   const links = signedIn ? signedInLinks : publicLinks;
-  const accountHref = signedIn ? "/account" : "/login?next=/account";
-  const authHref = signedIn ? "/account" : "/login";
-  const authLabel = signedIn ? "החשבון שלי" : "התחברות";
 
   return (
     <header className="sticky top-0 z-50">
@@ -75,29 +78,41 @@ export default function Navbar() {
           </Link>
 
           <div className="hidden items-center gap-1 md:flex">
-            {links.map((l) => (
+            {authReady
+              ? links.map((l) => (
+                  <Link
+                    key={l.href}
+                    href={l.href}
+                    className="rounded-full px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-800"
+                  >
+                    {l.label}
+                  </Link>
+                ))
+              : null}
+            {authReady && signedIn ? (
+              <>
+                <span className="mr-2 max-w-[12rem] truncate rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900">
+                  החיבור פעיל
+                  {email ? ` · ${email}` : ""}
+                </span>
+                <form action="/auth/signout" method="post">
+                  <button
+                    type="submit"
+                    className="rounded-full border border-violet-200 bg-white px-5 py-2.5 text-sm font-bold text-violet-800"
+                  >
+                    יציאה
+                  </button>
+                </form>
+              </>
+            ) : null}
+            {authReady && !signedIn ? (
               <Link
-                key={l.href}
-                href={l.href}
-                className="rounded-full px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-800"
+                href="/login"
+                className="mr-2 rounded-full gradient-bg px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-500/30 transition-transform hover:scale-[1.04]"
               >
-                {l.label}
+                התחברות
               </Link>
-            ))}
-            {signedIn ? null : (
-              <Link
-                href={accountHref}
-                className="rounded-full px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-800"
-              >
-                החשבון שלי
-              </Link>
-            )}
-            <Link
-              href={authHref}
-              className="mr-2 rounded-full gradient-bg px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-500/30 transition-transform hover:scale-[1.04]"
-            >
-              {authLabel}
-            </Link>
+            ) : null}
           </div>
 
           <button
@@ -132,32 +147,43 @@ export default function Navbar() {
             className="border-t border-violet-100 bg-white/95 px-5 py-4 backdrop-blur-xl md:hidden"
           >
             <div className="flex flex-col gap-1">
-              {links.map((l) => (
+              {authReady
+                ? links.map((l) => (
+                    <Link
+                      key={l.href}
+                      href={l.href}
+                      onClick={() => setOpen(false)}
+                      className="rounded-xl px-4 py-3 text-base font-semibold text-slate-800 transition-colors hover:bg-violet-50"
+                    >
+                      {l.label}
+                    </Link>
+                  ))
+                : null}
+              {authReady && signedIn ? (
+                <>
+                  <p className="px-4 py-2 text-sm font-semibold text-emerald-900">
+                    החיבור פעיל
+                    {email ? ` · ${email}` : ""}
+                  </p>
+                  <form action="/auth/signout" method="post">
+                    <button
+                      type="submit"
+                      className="mt-2 w-full rounded-xl border border-violet-200 bg-white px-4 py-3 text-base font-bold text-violet-800"
+                    >
+                      יציאה
+                    </button>
+                  </form>
+                </>
+              ) : null}
+              {authReady && !signedIn ? (
                 <Link
-                  key={l.href}
-                  href={l.href}
+                  href="/login"
                   onClick={() => setOpen(false)}
-                  className="rounded-xl px-4 py-3 text-base font-semibold text-slate-800 transition-colors hover:bg-violet-50"
+                  className="mt-2 rounded-xl gradient-bg px-4 py-3 text-center text-base font-bold text-white shadow-lg shadow-violet-500/30"
                 >
-                  {l.label}
+                  התחברות
                 </Link>
-              ))}
-              {signedIn ? null : (
-                <Link
-                  href={accountHref}
-                  onClick={() => setOpen(false)}
-                  className="rounded-xl px-4 py-3 text-base font-semibold text-slate-800 transition-colors hover:bg-violet-50"
-                >
-                  החשבון שלי
-                </Link>
-              )}
-              <Link
-                href={authHref}
-                onClick={() => setOpen(false)}
-                className="mt-2 rounded-xl gradient-bg px-4 py-3 text-center text-base font-bold text-white shadow-lg shadow-violet-500/30"
-              >
-                {authLabel}
-              </Link>
+              ) : null}
             </div>
           </div>
         )}

@@ -30,7 +30,7 @@ export default function ResetPasswordForm() {
       const supabase = createClient();
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
-      router.push("/account");
+      router.push("/home");
       router.refresh();
     } catch (err) {
       setError((err as Error).message || "אירעה שגיאה. אפשר לנסות שוב.");

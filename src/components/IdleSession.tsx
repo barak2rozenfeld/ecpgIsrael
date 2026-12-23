@@ -1,0 +1,115 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import {
+  IDLE_TIMEOUT_MS,
+  IDLE_WARNING_MS,
+  LAST_ACTIVITY_KEY,
+} from "@/lib/session";
+
+function readLastActivity() {
+  try {
+    const raw = localStorage.getItem(LAST_ACTIVITY_KEY);
+    const value = raw ? Number(raw) : NaN;
+    return Number.isFinite(value) ? value : Date.now();
+  } catch {
+    return Date.now();
+  }
+}
+
+function writeLastActivity() {
+  try {
+    localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
+  } catch {
+    /* ignore */
+  }
+}
+
+async function logoutIdle() {
+  try {
+    await fetch("/auth/signout?reason=idle", { method: "POST" });
+  } catch {
+    /* ignore */
+  }
+  window.location.href = "/login?reason=idle";
+}
+
+export default function IdleSession() {
+  const [signedIn, setSignedIn] = useState(false);
+  const [warning, setWarning] = useState(false);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data }) => {
+      setSignedIn(Boolean(data.user));
+    });
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      const next = Boolean(session?.user);
+      setSignedIn(next);
+      if (next) writeLastActivity();
+      if (!next) setWarning(false);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!signedIn) return;
+
+    writeLastActivity();
+
+    const mark = () => {
+      writeLastActivity();
+      setWarning(false);
+    };
+
+    const events: Array<keyof WindowEventMap> = [
+      "click",
+      "keydown",
+      "mousemove",
+      "scroll",
+      "touchstart",
+    ];
+    events.forEach((event) => window.addEventListener(event, mark, { passive: true }));
+
+    const timer = window.setInterval(() => {
+      const idleFor = Date.now() - readLastActivity();
+      if (idleFor >= IDLE_TIMEOUT_MS) {
+        void logoutIdle();
+        return;
+      }
+      setWarning(idleFor >= IDLE_TIMEOUT_MS - IDLE_WARNING_MS);
+    }, 5000);
+
+    return () => {
+      events.forEach((event) => window.removeEventListener(event, mark));
+      window.clearInterval(timer);
+    };
+  }, [signedIn]);
+
+  if (!warning) return null;
+
+  return (
+    <div
+      role="alertdialog"
+      aria-labelledby="idle-warning-title"
+      className="fixed inset-x-0 top-0 z-[80] border-b border-amber-200 bg-amber-50 px-5 py-3 text-center text-sm font-semibold text-amber-950 shadow-sm"
+    >
+      <p id="idle-warning-title">
+        החיבור ינותק בעוד כמה דקות בגלל חוסר פעילות.
+      </p>
+      <button
+        type="button"
+        onClick={() => {
+          writeLastActivity();
+          setWarning(false);
+        }}
+        className="mt-2 rounded-full bg-amber-900 px-4 py-1.5 text-sm font-bold text-white"
+      >
+        להמשיך בחיבור
+      </button>
+    </div>
+  );
+}
