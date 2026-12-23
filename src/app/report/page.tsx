@@ -321,6 +321,12 @@ function ReportForm({
   const [currentReportId, setCurrentReportId] = useState<string | null>(null);
   const [brandLogo, setBrandLogo] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(!openReportId && !copyFromId);
+  const backHref = openReportId
+    ? `/history/${encodeURIComponent(openReportId)}`
+    : copyFromId
+      ? `/history/${encodeURIComponent(copyFromId)}`
+      : "/home";
+  const backLabel = openReportId || copyFromId ? "חזרה לדוח" : "חזרה לאזור שלי";
   const reportRef = useRef<HTMLDivElement>(null);
   const formRef = useRef(form);
   const currentReportIdRef = useRef(currentReportId);
@@ -531,6 +537,14 @@ function ReportForm({
 
   return (
     <div className="mx-auto max-w-5xl px-5 pb-24">
+      <p className="mb-4">
+        <Link
+          href={backHref}
+          className="inline-flex rounded-full border border-violet-200 bg-white/80 px-4 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50"
+        >
+          {backLabel}
+        </Link>
+      </p>
       <div className="rounded-[2rem] border border-white/80 bg-white/85 p-6 shadow-2xl shadow-violet-900/10 backdrop-blur sm:p-8">
         <h1 className="text-2xl font-extrabold text-slate-900">
           דוח הדרכה במעון
@@ -659,18 +673,21 @@ function ReportForm({
               className="rounded-2xl border border-slate-100 p-5"
               style={{ background: r.bg }}
             >
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-col gap-3">
                 <h3 className="text-lg font-bold" style={{ color: r.color }}>
                   {r.label}
                 </h3>
                 {r.staff && (
                   <label className="block">
-                    <span className="sr-only">שמות הצוות, {r.label}</span>
-                    <input
+                    <span className="mb-1.5 block text-sm font-semibold text-slate-800">
+                      שמות הצוות, {r.label}
+                    </span>
+                    <textarea
                       value={form[`${r.key}Staff`] ?? ""}
                       onChange={(e) => set(`${r.key}Staff`, e.target.value)}
-                      className="w-48 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 outline-none focus:border-violet-700 focus:ring-4 focus:ring-violet-200"
-                      placeholder="שמות הצוות"
+                      rows={2}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-violet-700 focus:ring-4 focus:ring-violet-200"
+                      placeholder="אפשר לכתוב את שמות הצוות"
                     />
                   </label>
                 )}
@@ -777,6 +794,14 @@ function ReportForm({
             הדוח הופק והורד בהצלחה
           </p>
         ) : null}
+        <p className="mt-8">
+          <Link
+            href={backHref}
+            className="text-sm font-semibold text-violet-800 underline-offset-2 hover:underline"
+          >
+            {backLabel}
+          </Link>
+        </p>
       </div>
 
       {showPreview && (

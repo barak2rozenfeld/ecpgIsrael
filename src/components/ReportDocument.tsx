@@ -102,7 +102,9 @@ const ReportDocument = forwardRef<
                       marginTop: "4px",
                     }}
                   >
-                    {form[`${row.key}Staff`]}
+                    <span style={{ whiteSpace: "pre-wrap" }}>
+                      {form[`${row.key}Staff`]}
+                    </span>
                   </div>
                 ) : null}
               </td>
