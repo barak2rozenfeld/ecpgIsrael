@@ -43,7 +43,9 @@ const ReportDocument = forwardRef<
             style={{
               display: "block",
               maxHeight: "72px",
+              maxWidth: "220px",
               margin: "0 auto 12px",
+              objectFit: "contain",
             }}
           />
         ) : null}

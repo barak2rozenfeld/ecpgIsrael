@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Background from "@/components/Background";
+import BrandLogoSettings from "@/components/BrandLogoSettings";
 import CancelSubscriptionButton from "@/components/CancelSubscriptionButton";
 import ChangePlanButtons from "@/components/ChangePlanButtons";
 import DeleteAccountButton from "@/components/DeleteAccountButton";
@@ -152,6 +153,10 @@ export default async function SignedInHomePage({
               </div>
             )}
           </div>
+
+          {features.canBrandReport ? (
+            <BrandLogoSettings initialLogo={features.brandLogo} />
+          ) : null}
 
           <section className="mt-10 border-t border-violet-100 pt-8">
             <h2 className="text-2xl font-extrabold text-slate-900">מנוי ותשלום</h2>

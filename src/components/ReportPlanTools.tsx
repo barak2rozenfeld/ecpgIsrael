@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 
 export type PlanFeatures = {
   plan: "basic" | "guide" | "org" | "admin" | "none";
@@ -35,22 +36,19 @@ export default function ReportPlanTools({
   features,
   reports,
   brandLogo,
-  onOpenReport,
+  kindergartenName,
+  currentReportId,
   onUseKindergarten,
   onContinueLastVisit,
-  onDeleteReport,
-  onBrandLogo,
 }: {
   features: PlanFeatures;
   reports: SavedReport[];
   brandLogo: string | null;
-  onOpenReport: (report: SavedReport) => void;
+  kindergartenName: string;
+  currentReportId: string | null;
   onUseKindergarten: (profile: KindergartenProfile) => void;
   onContinueLastVisit: () => void;
-  onDeleteReport: (id: string) => void;
-  onBrandLogo: (logo: string | null) => void;
 }) {
-  const [brandError, setBrandError] = useState("");
   const [savedKindergartens, setSavedKindergartens] = useState<
     { name: string; kindergartenSymbol: string; authority: string }[]
   >([]);
@@ -101,39 +99,14 @@ export default function ReportPlanTools({
     }));
   }, [reports, savedKindergartens]);
 
-  async function uploadLogo(file: File | undefined) {
-    setBrandError("");
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setBrandError("אפשר להעלות רק קובץ תמונה");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const logo = String(reader.result ?? "");
-      const res = await fetch("/api/account/brand", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ logo }),
-      });
-      const json = (await res.json()) as { error?: string; brandLogo?: string | null };
-      if (!res.ok) {
-        setBrandError(json.error || "שמירת הלוגו נכשלה");
-        return;
-      }
-      onBrandLogo(json.brandLogo ?? null);
-    };
-    reader.readAsDataURL(file);
-  }
-
-  async function clearLogo() {
-    const res = await fetch("/api/account/brand", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ logo: "" }),
+  const kindergartenReports = useMemo(() => {
+    const name = kindergartenName.trim().toLowerCase();
+    if (!name) return [];
+    return reports.filter((report) => {
+      if (currentReportId && report.id === currentReportId) return false;
+      return report.kindergarten_name.trim().toLowerCase() === name;
     });
-    if (res.ok) onBrandLogo(null);
-  }
+  }, [reports, kindergartenName, currentReportId]);
 
   if (!features.canSaveHistory) {
     return (
@@ -185,66 +158,47 @@ export default function ReportPlanTools({
       ) : null}
 
       {features.canBrandReport ? (
-        <div>
-          <label className="block text-sm font-semibold text-slate-800">
-            מיתוג אישי על הדוח
-            <input
-              type="file"
-              accept="image/*"
-              className="mt-1.5 block w-full text-sm"
-              onChange={(e) => uploadLogo(e.target.files?.[0])}
-            />
-          </label>
-          {brandLogo ? (
-            <div className="mt-2 flex items-center gap-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={brandLogo} alt="לוגו אישי" className="h-12 w-auto rounded-lg bg-white p-1" />
-              <button
-                type="button"
-                onClick={clearLogo}
-                className="text-sm font-semibold text-violet-800 hover:underline"
-              >
-                הסרת לוגו
-              </button>
-            </div>
-          ) : null}
-          {brandError ? (
-            <p role="alert" className="mt-2 text-sm font-semibold text-rose-800">
-              {brandError}
-            </p>
-          ) : null}
-        </div>
+        <p className="text-sm text-slate-700">
+          {brandLogo
+            ? "המיתוג האישי מופיע בראש הדוח."
+            : "אפשר להוסיף מיתוג אישי באזור שלי. הלוגו יופיע בראש הדוח."}{" "}
+          <Link
+            href="/home#brand"
+            className="font-semibold text-violet-800 underline-offset-2 hover:underline"
+          >
+            {brandLogo ? "לעדכון המיתוג" : "להוספת מיתוג אישי"}
+          </Link>
+        </p>
       ) : null}
 
-      <div>
-        <h2 className="text-lg font-extrabold text-slate-900">הדוחות שלי</h2>
-        {reports.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-600">עדיין אין דוחות שמורים.</p>
-        ) : (
-          <ul className="mt-3 space-y-2">
-            {reports.map((report) => (
-              <li
-                key={report.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-200"
-              >
-                <a
-                  href={`/history/${encodeURIComponent(report.id)}`}
-                  className="text-right text-sm font-semibold text-slate-800 hover:text-violet-800"
+      {kindergartenName.trim() ? (
+        <div>
+          <h2 className="text-lg font-extrabold text-slate-900">
+            דוחות קודמים במעון זה
+          </h2>
+          {kindergartenReports.length === 0 ? (
+            <p className="mt-2 text-sm text-slate-600">
+              עדיין אין דוחות קודמים במעון זה.
+            </p>
+          ) : (
+            <ul className="mt-3 space-y-2">
+              {kindergartenReports.map((report) => (
+                <li
+                  key={report.id}
+                  className="rounded-xl bg-white px-3 py-2 ring-1 ring-slate-200"
                 >
-                  {report.kindergarten_name || "מעון"} · {report.report_date || "בלי תאריך"}
-                </a>
-                <button
-                  type="button"
-                  onClick={() => onDeleteReport(report.id)}
-                  className="text-sm font-semibold text-rose-800 hover:underline"
-                >
-                  מחיקה
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+                  <a
+                    href={`/history/${encodeURIComponent(report.id)}`}
+                    className="text-right text-sm font-semibold text-slate-800 hover:text-violet-800"
+                  >
+                    {report.kindergarten_name || "מעון"} · {report.report_date || "בלי תאריך"}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }

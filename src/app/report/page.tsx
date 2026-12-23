@@ -594,7 +594,8 @@ function ReportForm({
               features={features}
               reports={reports}
               brandLogo={brandLogo}
-              onOpenReport={(report) => applyReport(report)}
+              kindergartenName={form.kindergartenName}
+              currentReportId={currentReportId}
               onUseKindergarten={(profile) => {
                 const last = reports.find((report) => report.id === profile.lastReportId);
                 if (last) applyReport(last, true);
@@ -610,17 +611,6 @@ function ReportForm({
               onContinueLastVisit={() => {
                 if (reports[0]) applyReport(reports[0], true);
               }}
-              onDeleteReport={async (id) => {
-                const res = await fetch(`/api/reports/${id}`, { method: "DELETE" });
-                if (!res.ok) {
-                  const json = (await res.json()) as { error?: string };
-                  setFormError(json.error || "מחיקת הדוח נכשלה");
-                  return;
-                }
-                if (currentReportId === id) setCurrentReportId(null);
-                await refreshReports();
-              }}
-              onBrandLogo={setBrandLogo}
             />
           </div>
         ) : null}

@@ -22,15 +22,26 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => null)) as { logo?: string } | null;
   const logo = body?.logo ?? "";
-  if (logo && (!logo.startsWith("data:image/") || logo.length > 400_000)) {
+  if (logo && (!logo.startsWith("data:image/") || logo.length > 700_000)) {
     return NextResponse.json({ error: "קובץ הלוגו גדול מדי או לא תקין" }, { status: 400 });
   }
 
   const admin = createAdminClient();
-  const { error } = await admin
+  const { data: existing } = await admin
     .from("profiles")
-    .update({ brand_logo: logo || null })
-    .eq("id", user.id);
+    .select("id")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const { error } = existing
+    ? await admin
+        .from("profiles")
+        .update({ brand_logo: logo || null })
+        .eq("id", user.id)
+    : await admin.from("profiles").insert({
+        id: user.id,
+        brand_logo: logo || null,
+      });
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
