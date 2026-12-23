@@ -1,17 +1,19 @@
 import { NextResponse } from "next/server";
 import { upsertSavedKindergarten } from "@/lib/kindergartens";
 import { getPlanFeatures } from "@/lib/plan-access";
+import { normalizeReportData, reportToForm } from "@/lib/report-form";
 import { createClient } from "@/lib/supabase/server";
 import { getUser } from "@/lib/supabase/user";
 
 type ReportData = Record<string, string>;
 
 function denormalize(data: ReportData) {
+  const form = normalizeReportData(data);
   return {
-    kindergarten_name: data.kindergartenName ?? "",
-    instructor_name: data.instructorName ?? "",
-    report_date: data.reportDate ?? "",
-    data,
+    kindergarten_name: form.kindergartenName ?? "",
+    instructor_name: form.instructorName ?? "",
+    report_date: form.reportDate ?? "",
+    data: form,
   };
 }
 
@@ -22,7 +24,7 @@ export async function GET() {
   const features = await getPlanFeatures();
   if (!features.canSaveHistory) {
     return NextResponse.json(
-      { error: "היסטוריית דוחות זמינה במסלול מקצועי" },
+      { error: "הדוחות שלי זמינים במסלול מקצועי" },
       { status: 403 }
     );
   }
@@ -34,7 +36,12 @@ export async function GET() {
     .order("created_at", { ascending: false });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-  return NextResponse.json({ reports: data ?? [] });
+  return NextResponse.json({
+    reports: (data ?? []).map((report) => ({
+      ...report,
+      data: reportToForm(report),
+    })),
+  });
 }
 
 export async function POST(request: Request) {
@@ -64,7 +71,7 @@ export async function POST(request: Request) {
       .update(denormalize(data))
       .eq("id", body.id);
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-    await upsertSavedKindergarten(user.id, data);
+    await upsertSavedKindergarten(user.id, normalizeReportData(data));
     return NextResponse.json({ id: body.id });
   }
 
@@ -75,6 +82,6 @@ export async function POST(request: Request) {
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-  await upsertSavedKindergarten(user.id, data);
+  await upsertSavedKindergarten(user.id, normalizeReportData(data));
   return NextResponse.json({ id: row.id });
 }

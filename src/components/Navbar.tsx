@@ -81,7 +81,7 @@ export default function Navbar() {
   const links = signedIn
     ? [
         ...signedInLinks,
-        ...(canSaveHistory ? [{ href: "/history", label: "היסטוריה" }] : []),
+        ...(canSaveHistory ? [{ href: "/history", label: "הדוחות שלי" }] : []),
         ...(orgMember ? [{ href: "/org", label: "לוח ארגוני" }] : []),
       ]
     : publicLinks;

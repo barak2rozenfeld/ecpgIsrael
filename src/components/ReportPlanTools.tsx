@@ -138,8 +138,8 @@ export default function ReportPlanTools({
   if (!features.canSaveHistory) {
     return (
       <div className="mb-6 rounded-2xl border border-violet-100 bg-violet-50 px-4 py-3 text-sm text-violet-950">
-        במסלול הבסיסי אפשר למלא דוח, להפיק PDF ולשתף בוואטסאפ. היסטוריה, שמירה
-        בענן, מעונות שמורים, המשך מביקור קודם ומיתוג אישי כלולים במסלול מקצועי ובמסלול ארגוני.
+        במסלול הבסיסי אפשר למלא דוח, להפיק PDF ולשתף בוואטסאפ. שמירה אוטומטית,
+        הדוחות שלי, מעונות שמורים, המשך מביקור קודם ומיתוג אישי כלולים במסלול מקצועי ובמסלול ארגוני.
       </div>
     );
   }
@@ -217,7 +217,7 @@ export default function ReportPlanTools({
       ) : null}
 
       <div>
-        <h2 className="text-lg font-extrabold text-slate-900">היסטוריית דוחות</h2>
+        <h2 className="text-lg font-extrabold text-slate-900">הדוחות שלי</h2>
         {reports.length === 0 ? (
           <p className="mt-2 text-sm text-slate-600">עדיין אין דוחות שמורים.</p>
         ) : (
@@ -227,13 +227,12 @@ export default function ReportPlanTools({
                 key={report.id}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-200"
               >
-                <button
-                  type="button"
-                  onClick={() => onOpenReport(report)}
+                <a
+                  href={`/history/${encodeURIComponent(report.id)}`}
                   className="text-right text-sm font-semibold text-slate-800 hover:text-violet-800"
                 >
                   {report.kindergarten_name || "מעון"} · {report.report_date || "בלי תאריך"}
-                </button>
+                </a>
                 <button
                   type="button"
                   onClick={() => onDeleteReport(report.id)}

@@ -1,0 +1,94 @@
+export type ReportForm = Record<string, string>;
+
+export type ReportRow = {
+  key: string;
+  label: string;
+  color: string;
+  bg: string;
+  staff: boolean;
+};
+
+export const REPORT_ROWS: ReportRow[] = [
+  { key: "manager", label: "מנהלת", color: "#6d28d9", bg: "#f3e8ff", staff: false },
+  { key: "infants", label: "תינוקות", color: "#1e40af", bg: "#dbeafe", staff: true },
+  { key: "toddlers", label: "פעוטות", color: "#065f46", bg: "#d1fae5", staff: true },
+  { key: "olders", label: "בוגרים", color: "#92400e", bg: "#fef3c7", staff: true },
+  { key: "mixed", label: "מעורבת", color: "#9d174d", bg: "#fce7f3", staff: true },
+];
+
+export const REPORT_COLS = ["DuringWork", "Reflective", "Operational"] as const;
+
+export function emptyReportForm(): ReportForm {
+  const form: ReportForm = {
+    kindergartenName: "",
+    kindergartenSymbol: "",
+    authority: "",
+    reportDate: "",
+    instructorName: "",
+    notes: "",
+  };
+  for (const row of REPORT_ROWS) {
+    if (row.staff) form[`${row.key}Staff`] = "";
+    for (const col of REPORT_COLS) form[`${row.key}${col}`] = "";
+  }
+  return form;
+}
+
+export function parseReportData(data: unknown): ReportForm {
+  if (!data) return {};
+  if (typeof data === "string") {
+    try {
+      return parseReportData(JSON.parse(data));
+    } catch {
+      return {};
+    }
+  }
+  if (typeof data !== "object" || Array.isArray(data)) return {};
+
+  const parsed: ReportForm = {};
+  for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
+    if (typeof value === "string") parsed[key] = value;
+    else if (typeof value === "number" || typeof value === "boolean") {
+      parsed[key] = String(value);
+    }
+  }
+  return parsed;
+}
+
+export function normalizeReportData(data: unknown): ReportForm {
+  return { ...emptyReportForm(), ...parseReportData(data) };
+}
+
+export function reportToForm(report: {
+  kindergarten_name?: string | null;
+  instructor_name?: string | null;
+  report_date?: string | null;
+  data?: unknown;
+}): ReportForm {
+  const form = normalizeReportData(report.data);
+  if (!form.kindergartenName.trim()) {
+    form.kindergartenName = report.kindergarten_name ?? "";
+  }
+  if (!form.instructorName.trim()) {
+    form.instructorName = report.instructor_name ?? "";
+  }
+  if (!form.reportDate.trim()) {
+    form.reportDate = report.report_date ?? "";
+  }
+  return form;
+}
+
+export function reportFileName(form: ReportForm) {
+  const name = form.kindergartenName.trim() || "מעון";
+  const parts = (form.reportDate || "").split(/[/.\-]/);
+  let date = form.reportDate;
+  if (parts.length >= 3) {
+    const [d, m, y] = parts;
+    date = `${d.padStart(2, "0")}-${m.padStart(2, "0")}-${
+      y.length === 2 ? "20" + y : y
+    }`;
+  } else {
+    date = (form.reportDate || "").replace(/[/.]/g, "-");
+  }
+  return `${name}_${date}.pdf`;
+}

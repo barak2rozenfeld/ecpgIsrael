@@ -1,16 +1,25 @@
-"use client";
+﻿"use client";
 
-import { Suspense, forwardRef, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import Background from "@/components/Background";
 import Footer from "@/components/Footer";
 import Logo from "@/components/Logo";
 import Navbar from "@/components/Navbar";
+import ReportDocument from "@/components/ReportDocument";
 import ReportPlanTools, {
   type PlanFeatures,
   type SavedReport,
 } from "@/components/ReportPlanTools";
+import {
+  REPORT_ROWS,
+  emptyReportForm,
+  reportFileName,
+  reportToForm,
+  type ReportForm,
+} from "@/lib/report-form";
+import { buildReportPdf } from "@/lib/report-pdf";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
 
@@ -19,40 +28,11 @@ const AUTH_USER = "Hila";
 const AUTH_PASS = "123456";
 const AUTH_KEY = "retzef-auth";
 
-type Row = {
-  key: string;
-  label: string;
-  color: string;
-  bg: string;
-  staff: boolean;
-};
-
-const rows: Row[] = [
-  { key: "manager", label: "מנהלת", color: "#6d28d9", bg: "#f3e8ff", staff: false },
-  { key: "infants", label: "תינוקות", color: "#1e40af", bg: "#dbeafe", staff: true },
-  { key: "toddlers", label: "פעוטות", color: "#065f46", bg: "#d1fae5", staff: true },
-  { key: "olders", label: "בוגרים", color: "#92400e", bg: "#fef3c7", staff: true },
-  { key: "mixed", label: "מעורבת", color: "#9d174d", bg: "#fce7f3", staff: true },
-];
-
-const COLS = ["DuringWork", "Reflective", "Operational"] as const;
-
-type FormState = Record<string, string>;
+const rows = REPORT_ROWS;
+type FormState = ReportForm;
 
 function emptyForm(): FormState {
-  const f: FormState = {
-    kindergartenName: "",
-    kindergartenSymbol: "",
-    authority: "",
-    reportDate: "",
-    instructorName: "",
-    notes: "",
-  };
-  for (const r of rows) {
-    if (r.staff) f[`${r.key}Staff`] = "";
-    for (const c of COLS) f[`${r.key}${c}`] = "";
-  }
-  return f;
+  return emptyReportForm();
 }
 
 export default function ReportPage() {
@@ -77,6 +57,7 @@ function ReportPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const openReportId = searchParams.get("id");
+  const copyFromId = searchParams.get("from");
   const [authed, setAuthed] = useState(false);
   const [checking, setChecking] = useState(true);
 
@@ -171,7 +152,7 @@ function ReportPageInner() {
             טעינת אזור הדוח…
           </p>
         ) : authed ? (
-          <ReportForm openReportId={openReportId} />
+          <ReportForm openReportId={openReportId} copyFromId={copyFromId} />
         ) : isSupabaseConfigured ? (
           <RedirectToLogin />
         ) : (
@@ -321,10 +302,17 @@ function LoginCard({ onSuccess }: { onSuccess: () => void }) {
   );
 }
 
-function ReportForm({ openReportId }: { openReportId: string | null }) {
+function ReportForm({
+  openReportId,
+  copyFromId,
+}: {
+  openReportId: string | null;
+  copyFromId: string | null;
+}) {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [shareNote, setShareNote] = useState("");
   const [showPreview, setShowPreview] = useState(false);
@@ -332,7 +320,13 @@ function ReportForm({ openReportId }: { openReportId: string | null }) {
   const [reports, setReports] = useState<SavedReport[]>([]);
   const [currentReportId, setCurrentReportId] = useState<string | null>(null);
   const [brandLogo, setBrandLogo] = useState<string | null>(null);
+  const [hydrated, setHydrated] = useState(!openReportId && !copyFromId);
   const reportRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef(form);
+  const currentReportIdRef = useRef(currentReportId);
+  const saveTimer = useRef<number | null>(null);
+  formRef.current = form;
+  currentReportIdRef.current = currentReportId;
 
   useEffect(() => {
     setForm((f) =>
@@ -348,47 +342,68 @@ function ReportForm({ openReportId }: { openReportId: string | null }) {
 
     async function loadPlan() {
       const planRes = await fetch("/api/account/plan");
-      if (!planRes.ok) return;
+      if (!planRes.ok) {
+        if (!cancelled) setHydrated(true);
+        return;
+      }
       const plan = (await planRes.json()) as PlanFeatures;
       if (cancelled) return;
       setFeatures(plan);
       setBrandLogo(plan.brandLogo);
-      if (!plan.canSaveHistory) return;
+      if (!plan.canSaveHistory) {
+        setHydrated(true);
+        return;
+      }
       const reportsRes = await fetch("/api/reports");
-      if (!reportsRes.ok) return;
+      if (!reportsRes.ok) {
+        if (!cancelled) setHydrated(true);
+        return;
+      }
       const json = (await reportsRes.json()) as { reports?: SavedReport[] };
       const loaded = json.reports ?? [];
       if (cancelled) return;
       setReports(loaded);
-      if (!openReportId) return;
-      const selected = loaded.find((report) => report.id === openReportId);
-      if (selected) {
-        applyReport(selected);
+      const sourceId = openReportId || copyFromId;
+      if (!sourceId) {
+        if (!cancelled) setHydrated(true);
         return;
       }
-      const oneRes = await fetch(`/api/reports/${openReportId}`);
-      if (!oneRes.ok) return;
+      const selected = loaded.find((report) => report.id === sourceId);
+      if (selected) {
+        applyReport(selected, Boolean(copyFromId) && !openReportId);
+        if (!cancelled) setHydrated(true);
+        return;
+      }
+      const oneRes = await fetch(`/api/reports/${sourceId}`);
+      if (!oneRes.ok) {
+        if (!cancelled) setHydrated(true);
+        return;
+      }
       const oneJson = (await oneRes.json()) as { report?: SavedReport };
-      if (!cancelled && oneJson.report) applyReport(oneJson.report);
+      if (!cancelled && oneJson.report) {
+        applyReport(oneJson.report, Boolean(copyFromId) && !openReportId);
+      }
+      if (!cancelled) setHydrated(true);
     }
 
     loadPlan().catch(() => {
       /* keep the form usable even if history fails to load */
+      if (!cancelled) setHydrated(true);
     });
     return () => {
       cancelled = true;
     };
-  }, [openReportId]);
+  }, [openReportId, copyFromId]);
 
   function set(name: string, value: string) {
     setForm((f) => ({ ...f, [name]: value }));
   }
 
-  function applyReport(report: SavedReport, keepToday = false) {
-    const next = { ...emptyForm(), ...report.data };
-    if (keepToday) next.reportDate = new Date().toLocaleDateString("he-IL");
+  function applyReport(report: SavedReport, asCopy = false) {
+    const next = reportToForm(report);
+    if (asCopy) next.reportDate = new Date().toLocaleDateString("he-IL");
     setForm(next);
-    setCurrentReportId(keepToday ? null : report.id);
+    setCurrentReportId(asCopy ? null : report.id);
   }
 
   async function refreshReports() {
@@ -400,62 +415,52 @@ function ReportForm({ openReportId }: { openReportId: string | null }) {
 
   async function saveReport() {
     if (!features?.canSaveHistory) return;
-    const res = await fetch("/api/reports", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: currentReportId, data: form }),
-    });
-    const json = (await res.json()) as { id?: string; error?: string };
-    if (!res.ok) throw new Error(json.error || "שמירת הדוח נכשלה");
-    if (json.id) setCurrentReportId(json.id);
-    await refreshReports();
+    const data = formRef.current;
+    if (!data.kindergartenName.trim()) return;
+    setSaving(true);
+    try {
+      const res = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: currentReportIdRef.current, data }),
+      });
+      const json = (await res.json()) as { id?: string; error?: string };
+      if (!res.ok) throw new Error(json.error || "שמירת הדוח נכשלה");
+      if (json.id) {
+        currentReportIdRef.current = json.id;
+        setCurrentReportId(json.id);
+      }
+      setSaved(true);
+      await refreshReports();
+    } finally {
+      setSaving(false);
+    }
   }
 
+  useEffect(() => {
+    if (!features?.canSaveHistory || !hydrated) return;
+    if (!form.kindergartenName.trim()) return;
+    if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => {
+      saveReport().catch((error: Error) => {
+        setFormError(error.message || "שמירת הדוח נכשלה");
+      });
+    }, 1200);
+    return () => {
+      if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    };
+    // saveReport uses refs so the latest form is stored.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, features?.canSaveHistory, hydrated]);
+
   function fileName() {
-    const name = form.kindergartenName.trim() || "מעון";
-    const parts = (form.reportDate || "").split(/[/.\-]/);
-    let date = form.reportDate;
-    if (parts.length >= 3) {
-      const [d, m, y] = parts;
-      date = `${d.padStart(2, "0")}-${m.padStart(2, "0")}-${
-        y.length === 2 ? "20" + y : y
-      }`;
-    } else {
-      date = (form.reportDate || "").replace(/[/.]/g, "-");
-    }
-    return `${name}_${date}.pdf`;
+    return reportFileName(form);
   }
 
   async function buildPdf() {
     const node = reportRef.current;
     if (!node) throw new Error("report node missing");
-    const html2canvas = (await import("html2canvas")).default;
-    const { jsPDF } = await import("jspdf");
-
-    const canvas = await html2canvas(node, {
-      scale: 2,
-      useCORS: true,
-      backgroundColor: "#ffffff",
-      logging: false,
-      windowWidth: 800,
-    });
-
-    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
-    const imgData = canvas.toDataURL("image/jpeg", 0.98);
-    const pageW = 210;
-    const pageH = 297;
-    const imgH = (canvas.height * pageW) / canvas.width;
-    let heightLeft = imgH;
-    let position = 0;
-    pdf.addImage(imgData, "JPEG", 0, position, pageW, imgH, undefined, "FAST");
-    heightLeft -= pageH;
-    while (heightLeft > 0) {
-      position -= pageH;
-      pdf.addPage();
-      pdf.addImage(imgData, "JPEG", 0, position, pageW, imgH, undefined, "FAST");
-      heightLeft -= pageH;
-    }
-    return pdf;
+    return buildReportPdf(node);
   }
 
   function missingRequired(needInstructor: boolean) {
@@ -475,11 +480,10 @@ function ReportForm({ openReportId }: { openReportId: string | null }) {
     if (missingRequired(true)) return;
     setBusy(true);
     try {
+      if (features?.canSaveHistory) await saveReport();
       const pdf = await buildPdf();
       pdf.save(fileName());
-      if (features?.canSaveHistory) await saveReport();
-      setSaved(true);
-      setTimeout(() => setSaved(false), 3000);
+      if (!features?.canSaveHistory) setSaved(true);
     } catch (e) {
       setFormError("אירעה שגיאה ביצירת ה‑PDF: " + (e as Error).message);
     } finally {
@@ -492,8 +496,8 @@ function ReportForm({ openReportId }: { openReportId: string | null }) {
     setBusy(true);
     setShareNote("");
     try {
-      const pdf = await buildPdf();
       if (features?.canSaveHistory) await saveReport();
+      const pdf = await buildPdf();
       const name = fileName();
       const text = `שלום,\nמצ"ב דו"ח למעון ${form.kindergartenName}.\n\nבברכה ובתודה מראש`;
       const blob = pdf.output("blob");
@@ -537,7 +541,17 @@ function ReportForm({ openReportId }: { openReportId: string | null }) {
         </p>
         {openReportId && currentReportId === openReportId ? (
           <p className="mt-4 rounded-xl bg-violet-50 px-4 py-3 text-sm font-semibold text-violet-950">
-            נפתח דוח שמור מההיסטוריה. אפשר לערוך אותו, להפיק PDF או לשמור שוב.
+            נפתח דוח שמור לעריכה. השינויים נשמרים אוטומטית, ואחר כך אפשר להוריד PDF או להדפיס.
+          </p>
+        ) : null}
+        {copyFromId && !openReportId ? (
+          <p className="mt-4 rounded-xl bg-violet-50 px-4 py-3 text-sm font-semibold text-violet-950">
+            נפתח העתק של דוח קודם. אפשר לשנות את הפרטים, וההעתק נשמר כדוח חדש.
+          </p>
+        ) : null}
+        {features?.canSaveHistory ? (
+          <p className="mt-4 text-sm text-slate-700">
+            במסלול הזה הדוח נשמר אוטומטית באתר. אחרי השמירה אפשר להוריד PDF או להדפיס.
           </p>
         ) : null}
         {features ? (
@@ -713,6 +727,25 @@ function ReportForm({ openReportId }: { openReportId: string | null }) {
           >
             {busy ? "הכנה…" : "הורדת PDF"}
           </button>
+          <button
+            type="button"
+            onClick={async () => {
+              if (missingRequired(true)) return;
+              setBusy(true);
+              try {
+                if (features?.canSaveHistory) await saveReport();
+                window.print();
+              } catch (e) {
+                setFormError((e as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+            disabled={busy}
+            className="flex-1 rounded-xl border border-violet-300 bg-white px-5 py-3.5 text-base font-bold text-violet-800 transition-colors hover:bg-violet-50 disabled:opacity-60"
+          >
+            הדפסה
+          </button>
         </div>
         <button
           type="button"
@@ -732,34 +765,18 @@ function ReportForm({ openReportId }: { openReportId: string | null }) {
           </p>
         )}
         {features?.canSaveHistory ? (
-          <button
-            type="button"
-            onClick={async () => {
-              if (missingRequired(true)) return;
-              setBusy(true);
-              try {
-                await saveReport();
-                setSaved(true);
-                setTimeout(() => setSaved(false), 3000);
-              } catch (e) {
-                setFormError((e as Error).message);
-              } finally {
-                setBusy(false);
-              }
-            }}
-            disabled={busy}
-            className="mt-3 w-full rounded-xl border border-violet-300 bg-white px-5 py-3 text-base font-bold text-violet-800 transition-colors hover:bg-violet-50 disabled:opacity-60"
-          >
-            שמירת דוח בענן
-          </button>
-        ) : null}
-        {saved && (
-          <p role="status" className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-center text-sm font-semibold text-emerald-800">
-            {features?.canSaveHistory
-              ? "הדוח נשמר, ואפשר לחזור אליו מהדוחות ההיסטוריים"
-              : "הדוח הופק והורד בהצלחה"}
+          <p role="status" className="mt-4 text-center text-sm font-semibold text-slate-700">
+            {saving
+              ? "שמירה"
+              : saved
+                ? "הדוח נשמר באתר, ואפשר לחזור אליו בעמוד הדוחות שלי"
+                : "אחרי מילוי שם המעון הדוח נשמר אוטומטית באתר"}
           </p>
-        )}
+        ) : saved ? (
+          <p role="status" className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-center text-sm font-semibold text-emerald-800">
+            הדוח הופק והורד בהצלחה
+          </p>
+        ) : null}
       </div>
 
       {showPreview && (
@@ -781,6 +798,10 @@ function ReportForm({ openReportId }: { openReportId: string | null }) {
           <ReportDocument form={form} brandLogo={brandLogo} />
         </section>
       )}
+
+      <div id="report-print-root" className="hidden print:block">
+        <ReportDocument form={form} brandLogo={brandLogo} />
+      </div>
 
       {/* Off-screen printable document used to generate the PDF image */}
       <div
@@ -848,177 +869,3 @@ function RowCell({
   );
 }
 
-/* ---------- Printable document (inline hex styles only) ---------- */
-
-const ReportDocument = forwardRef<
-  HTMLDivElement,
-  { form: FormState; brandLogo?: string | null }
->(function ReportDocument({ form, brandLogo }, ref) {
-    const td: React.CSSProperties = {
-      border: "1px solid #cbd5e1",
-      padding: "10px",
-      whiteSpace: "pre-wrap",
-      fontSize: "12px",
-      color: "#1f2937",
-      verticalAlign: "top",
-    };
-    const th: React.CSSProperties = {
-      border: "1px solid #cbd5e1",
-      padding: "12px",
-      textAlign: "center",
-      fontWeight: 700,
-      color: "#ffffff",
-      fontSize: "12px",
-    };
-    return (
-      <div
-        ref={ref}
-        style={{
-          width: "800px",
-          background: "#ffffff",
-          padding: "40px",
-          fontFamily: "Arial, Helvetica, sans-serif",
-          direction: "rtl",
-          textAlign: "right",
-          color: "#1f2937",
-        }}
-      >
-        <div style={{ textAlign: "center", marginBottom: "26px" }}>
-          {brandLogo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={brandLogo}
-              alt=""
-              style={{
-                display: "block",
-                maxHeight: "72px",
-                margin: "0 auto 12px",
-              }}
-            />
-          ) : null}
-          <div
-            style={{ fontSize: "28px", fontWeight: 700, color: "#6d28d9" }}
-          >
-            דוח הדרכה במעון
-          </div>
-          <div style={{ fontSize: "15px", color: "#475569", marginTop: "4px" }}>
-            הופק מטופס התיעוד
-          </div>
-        </div>
-
-        <div
-          style={{
-            marginBottom: "22px",
-            fontSize: "14px",
-            lineHeight: 1.8,
-            background: "#f8fafc",
-            padding: "20px",
-            borderRadius: "8px",
-            border: "1px solid #e2e8f0",
-          }}
-        >
-          <LineItem label="שם המעון" value={form.kindergartenName} />
-          <LineItem label="סמל מעון" value={form.kindergartenSymbol} />
-          <LineItem label="רשות" value={form.authority} />
-          <LineItem label="תאריך" value={form.reportDate} />
-          <LineItem label="שם המדריכה או המדריך" value={form.instructorName} />
-        </div>
-
-        <table
-          style={{
-            width: "100%",
-            borderCollapse: "collapse",
-            marginTop: "10px",
-          }}
-        >
-          <thead>
-            <tr style={{ background: "#6d28d9" }}>
-              <th style={th}>כיתות / סוג ההדרכה</th>
-              <th style={th}>הדרכה תוך כדי עבודה</th>
-              <th style={th}>הדרכה רפלקטיבית</th>
-              <th style={th}>משימות אופרטיביות</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.key} style={{ background: r.bg }}>
-                <td style={{ ...td, fontWeight: 700 }}>
-                  <div style={{ color: r.color }}>{r.label}</div>
-                  {r.staff && form[`${r.key}Staff`] ? (
-                    <div
-                      style={{
-                        fontSize: "11px",
-                        color: "#475569",
-                        fontWeight: 400,
-                        marginTop: "4px",
-                      }}
-                    >
-                      {form[`${r.key}Staff`]}
-                    </div>
-                  ) : null}
-                </td>
-                <td style={td}>{form[`${r.key}DuringWork`]}</td>
-                <td style={td}>{form[`${r.key}Reflective`]}</td>
-                <td style={td}>{form[`${r.key}Operational`]}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-
-        {form.notes ? (
-          <div
-            style={{
-              marginTop: "22px",
-              background: "#fffbeb",
-              padding: "20px",
-              borderRadius: "8px",
-              borderRight: "4px solid #f59e0b",
-            }}
-          >
-            <div
-              style={{
-                fontSize: "16px",
-                fontWeight: 700,
-                color: "#92400e",
-                marginBottom: "10px",
-              }}
-            >
-              הערות / דגשים לביקור הבא:
-            </div>
-            <div
-              style={{
-                fontSize: "13px",
-                lineHeight: 1.8,
-                whiteSpace: "pre-wrap",
-                color: "#451a03",
-              }}
-            >
-              {form.notes}
-            </div>
-          </div>
-        ) : null}
-
-        <div
-          style={{
-            marginTop: "36px",
-            textAlign: "center",
-            fontSize: "11px",
-            color: "#475569",
-            borderTop: "1px solid #e2e8f0",
-            paddingTop: "18px",
-          }}
-        >
-          נוצר מטופס התיעוד · {new Date().toLocaleDateString("he-IL")}
-        </div>
-      </div>
-    );
-  }
-);
-
-function LineItem({ label, value }: { label: string; value: string }) {
-  return (
-    <div style={{ margin: "8px 0" }}>
-      <strong style={{ color: "#5b21b6" }}>{label}:</strong> {value}
-    </div>
-  );
-}

@@ -1,0 +1,174 @@
+import { forwardRef } from "react";
+import { REPORT_ROWS, type ReportForm } from "@/lib/report-form";
+
+const ReportDocument = forwardRef<
+  HTMLDivElement,
+  { form: ReportForm; brandLogo?: string | null }
+>(function ReportDocument({ form, brandLogo }, ref) {
+  const td: React.CSSProperties = {
+    border: "1px solid #cbd5e1",
+    padding: "10px",
+    whiteSpace: "pre-wrap",
+    fontSize: "12px",
+    color: "#1f2937",
+    verticalAlign: "top",
+  };
+  const th: React.CSSProperties = {
+    border: "1px solid #cbd5e1",
+    padding: "12px",
+    textAlign: "center",
+    fontWeight: 700,
+    color: "#ffffff",
+    fontSize: "12px",
+  };
+  return (
+    <div
+      ref={ref}
+      style={{
+        width: "800px",
+        background: "#ffffff",
+        padding: "40px",
+        fontFamily: "Arial, Helvetica, sans-serif",
+        direction: "rtl",
+        textAlign: "right",
+        color: "#1f2937",
+      }}
+    >
+      <div style={{ textAlign: "center", marginBottom: "26px" }}>
+        {brandLogo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={brandLogo}
+            alt=""
+            style={{
+              display: "block",
+              maxHeight: "72px",
+              margin: "0 auto 12px",
+            }}
+          />
+        ) : null}
+        <div style={{ fontSize: "28px", fontWeight: 700, color: "#6d28d9" }}>
+          דוח הדרכה במעון
+        </div>
+        <div style={{ fontSize: "15px", color: "#475569", marginTop: "4px" }}>
+          הופק מטופס התיעוד
+        </div>
+      </div>
+
+      <div
+        style={{
+          marginBottom: "22px",
+          fontSize: "14px",
+          lineHeight: 1.8,
+          background: "#f8fafc",
+          padding: "20px",
+          borderRadius: "8px",
+          border: "1px solid #e2e8f0",
+        }}
+      >
+        <LineItem label="שם המעון" value={form.kindergartenName} />
+        <LineItem label="סמל מעון" value={form.kindergartenSymbol} />
+        <LineItem label="רשות" value={form.authority} />
+        <LineItem label="תאריך" value={form.reportDate} />
+        <LineItem label="שם המדריכה או המדריך" value={form.instructorName} />
+      </div>
+
+      <table
+        style={{
+          width: "100%",
+          borderCollapse: "collapse",
+          marginTop: "10px",
+        }}
+      >
+        <thead>
+          <tr style={{ background: "#6d28d9" }}>
+            <th style={th}>כיתות / סוג ההדרכה</th>
+            <th style={th}>הדרכה תוך כדי עבודה</th>
+            <th style={th}>הדרכה רפלקטיבית</th>
+            <th style={th}>משימות אופרטיביות</th>
+          </tr>
+        </thead>
+        <tbody>
+          {REPORT_ROWS.map((row) => (
+            <tr key={row.key} style={{ background: row.bg }}>
+              <td style={{ ...td, fontWeight: 700 }}>
+                <div style={{ color: row.color }}>{row.label}</div>
+                {row.staff && form[`${row.key}Staff`] ? (
+                  <div
+                    style={{
+                      fontSize: "11px",
+                      color: "#475569",
+                      fontWeight: 400,
+                      marginTop: "4px",
+                    }}
+                  >
+                    {form[`${row.key}Staff`]}
+                  </div>
+                ) : null}
+              </td>
+              <td style={td}>{form[`${row.key}DuringWork`]}</td>
+              <td style={td}>{form[`${row.key}Reflective`]}</td>
+              <td style={td}>{form[`${row.key}Operational`]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {form.notes ? (
+        <div
+          style={{
+            marginTop: "22px",
+            background: "#fffbeb",
+            padding: "20px",
+            borderRadius: "8px",
+            borderRight: "4px solid #f59e0b",
+          }}
+        >
+          <div
+            style={{
+              fontSize: "16px",
+              fontWeight: 700,
+              color: "#92400e",
+              marginBottom: "10px",
+            }}
+          >
+            הערות / דגשים לביקור הבא:
+          </div>
+          <div
+            style={{
+              fontSize: "13px",
+              lineHeight: 1.8,
+              whiteSpace: "pre-wrap",
+              color: "#451a03",
+            }}
+          >
+            {form.notes}
+          </div>
+        </div>
+      ) : null}
+
+      <div
+        style={{
+          marginTop: "36px",
+          textAlign: "center",
+          fontSize: "11px",
+          color: "#475569",
+          borderTop: "1px solid #e2e8f0",
+          paddingTop: "18px",
+        }}
+      >
+        נוצר מטופס התיעוד · {form.reportDate || new Date().toLocaleDateString("he-IL")}
+      </div>
+    </div>
+  );
+});
+
+function LineItem({ label, value }: { label: string; value: string }) {
+  return (
+    <div style={{ margin: "8px 0" }}>
+      <strong style={{ color: "#5b21b6" }}>{label}:</strong> {value}
+    </div>
+  );
+}
+
+export default ReportDocument;

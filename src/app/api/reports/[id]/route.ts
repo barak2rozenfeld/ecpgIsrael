@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getPlanFeatures } from "@/lib/plan-access";
+import { reportToForm } from "@/lib/report-form";
 import { createClient } from "@/lib/supabase/server";
 import { getUser } from "@/lib/supabase/user";
 
@@ -13,7 +14,7 @@ export async function GET(
   const features = await getPlanFeatures();
   if (!features.canSaveHistory) {
     return NextResponse.json(
-      { error: "היסטוריית דוחות זמינה במסלול מקצועי" },
+      { error: "הדוחות שלי זמינים במסלול מקצועי" },
       { status: 403 }
     );
   }
@@ -28,7 +29,12 @@ export async function GET(
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   if (!data) return NextResponse.json({ error: "הדוח לא נמצא" }, { status: 404 });
-  return NextResponse.json({ report: data });
+  return NextResponse.json({
+    report: {
+      ...data,
+      data: reportToForm(data),
+    },
+  });
 }
 
 export async function DELETE(

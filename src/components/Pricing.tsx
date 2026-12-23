@@ -69,14 +69,17 @@ function couponApplies(coupon: PublicCoupon | null, planId: string) {
 export default function Pricing({
   customerEmail,
   paddleCustomerId,
+  showCoupon = true,
 }: {
   countryCode?: string;
   customerEmail?: string;
   paddleCustomerId?: string;
+  showCoupon?: boolean;
 }) {
   const [coupon, setCoupon] = useState<PublicCoupon | null>(null);
 
   useEffect(() => {
+    if (!showCoupon) return;
     try {
       const saved = sessionStorage.getItem("coupon");
       if (!saved) return;
@@ -95,7 +98,7 @@ export default function Pricing({
     } catch {
       /* ignore */
     }
-  }, []);
+  }, [showCoupon]);
 
   return (
     <>
@@ -165,7 +168,7 @@ export default function Pricing({
                       {t.period}
                     </span>
                   </div>
-                  {t.id === "guide" && (
+                  {showCoupon && t.id === "guide" && (
                     <p
                       className={`mt-2 text-sm ${
                         t.highlighted ? "text-white" : "text-slate-700"
@@ -176,7 +179,7 @@ export default function Pricing({
                         : `עם קוד קופון: ${professionalIntroCoupon.introPrice} לחודש ל־3 החודשים הראשונים`}
                     </p>
                   )}
-                  {showIntro && coupon && t.id !== "guide" && (
+                  {showCoupon && showIntro && coupon && t.id !== "guide" && (
                     <p className="mt-2 text-sm text-slate-700">
                       {coupon.summary}
                     </p>
@@ -208,7 +211,9 @@ export default function Pricing({
                       <PaddleCheckoutButton
                         priceId={priceId}
                         discountCode={
-                          showIntro && coupon ? coupon.code : undefined
+                          showCoupon && showIntro && coupon
+                            ? coupon.code
+                            : undefined
                         }
                         customerEmail={customerEmail}
                         paddleCustomerId={paddleCustomerId}
@@ -250,7 +255,9 @@ export default function Pricing({
           })}
         </div>
 
-        <CouponBox applied={coupon} onApplied={setCoupon} />
+        {showCoupon ? (
+          <CouponBox applied={coupon} onApplied={setCoupon} />
+        ) : null}
 
         <p className="mt-8 text-center text-sm text-slate-600">
           המחירים בשקלים. המס מחושב בקופה לפי מיקום הלקוח.

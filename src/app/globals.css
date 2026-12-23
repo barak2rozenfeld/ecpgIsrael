@@ -169,14 +169,18 @@ body {
     visibility: hidden;
   }
   #report-text-preview,
-  #report-text-preview * {
+  #report-text-preview *,
+  #report-print-root,
+  #report-print-root * {
     visibility: visible;
   }
-  #report-text-preview {
+  #report-text-preview,
+  #report-print-root {
     position: absolute;
     inset: 0;
     overflow: visible;
     border: 0;
     box-shadow: none;
+    background: #ffffff;
   }
 }

@@ -69,7 +69,7 @@ const steps = [
   {
     n: "1",
     title: "בחירת מסלול ותשלום",
-    text: "בסיסי למילוי דוח, PDF ווואטסאפ. מקצועי גם לשמירה, היסטוריה ומיתוג.",
+    text: "בסיסי למילוי דוח, PDF ווואטסאפ. מקצועי גם לשמירה אוטומטית, הדוחות שלי ומיתוג.",
   },
   {
     n: "2",
@@ -190,7 +190,7 @@ export default function Home() {
         </section>
 
         {/* Pricing */}
-        <PricingSection />
+        <PricingSection showCoupon={false} />
 
         {/* CTA */}
         <section className="mx-auto max-w-6xl px-5 py-10">

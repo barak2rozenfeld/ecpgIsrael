@@ -129,19 +129,19 @@ export default async function SignedInHomePage({
                 className="rounded-2xl border border-violet-200 bg-white px-5 py-6 transition-colors hover:bg-violet-50"
               >
                 <h2 className="text-xl font-extrabold text-slate-900">
-                  דוחות היסטוריים
+                  הדוחות שלי
                 </h2>
                 <p className="mt-2 text-sm text-slate-700">
-                  אפשר לצפות בדוחות שנשמרו, לפתוח דוח קודם או למחוק אותו.
+                  אפשר לסנן דוחות שנשמרו, לצפות בדוח, להוריד PDF, להדפיס, למלא דוח דומה או למחוק.
                 </p>
               </Link>
             ) : (
               <div className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-6">
                 <h2 className="text-xl font-extrabold text-slate-900">
-                  דוחות היסטוריים
+                  הדוחות שלי
                 </h2>
                 <p className="mt-2 text-sm text-slate-700">
-                  שמירה בענן וצפייה בהיסטוריה כלולות במסלול מקצועי ובמסלול ארגוני.
+                  שמירה אוטומטית והדוחות שלי כלולים במסלול מקצועי ובמסלול ארגוני.
                 </p>
                 <Link
                   href="/prices"
@@ -181,7 +181,7 @@ export default async function SignedInHomePage({
               {features.plan === "basic"
                 ? "במסלול הבסיסי אפשר למלא דוח, להפיק PDF ולשתף בוואטסאפ."
                 : features.canSaveHistory
-                  ? "במסלול הזה אפשר גם לשמור דוחות, לראות היסטוריה, לבחור מעון שמור ולהוסיף לוגו."
+                  ? "במסלול הזה הדוח נשמר אוטומטית, ואפשר לחזור לדוחות שלי, לבחור מעון שמור ולהוסיף לוגו."
                   : "כדי ליצור דוח צריך מנוי פעיל."}
             </p>
 

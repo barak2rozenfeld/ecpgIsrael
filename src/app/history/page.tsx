@@ -6,11 +6,12 @@ import HistoryReportList from "@/components/HistoryReportList";
 import Navbar from "@/components/Navbar";
 import type { SavedReport } from "@/components/ReportPlanTools";
 import { getPlanFeatures } from "@/lib/plan-access";
+import { reportToForm } from "@/lib/report-form";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 export const metadata: Metadata = {
-  title: "דוחות היסטוריים",
+  title: "הדוחות שלי",
   robots: { index: false, follow: false },
 };
 
@@ -24,10 +25,10 @@ export default async function HistoryPage() {
         <Navbar />
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-3xl flex-1 px-5 py-16">
           <div className="rounded-[2rem] border border-white/80 bg-white/85 p-8 shadow-xl shadow-violet-900/5">
-            <h1 className="text-3xl font-extrabold text-slate-900">דוחות היסטוריים</h1>
+            <h1 className="text-3xl font-extrabold text-slate-900">הדוחות שלי</h1>
             <p className="mt-3 text-slate-700">
               במסלול הבסיסי אפשר למלא דוח, להפיק PDF ולשתף בוואטסאפ. שמירה
-              בענן וצפייה בהיסטוריה כלולות במסלול מקצועי ובמסלול ארגוני.
+              אוטומטית והדוחות שלי כלולים במסלול מקצועי ובמסלול ארגוני.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
@@ -57,7 +58,16 @@ export default async function HistoryPage() {
       .from("reports")
       .select("id, kindergarten_name, instructor_name, report_date, created_at, updated_at, data")
       .order("created_at", { ascending: false });
-    reports = (data ?? []) as SavedReport[];
+    reports = (data ?? []).map((report) => {
+      const form = reportToForm(report);
+      return {
+        ...(report as SavedReport),
+        kindergarten_name: form.kindergartenName,
+        instructor_name: form.instructorName,
+        report_date: form.reportDate,
+        data: form,
+      };
+    });
   }
 
   return (
@@ -68,9 +78,9 @@ export default async function HistoryPage() {
         <div className="rounded-[2rem] border border-white/80 bg-white/85 p-8 shadow-xl shadow-violet-900/5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h1 className="text-3xl font-extrabold text-slate-900">דוחות היסטוריים</h1>
+              <h1 className="text-3xl font-extrabold text-slate-900">הדוחות שלי</h1>
               <p className="mt-3 text-slate-700">
-                כאן מופיעים הדוחות שנשמרו. אפשר לפתוח דוח קודם או למחוק אותו.
+                כאן מופיעים הדוחות שנשמרו באתר. אפשר לסנן, לצפות בדוח, להוריד PDF, להדפיס, למלא דוח דומה או למחוק.
               </p>
             </div>
             <Link

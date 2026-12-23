@@ -4,7 +4,9 @@ import { redirect } from "next/navigation";
 import Background from "@/components/Background";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
+import ReportDocument from "@/components/ReportDocument";
 import { getOrgMembership } from "@/lib/org";
+import { reportToForm } from "@/lib/report-form";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { getUser } from "@/lib/supabase/user";
 
@@ -42,31 +44,18 @@ export default async function OrgReportPage({
   if (owner?.org_id !== membership.orgId) redirect("/org");
   if (membership.role !== "admin" && report.user_id !== user.id) redirect("/org");
 
-  const data = (report.data ?? {}) as Record<string, string>;
-  const fields = [
-    ["מעון", report.kindergarten_name],
-    ["סמל מעון", data.kindergartenSymbol],
-    ["רשות", data.authority],
-    ["תאריך", report.report_date],
-    ["מילוי הדוח", report.instructor_name],
-    ["הערות", data.notes],
-  ];
+  const form = reportToForm(report);
 
   return (
     <>
       <Background />
       <Navbar />
-      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-3xl flex-1 px-5 py-8">
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-5 py-8">
         <h1 className="text-3xl font-extrabold text-slate-900">דוח צוות</h1>
         <p className="mt-2 text-slate-700">תצוגת קריאה של דוח שנשמר בארגון.</p>
-        <dl className="mt-8 space-y-4 rounded-[2rem] border border-white/80 bg-white/85 p-6 shadow-xl shadow-violet-900/5">
-          {fields.map(([label, value]) => (
-            <div key={label}>
-              <dt className="text-sm font-semibold text-violet-800">{label}</dt>
-              <dd className="mt-1 whitespace-pre-wrap text-slate-800">{value || "אין"}</dd>
-            </div>
-          ))}
-        </dl>
+        <div className="mt-8 overflow-x-auto rounded-[2rem] border border-white/80 bg-white/85 p-4 shadow-xl shadow-violet-900/5">
+          <ReportDocument form={form} />
+        </div>
         <p className="mt-8">
           <Link
             href="/org"

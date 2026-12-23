@@ -115,7 +115,7 @@ export default function AuthForm({
           <p className="mt-2 text-sm text-slate-700">
             {isSignup
               ? "אפשר להירשם אחרי תשלום עם אותו אימייל, או אחרי הזמנה לארגון."
-              : "אחרי ההתחברות אפשר למלא דוח. במסלול מקצועי ובמסלול ארגוני אפשר גם לצפות בדוחות היסטוריים."}
+              : "אחרי ההתחברות אפשר למלא דוח. במסלול מקצועי ובמסלול ארגוני הדוח נשמר אוטומטית, ואפשר לחזור אליו בעמוד הדוחות שלי."}
           </p>
           {notice ? (
             <p role="status" className="mt-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-950">
