@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { deletedAccountBlocksSignup } from "@/lib/account-delete";
 import { emailCanSignUp, normalizeEmail } from "@/lib/paid-access";
+import { passwordIssue } from "@/lib/password";
 import { isAdminConfigured } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
@@ -30,11 +31,9 @@ export async function POST(request: Request) {
     );
   }
 
-  if (password.length < 8) {
-    return NextResponse.json(
-      { ok: false, error: "הסיסמה חייבת להיות לפחות 8 תווים" },
-      { status: 400 }
-    );
+  const passwordError = passwordIssue(password);
+  if (passwordError) {
+    return NextResponse.json({ ok: false, error: passwordError }, { status: 400 });
   }
 
   if (isAdminConfigured() && (await deletedAccountBlocksSignup(email))) {

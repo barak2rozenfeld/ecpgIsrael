@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
+import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, passwordIssue } from "@/lib/password";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
@@ -12,6 +13,7 @@ export default function ResetPasswordForm() {
   const router = useRouter();
   const formId = useId();
   const passwordId = `${formId}-password`;
+  const passwordHintId = `${formId}-password-hint`;
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -25,6 +27,12 @@ export default function ResetPasswordForm() {
       return;
     }
 
+    const passwordError = passwordIssue(password);
+    if (passwordError) {
+      setError(passwordError);
+      return;
+    }
+
     setBusy(true);
     try {
       const supabase = createClient();
@@ -33,7 +41,12 @@ export default function ResetPasswordForm() {
       router.push("/home");
       router.refresh();
     } catch (err) {
-      setError((err as Error).message || "אירעה שגיאה. אפשר לנסות שוב.");
+      const message = (err as Error).message || "";
+      setError(
+        message.toLowerCase().includes("password should be")
+          ? "הסיסמה חייבת להיות לפחות 8 תווים, עם אות ומספר"
+          : message || "אירעה שגיאה. אפשר לנסות שוב."
+      );
     } finally {
       setBusy(false);
     }
@@ -52,11 +65,15 @@ export default function ResetPasswordForm() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           className={inputCls}
-          placeholder="לפחות 8 תווים"
+          placeholder={PASSWORD_HINT}
           autoComplete="new-password"
-          minLength={8}
+          minLength={PASSWORD_MIN_LENGTH}
           required
+          aria-describedby={passwordHintId}
         />
+        <p id={passwordHintId} className="mt-1.5 text-sm text-slate-600">
+          {PASSWORD_HINT}
+        </p>
       </div>
       {error ? (
         <p role="alert" className="rounded-xl bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-800">

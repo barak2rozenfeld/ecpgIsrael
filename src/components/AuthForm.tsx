@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { safeNextPath } from "@/lib/after-login";
+import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, passwordIssue } from "@/lib/password";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 type Mode = "login" | "signup";
@@ -33,6 +34,7 @@ export default function AuthForm({
   const nameId = `${formId}-name`;
   const emailId = `${formId}-email`;
   const passwordId = `${formId}-password`;
+  const passwordHintId = `${formId}-password-hint`;
   const errorId = `${formId}-error`;
   const infoId = `${formId}-info`;
 
@@ -44,6 +46,14 @@ export default function AuthForm({
     if (!isSupabaseConfigured) {
       setError("ההרשמה עדיין לא הופעלה. נפתח אותה בקרוב.");
       return;
+    }
+
+    if (isSignup) {
+      const passwordError = passwordIssue(password);
+      if (passwordError) {
+        setError(passwordError);
+        return;
+      }
     }
 
     setBusy(true);
@@ -174,13 +184,17 @@ export default function AuthForm({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className={`${inputCls} pl-11`}
-                placeholder={isSignup ? "לפחות 8 תווים" : "סיסמה"}
+                placeholder={isSignup ? PASSWORD_HINT : "סיסמה"}
                 autoComplete={isSignup ? "new-password" : "current-password"}
-                minLength={isSignup ? 8 : 6}
+                minLength={isSignup ? PASSWORD_MIN_LENGTH : 6}
                 required
                 aria-required="true"
                 aria-invalid={Boolean(error)}
-                aria-describedby={error ? errorId : undefined}
+                aria-describedby={
+                  [isSignup ? passwordHintId : null, error ? errorId : null]
+                    .filter(Boolean)
+                    .join(" ") || undefined
+                }
               />
               <button
                 type="button"
@@ -204,6 +218,11 @@ export default function AuthForm({
                 )}
               </button>
             </div>
+            {isSignup ? (
+              <p id={passwordHintId} className="mt-1.5 text-sm text-slate-600">
+                {PASSWORD_HINT}
+              </p>
+            ) : null}
           </div>
 
           {!isSignup ? (
@@ -268,7 +287,7 @@ function translateAuthError(message: string): string {
   if (m.includes("invalid login credentials")) return "אימייל או סיסמה שגויים";
   if (m.includes("already registered") || m.includes("already been registered"))
     return "כתובת האימייל כבר רשומה";
-  if (m.includes("password should be")) return "הסיסמה חייבת להיות לפחות 8 תווים";
+  if (m.includes("password should be")) return "הסיסמה חייבת להיות לפחות 8 תווים, עם אות ומספר";
   if (m.includes("pwned") || m.includes("leaked") || m.includes("compromised")) {
     return "הסיסמה הזו מופיעה ברשימת סיסמאות שדלפו. כדאי לבחור סיסמה אחרת.";
   }
