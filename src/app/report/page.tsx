@@ -320,8 +320,10 @@ function ReportForm({
   const [reports, setReports] = useState<SavedReport[]>([]);
   const [currentReportId, setCurrentReportId] = useState<string | null>(null);
   const [brandLogo, setBrandLogo] = useState<string | null>(null);
-  const [hydrated, setHydrated] = useState(!openReportId && !copyFromId);
+  const [hydrated, setHydrated] = useState(!isSupabaseConfigured);
   const [sourceError, setSourceError] = useState("");
+  const [startStep, setStartStep] = useState<"ask" | "pick" | "form">("form");
+  const isNewReport = !openReportId && !copyFromId;
   const backHref = openReportId
     ? `/history/${encodeURIComponent(openReportId)}`
     : copyFromId
@@ -369,7 +371,13 @@ function ReportForm({
       setReports(loaded);
       const sourceId = openReportId || copyFromId;
       if (!sourceId) {
-        if (!cancelled) setHydrated(true);
+        if (!cancelled) {
+          const hasExistingKindergarten = loaded.some((report) =>
+            report.kindergarten_name.trim()
+          );
+          setStartStep(hasExistingKindergarten ? "ask" : "form");
+          setHydrated(true);
+        }
         return;
       }
       const oneRes = await fetch(`/api/reports/${sourceId}`);
@@ -407,6 +415,31 @@ function ReportForm({
     if (asCopy) next.reportDate = new Date().toLocaleDateString("he-IL");
     setForm(next);
     setCurrentReportId(asCopy ? null : report.id);
+  }
+
+  const existingKindergartens = (() => {
+    const seen = new Map<string, SavedReport>();
+    for (const report of reports) {
+      const name = report.kindergarten_name.trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (!seen.has(key)) seen.set(key, report);
+    }
+    return [...seen.values()];
+  })();
+
+  function startNewKindergarten() {
+    setForm({
+      ...emptyForm(),
+      reportDate: new Date().toLocaleDateString("he-IL"),
+    });
+    setCurrentReportId(null);
+    setStartStep("form");
+  }
+
+  function startExistingKindergarten(report: SavedReport) {
+    applyReport(report, true);
+    setStartStep("form");
   }
 
   async function refreshReports() {
@@ -532,7 +565,7 @@ function ReportForm({
     }
   }
 
-  if ((openReportId || copyFromId) && !hydrated) {
+  if (!hydrated) {
     return (
       <div className="mx-auto max-w-5xl px-5 pb-24">
         <p className="mb-4">
@@ -544,8 +577,87 @@ function ReportForm({
           </Link>
         </p>
         <p role="status" className="rounded-[2rem] border border-white/80 bg-white/85 px-6 py-16 text-center text-sm text-slate-700">
-          טעינת הדוח הקודם
+          {openReportId || copyFromId ? "טעינת הדוח הקודם" : "טעינה"}
         </p>
+      </div>
+    );
+  }
+
+  if (isNewReport && startStep !== "form") {
+    return (
+      <div className="mx-auto max-w-5xl px-5 pb-24">
+        <p className="mb-4">
+          <Link
+            href={backHref}
+            className="inline-flex rounded-full border border-violet-200 bg-white/80 px-4 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50"
+          >
+            {backLabel}
+          </Link>
+        </p>
+        <div className="rounded-[2rem] border border-white/80 bg-white/85 p-6 shadow-2xl shadow-violet-900/10 backdrop-blur sm:p-8">
+          {startStep === "ask" ? (
+            <>
+              <h1 className="text-2xl font-extrabold text-slate-900">דוח חדש</h1>
+              <p className="mt-2 text-sm text-slate-700">
+                אפשר לבחור מעון שכבר יש עליו דוח, או להתחיל מעון חדש.
+              </p>
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setStartStep("pick")}
+                  className="rounded-2xl border border-violet-200 bg-violet-50 px-5 py-6 text-right hover:bg-violet-100"
+                >
+                  <span className="block text-lg font-extrabold text-slate-900">מעון קיים</span>
+                  <span className="mt-2 block text-sm text-slate-700">
+                    בחירת מעון מתוך הדוחות שכבר נשמרו.
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={startNewKindergarten}
+                  className="rounded-2xl border border-violet-200 bg-white px-5 py-6 text-right hover:bg-violet-50"
+                >
+                  <span className="block text-lg font-extrabold text-slate-900">מעון חדש</span>
+                  <span className="mt-2 block text-sm text-slate-700">
+                    פתיחת טופס ריק למעון שעדיין אין עליו דוח.
+                  </span>
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <h1 className="text-2xl font-extrabold text-slate-900">בחירת מעון קיים</h1>
+              <p className="mt-2 text-sm text-slate-700">
+                הטופס ייפתח עם הפרטים מהביקור האחרון במעון, ואפשר לערוך את מה שהשתנה.
+              </p>
+              <ul className="mt-6 space-y-2">
+                {existingKindergartens.map((report) => (
+                  <li key={report.id}>
+                    <button
+                      type="button"
+                      onClick={() => startExistingKindergarten(report)}
+                      className="flex w-full items-center justify-between rounded-xl bg-white px-4 py-3 text-right ring-1 ring-slate-200 hover:bg-violet-50"
+                    >
+                      <span className="text-sm font-semibold text-slate-900">
+                        {report.kindergarten_name}
+                      </span>
+                      <span className="text-sm text-slate-600">
+                        {report.report_date || "בלי תאריך"}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                onClick={() => setStartStep("ask")}
+                className="mt-5 text-sm font-semibold text-violet-800 underline-offset-2 hover:underline"
+              >
+                חזרה לבחירה
+              </button>
+            </>
+          )}
+        </div>
       </div>
     );
   }
@@ -596,18 +708,6 @@ function ReportForm({
               brandLogo={brandLogo}
               kindergartenName={form.kindergartenName}
               currentReportId={currentReportId}
-              onUseKindergarten={(profile) => {
-                const last = reports.find((report) => report.id === profile.lastReportId);
-                if (last) applyReport(last, true);
-                else {
-                  setForm((f) => ({
-                    ...f,
-                    kindergartenName: profile.name,
-                    kindergartenSymbol: profile.kindergartenSymbol,
-                    authority: profile.authority,
-                  }));
-                }
-              }}
               onContinueLastVisit={() => {
                 if (reports[0]) applyReport(reports[0], true);
               }}

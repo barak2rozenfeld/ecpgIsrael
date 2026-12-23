@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
 
 export type PlanFeatures = {
@@ -25,20 +25,12 @@ export type SavedReport = {
   data: Record<string, string>;
 };
 
-type KindergartenProfile = {
-  name: string;
-  lastReportId: string;
-  kindergartenSymbol: string;
-  authority: string;
-};
-
 export default function ReportPlanTools({
   features,
   reports,
   brandLogo,
   kindergartenName,
   currentReportId,
-  onUseKindergarten,
   onContinueLastVisit,
 }: {
   features: PlanFeatures;
@@ -46,59 +38,8 @@ export default function ReportPlanTools({
   brandLogo: string | null;
   kindergartenName: string;
   currentReportId: string | null;
-  onUseKindergarten: (profile: KindergartenProfile) => void;
   onContinueLastVisit: () => void;
 }) {
-  const [savedKindergartens, setSavedKindergartens] = useState<
-    { name: string; kindergartenSymbol: string; authority: string }[]
-  >([]);
-
-  useEffect(() => {
-    if (!features.canUseSavedKindergartens) {
-      setSavedKindergartens([]);
-      return;
-    }
-    fetch("/api/kindergartens")
-      .then((res) => (res.ok ? res.json() : null))
-      .then(
-        (
-          json: {
-            kindergartens?: {
-              name: string;
-              kindergartenSymbol: string;
-              authority: string;
-            }[];
-          } | null
-        ) => {
-          setSavedKindergartens(json?.kindergartens ?? []);
-        }
-      )
-      .catch(() => setSavedKindergartens([]));
-  }, [features.canUseSavedKindergartens, reports]);
-
-  const kindergartens = useMemo(() => {
-    const lastByName = new Map<string, SavedReport>();
-    for (const report of reports) {
-      const name = report.kindergarten_name.trim();
-      if (!name || lastByName.has(name.toLowerCase())) continue;
-      lastByName.set(name.toLowerCase(), report);
-    }
-    const source =
-      savedKindergartens.length > 0
-        ? savedKindergartens
-        : [...lastByName.values()].map((report) => ({
-            name: report.kindergarten_name.trim(),
-            kindergartenSymbol: report.data.kindergartenSymbol ?? "",
-            authority: report.data.authority ?? "",
-          }));
-    return source.map((profile) => ({
-      name: profile.name,
-      lastReportId: lastByName.get(profile.name.toLowerCase())?.id ?? "",
-      kindergartenSymbol: profile.kindergartenSymbol,
-      authority: profile.authority,
-    }));
-  }, [reports, savedKindergartens]);
-
   const kindergartenReports = useMemo(() => {
     const name = kindergartenName.trim().toLowerCase();
     if (!name) return [];
@@ -112,7 +53,7 @@ export default function ReportPlanTools({
     return (
       <div className="mb-6 rounded-2xl border border-violet-100 bg-violet-50 px-4 py-3 text-sm text-violet-950">
         במסלול הבסיסי אפשר למלא דוח, להפיק PDF ולשתף בוואטסאפ. שמירה אוטומטית,
-        הדוחות שלי, מעונות שמורים, המשך מביקור קודם ומיתוג אישי כלולים במסלול מקצועי ובמסלול ארגוני.
+        הדוחות שלי, בחירת מעון קיים, המשך מביקור קודם ומיתוג אישי כלולים במסלול מקצועי ובמסלול ארגוני.
       </div>
     );
   }
@@ -138,24 +79,6 @@ export default function ReportPlanTools({
           </a>
         ) : null}
       </div>
-
-      {features.canUseSavedKindergartens && kindergartens.length > 0 ? (
-        <div>
-          <p className="text-sm font-semibold text-slate-800">מעונות שמורים</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {kindergartens.map((profile) => (
-              <button
-                key={profile.name}
-                type="button"
-                onClick={() => onUseKindergarten(profile)}
-                className="rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-slate-800 ring-1 ring-violet-200 hover:bg-violet-50"
-              >
-                {profile.name}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
 
       {features.canBrandReport ? (
         <p className="text-sm text-slate-700">
