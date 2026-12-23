@@ -83,7 +83,7 @@ export default function HistoryReportList({
                 disabled={busyId === report.id}
                 className="rounded-full px-4 py-2 text-sm font-semibold text-rose-800 hover:underline disabled:opacity-60"
               >
-                {busyId === report.id ? "מוחקים…" : "מחיקה"}
+                {busyId === report.id ? "מחיקה…" : "מחיקה"}
               </button>
             </div>
           </li>

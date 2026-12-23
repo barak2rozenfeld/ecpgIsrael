@@ -7,7 +7,7 @@ import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "מחירון",
-  description: `מסלולי המנוי והמחירים של ${site.name} — דוחות הדרכה למדריכות הגיל הרך.`,
+  description: `מסלולי המנוי והמחירים של ${site.name}: דוחות הדרכה למדריכות ולמדריכים בגיל הרך.`,
 };
 
 export default function PricesPage() {

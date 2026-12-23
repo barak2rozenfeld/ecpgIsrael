@@ -46,7 +46,7 @@ export async function POST() {
   } catch (error) {
     console.error("Subscription cancel failed:", error);
     return NextResponse.json(
-      { ok: false, error: "לא הצלחנו לבטל את המנוי כרגע. נסו שוב בעוד רגע." },
+      { ok: false, error: "לא הצלחנו לבטל את המנוי כרגע. אפשר לנסות שוב בעוד רגע." },
       { status: 502 }
     );
   }

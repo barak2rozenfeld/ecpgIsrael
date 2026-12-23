@@ -104,7 +104,7 @@ export default async function AccountPage({
 
           {params.need === "plan" && (
             <p role="alert" className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950">
-              כדי ליצור דוח צריך מנוי פעיל. אם כבר שילמתן, בדקו שהחשבון נפתח עם
+              כדי ליצור דוח צריך מנוי פעיל. אם כבר שולם, כדאי לבדוק שהחשבון נפתח עם
               אותו אימייל. אם המנוי בוטל, אפשר לבחור מסלול מחדש.
             </p>
           )}
@@ -120,19 +120,19 @@ export default async function AccountPage({
 
           {billing?.subscription?.status === "past_due" && (
             <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950">
-              התשלום באיחור. עדכנו אמצעי תשלום בפורטל הלקוחות כדי לשמור על הגישה.
+              התשלום באיחור. אפשר לעדכן אמצעי תשלום בפורטל הלקוחות כדי לשמור על הגישה.
             </p>
           )}
 
           {params.portal === "missing" && (
             <p role="alert" className="mt-4 rounded-xl bg-rose-50 px-4 py-3 font-semibold text-rose-800">
-              עדיין אין רשומת לקוח ב־Paddle לחשבון הזה. השלימו רכישה עם אותו אימייל.
+              עדיין אין רשומת לקוח ב־Paddle לחשבון הזה. אפשר להשלים רכישה עם אותו אימייל.
             </p>
           )}
 
           {params.portal === "error" && (
             <p role="alert" className="mt-4 rounded-xl bg-rose-50 px-4 py-3 font-semibold text-rose-800">
-              לא הצלחנו לפתוח את פורטל הלקוחות. נסו שוב בעוד רגע.
+              לא הצלחנו לפתוח את פורטל הלקוחות. אפשר לנסות שוב בעוד רגע.
             </p>
           )}
 

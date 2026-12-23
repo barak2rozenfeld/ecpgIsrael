@@ -64,7 +64,7 @@ export default function AuthForm({ mode }: { mode: Mode }) {
         }
         setInfo(
           data.message ||
-            "נשלח אליך מייל אימות. אשרי אותו כדי להשלים את ההרשמה."
+            "נשלח מייל אימות לכתובת האימייל. יש לאשר אותו כדי להשלים את ההרשמה."
         );
       } else {
         const { error } = await supabase.auth.signInWithPassword({
@@ -108,7 +108,7 @@ export default function AuthForm({ mode }: { mode: Mode }) {
           </h1>
           <p className="mt-2 text-sm text-slate-700">
             {isSignup
-              ? "ההרשמה פתוחה רק אחרי תשלום, עם אותו אימייל שבו שילמתן."
+              ? "ההרשמה פתוחה רק אחרי תשלום, עם אותו אימייל שבו שולם."
               : "אחרי ההתחברות אפשר למלא דוח. במסלול מקצועי אפשר גם לצפות בדוחות היסטוריים."}
           </p>
         </div>
@@ -124,7 +124,7 @@ export default function AuthForm({ mode }: { mode: Mode }) {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 className={inputCls}
-                placeholder="השם שלך"
+                placeholder="שם מלא"
                 autoComplete="name"
               />
             </div>
@@ -163,7 +163,7 @@ export default function AuthForm({ mode }: { mode: Mode }) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className={`${inputCls} pl-11`}
-                placeholder={isSignup ? "לפחות 6 תווים" : "הסיסמה שלך"}
+                placeholder={isSignup ? "לפחות 6 תווים" : "סיסמה"}
                 autoComplete={isSignup ? "new-password" : "current-password"}
                 minLength={6}
                 required
@@ -229,20 +229,20 @@ export default function AuthForm({ mode }: { mode: Mode }) {
         <p className="mt-6 text-center text-sm text-slate-700">
           {isSignup ? (
             <>
-              כבר יש לך חשבון?{" "}
+              כבר יש חשבון?{" "}
               <Link href="/login" className="font-semibold text-violet-800 underline-offset-2 hover:underline">
                 התחברות
               </Link>
             </>
           ) : (
             <>
-              עדיין אין לך חשבון? קודם{" "}
+              עדיין אין חשבון? קודם{" "}
               <Link href="/prices" className="font-semibold text-violet-800 underline-offset-2 hover:underline">
-                בוחרים מסלול
+                אפשר לבחור מסלול
               </Link>
               , ואחרי התשלום{" "}
               <Link href="/signup" className="font-semibold text-violet-800 underline-offset-2 hover:underline">
-                נרשמים
+                אפשר להירשם
               </Link>
             </>
           )}
@@ -259,5 +259,5 @@ function translateAuthError(message: string): string {
     return "כתובת האימייל כבר רשומה";
   if (m.includes("password should be")) return "הסיסמה חייבת להיות לפחות 6 תווים";
   if (m.includes("email not confirmed")) return "יש לאשר קודם את מייל האימות";
-  return message || "אירעה שגיאה. נסי שוב.";
+  return message || "אירעה שגיאה. אפשר לנסות שוב.";
 }

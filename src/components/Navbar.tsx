@@ -70,7 +70,7 @@ export default function Navbar() {
           aria-label="ניווט ראשי"
           className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5"
         >
-          <Link href="/" aria-label="דוח הדרכה — דף הבית">
+          <Link href="/" aria-label="דוח הדרכה, דף הבית">
             <Logo />
           </Link>
 

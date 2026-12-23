@@ -37,9 +37,9 @@ const hebrewPlanCopy = {
       "מילוי דוח הדרכה",
       "הפקת PDF מעוצב",
       "שיתוף בוואטסאפ",
-      "מדריך אחד",
+      "מדריכה או מדריך אחד",
     ],
-    cta: { label: "הצטרפו למסלול בסיסי", href: "/signup" },
+    cta: { label: "להצטרפות למסלול בסיסי", href: "/signup" },
   },
   guide: {
     id: "guide",
@@ -57,22 +57,22 @@ const hebrewPlanCopy = {
       "המשך מהביקור הקודם",
       "מיתוג אישי על הדוח",
     ],
-    cta: { label: "הצטרפו למסלול מקצועי", href: "/signup" },
+    cta: { label: "להצטרפות למסלול מקצועי", href: "/signup" },
   },
   org: {
     id: "org",
     name: "ארגוני",
     tagline: "למעונות, רשתות ורשויות",
     price: "בהתאמה",
-    period: "לפי מספר מדריכים",
+    period: "לפי מספר מדריכות ומדריכים",
     features: [
       "כל מה שבמסלול מקצועי",
-      "ניהול מספר מדריכים",
+      "ניהול מספר מדריכות ומדריכים",
       "לוח בקרה ארגוני",
       "הרשאות והזמנת צוות",
       "יצירת קשר ישירה",
     ],
-    cta: { label: "שלחו מייל", href: orgEmailLink },
+    cta: { label: "לשליחת מייל", href: orgEmailLink },
     secondaryCta: whatsappLink
       ? { label: "או בוואטסאפ", href: whatsappLink }
       : undefined,

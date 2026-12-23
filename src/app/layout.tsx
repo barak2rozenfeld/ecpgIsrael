@@ -12,7 +12,7 @@ const heebo = Heebo({
 
 export const metadata: Metadata = {
   title: {
-    default: `${site.name} — ${site.tagline}`,
+    default: `${site.name}: ${site.tagline}`,
     template: `%s · ${site.name}`,
   },
   description: site.description,
@@ -27,7 +27,7 @@ export default function RootLayout({
     <html lang="he" dir="rtl" className={`${heebo.variable} h-full`}>
       <body className="min-h-full flex flex-col font-sans antialiased text-[color:var(--foreground)]">
         <a href="#main" className="skip-link">
-          דלגו לתוכן הראשי
+          דילוג לתוכן הראשי
         </a>
         {children}
       </body>

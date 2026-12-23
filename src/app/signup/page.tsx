@@ -14,7 +14,7 @@ export default function SignupPage() {
     <>
       <Background />
       <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
-        <Link href="/" aria-label="דוח הדרכה — דף הבית">
+        <Link href="/" aria-label="דוח הדרכה, דף הבית">
           <Logo />
         </Link>
       </header>
@@ -23,9 +23,9 @@ export default function SignupPage() {
           <SignupCouponNote />
         </Suspense>
         <p className="mx-auto mb-2 max-w-md px-5 text-center text-sm text-slate-700">
-          עוד לא שילמתן?{" "}
+          עדיין לא בוצע תשלום?{" "}
           <Link href="/prices" className="font-semibold text-violet-800 underline-offset-2 hover:underline">
-            קודם בוחרים מסלול במחירון
+            קודם אפשר לבחור מסלול במחירון
           </Link>
           .
         </p>

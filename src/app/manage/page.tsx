@@ -23,7 +23,7 @@ export default async function ManagePage() {
     <>
       <Background />
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
-        <Link href="/" aria-label="דוח הדרכה — דף הבית">
+        <Link href="/" aria-label="דוח הדרכה, דף הבית">
           <Logo />
         </Link>
         <form action="/auth/signout" method="post">

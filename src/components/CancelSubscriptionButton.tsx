@@ -39,7 +39,7 @@ export default function CancelSubscriptionButton() {
         disabled={busy}
         className="rounded-full border border-rose-200 bg-white px-6 py-3 text-base font-semibold text-rose-800 disabled:opacity-60"
       >
-        {busy ? "מבטלים…" : "ביטול מנוי"}
+        {busy ? "ביטול…" : "ביטול מנוי"}
       </button>
       {error ? (
         <p role="alert" className="mt-2 text-sm font-semibold text-rose-800">

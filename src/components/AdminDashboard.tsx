@@ -62,7 +62,7 @@ const emptyForm: {
 };
 
 function formatDate(value: string | null) {
-  if (!value) return "—";
+  if (!value) return "אין";
   return new Date(value).toLocaleString("he-IL");
 }
 
@@ -138,7 +138,7 @@ export default function AdminDashboard() {
   }
 
   if (!data) {
-    return <p role="status">טוען את נתוני הניהול…</p>;
+    return <p role="status">טעינת נתוני הניהול…</p>;
   }
 
   return (
@@ -333,14 +333,14 @@ export default function AdminDashboard() {
                 <th className="px-3 py-2">שם</th>
                 <th className="px-3 py-2">אימייל</th>
                 <th className="px-3 py-2">מסלול</th>
-                <th className="px-3 py-2">נרשם</th>
+                <th className="px-3 py-2">תאריך הרשמה</th>
                 <th className="px-3 py-2">כניסה אחרונה</th>
               </tr>
             </thead>
             <tbody>
               {data.users.map((user) => (
                 <tr key={user.id} className="border-b border-slate-100">
-                  <td className="px-3 py-3">{user.full_name || "—"}</td>
+                  <td className="px-3 py-3">{user.full_name || "אין"}</td>
                   <td className="px-3 py-3" dir="ltr">{user.email}</td>
                   <td className="px-3 py-3">{user.tier || "אין מנוי"}</td>
                   <td className="px-3 py-3">{formatDate(user.created_at)}</td>

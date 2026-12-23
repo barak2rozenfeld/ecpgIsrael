@@ -17,7 +17,7 @@ export default async function ResetPasswordPage() {
     <>
       <Background />
       <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
-        <Link href="/" aria-label="דוח הדרכה — דף הבית">
+        <Link href="/" aria-label="דוח הדרכה, דף הבית">
           <Logo />
         </Link>
       </header>

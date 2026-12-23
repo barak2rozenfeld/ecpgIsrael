@@ -43,7 +43,7 @@ export default function CouponBox({
         /* ignore */
       }
     } catch {
-      setError("לא הצלחנו לבדוק את הקוד. נסי שוב.");
+      setError("לא הצלחנו לבדוק את הקוד. אפשר לנסות שוב.");
     } finally {
       setBusy(false);
     }
@@ -58,7 +58,7 @@ export default function CouponBox({
         קוד קופון
       </label>
       <p className="mt-1 text-sm text-slate-600">
-        אם יש לכן קוד, הזינו אותו כאן. ההטבה תופיע על המסלול שהקוד חל עליו.
+        אם יש קוד, אפשר להזין אותו כאן. ההטבה תופיע על המסלול שהקוד חל עליו.
       </p>
       <div className="mt-3 flex flex-col gap-3 sm:flex-row">
         <input
@@ -66,7 +66,7 @@ export default function CouponBox({
           value={code}
           onChange={(e) => setCode(e.target.value)}
           className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition-colors focus:border-violet-700 focus:ring-4 focus:ring-violet-200"
-          placeholder="הזיני קוד"
+          placeholder="קוד קופון"
           autoComplete="off"
           dir="ltr"
           aria-invalid={Boolean(error)}
@@ -77,7 +77,7 @@ export default function CouponBox({
           disabled={busy}
           className="whitespace-nowrap rounded-xl gradient-bg px-5 py-3 text-sm font-bold text-white shadow-lg shadow-violet-500/30 disabled:opacity-60"
         >
-          {busy ? "בודקות…" : "החלת קוד"}
+          {busy ? "בדיקת הקוד…" : "החלת קוד"}
         </button>
       </div>
       {error && (

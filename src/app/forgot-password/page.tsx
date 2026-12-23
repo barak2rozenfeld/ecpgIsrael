@@ -12,7 +12,7 @@ export default function ForgotPasswordPage() {
     <>
       <Background />
       <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
-        <Link href="/" aria-label="דוח הדרכה — דף הבית">
+        <Link href="/" aria-label="דוח הדרכה, דף הבית">
           <Logo />
         </Link>
       </header>
@@ -23,7 +23,7 @@ export default function ForgotPasswordPage() {
               שכחתי סיסמה
             </h1>
             <p className="mt-2 text-center text-sm text-slate-700">
-              הזינו את האימייל של החשבון, ונשלח קישור לבחירת סיסמה חדשה.
+              אפשר להזין את האימייל של החשבון, ואז יישלח קישור לבחירת סיסמה חדשה.
             </p>
             <ForgotPasswordForm />
             <p className="mt-6 text-center text-sm text-slate-700">

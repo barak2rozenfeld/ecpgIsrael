@@ -44,7 +44,7 @@ export default async function SignedInHomePage() {
             >
               <h2 className="text-xl font-extrabold text-slate-900">מילוי דוח</h2>
               <p className="mt-2 text-sm text-slate-700">
-                ממלאים את טופס ההדרכה, מפיקים PDF ומשתפים בוואטסאפ.
+                אפשר למלא את טופס ההדרכה, להפיק PDF ולשתף בוואטסאפ.
               </p>
             </Link>
 
@@ -57,7 +57,7 @@ export default async function SignedInHomePage() {
                   דוחות היסטוריים
                 </h2>
                 <p className="mt-2 text-sm text-slate-700">
-                  צופים בדוחות שנשמרו, פותחים דוח קודם או מוחקים אותו.
+                  אפשר לצפות בדוחות שנשמרו, לפתוח דוח קודם או למחוק אותו.
                 </p>
               </Link>
             ) : (

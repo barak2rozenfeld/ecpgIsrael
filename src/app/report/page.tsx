@@ -61,7 +61,7 @@ export default function ReportPage() {
         <>
           <Background />
           <p role="status" className="mx-auto max-w-md px-5 py-20 text-center text-sm text-slate-700">
-            טוען את אזור הדוח…
+            טעינת אזור הדוח…
           </p>
           <Footer />
         </>
@@ -138,7 +138,7 @@ function ReportPageInner() {
     <>
       <Background />
       <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
-        <Link href="/" aria-label="דוח הדרכה — דף הבית">
+        <Link href="/" aria-label="דוח הדרכה, דף הבית">
           <Logo />
         </Link>
         {authed && (
@@ -163,7 +163,7 @@ function ReportPageInner() {
       <main id="main" tabIndex={-1} className="flex-1">
         {checking ? (
           <p role="status" className="mx-auto max-w-md px-5 py-20 text-center text-sm text-slate-700">
-            טוען את אזור הדוח…
+            טעינת אזור הדוח…
           </p>
         ) : authed ? (
           <ReportForm openReportId={openReportId} />
@@ -185,7 +185,7 @@ function RedirectToLogin() {
   }, [router]);
   return (
     <p role="status" className="mx-auto max-w-md px-5 py-20 text-center text-sm text-slate-700">
-      מעבירים להתחברות…
+      מעבר להתחברות…
     </p>
   );
 }
@@ -229,7 +229,7 @@ function LoginCard({ onSuccess }: { onSuccess: () => void }) {
             יצירת דוח הדרכה
           </h1>
           <p className="mt-2 text-sm text-slate-700">
-            האזור מוגן — נא להזין פרטי התחברות
+            האזור מוגן. נא להזין פרטי התחברות
           </p>
         </div>
 
@@ -244,7 +244,7 @@ function LoginCard({ onSuccess }: { onSuccess: () => void }) {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition-colors focus:border-violet-700 focus:ring-4 focus:ring-violet-200"
-              placeholder="הזיני שם משתמש"
+              placeholder="שם משתמש"
               autoComplete="username"
               required
               aria-required="true"
@@ -264,7 +264,7 @@ function LoginCard({ onSuccess }: { onSuccess: () => void }) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 pl-11 text-slate-900 outline-none transition-colors focus:border-violet-700 focus:ring-4 focus:ring-violet-200"
-                placeholder="הזיני סיסמה"
+                placeholder="סיסמה"
                 autoComplete="current-password"
                 required
                 aria-required="true"
@@ -308,7 +308,7 @@ function LoginCard({ onSuccess }: { onSuccess: () => void }) {
             כניסה
           </button>
           <p className="text-center text-xs text-slate-600">
-            האזור מיועד למדריכות חינוכיות
+            האזור מיועד למדריכות ולמדריכים חינוכיים
           </p>
         </form>
       </div>
@@ -456,7 +456,7 @@ function ReportForm({ openReportId }: { openReportId: string | null }) {
     if (!form.kindergartenName.trim() || (needInstructor && !form.instructorName.trim())) {
       setFormError(
         needInstructor
-          ? "נא למלא לפחות את שם המעון ושם המדריכה"
+          ? "נא למלא לפחות את שם המעון ושם המדריכה או המדריך"
           : "נא למלא את שם המעון"
       );
       return true;
@@ -522,7 +522,7 @@ function ReportForm({ openReportId }: { openReportId: string | null }) {
           דוח הדרכה במעון
         </h1>
         <p className="mt-1 text-sm text-slate-700">
-          מלאו את הפרטים ואת טבלת ההדרכה, ואז הפיקו PDF או שתפו בוואטסאפ.
+          אפשר למלא את הפרטים ואת טבלת ההדרכה, ואז להפיק PDF או לשתף בוואטסאפ.
           שדות המסומנים בכוכבית הם חובה להפקת הדוח.
         </p>
         {openReportId && currentReportId === openReportId ? (
@@ -607,7 +607,7 @@ function ReportForm({ openReportId }: { openReportId: string | null }) {
               className={inputCls}
             />
           </Field>
-          <Field label="שם המדריכה" required>
+          <Field label="שם המדריכה או המדריך" required>
             <input
               value={form.instructorName}
               onChange={(e) => set("instructorName", e.target.value)}
@@ -636,7 +636,7 @@ function ReportForm({ openReportId }: { openReportId: string | null }) {
                 </h3>
                 {r.staff && (
                   <label className="block">
-                    <span className="sr-only">שמות הצוות — {r.label}</span>
+                    <span className="sr-only">שמות הצוות, {r.label}</span>
                     <input
                       value={form[`${r.key}Staff`] ?? ""}
                       onChange={(e) => set(`${r.key}Staff`, e.target.value)}
@@ -688,7 +688,7 @@ function ReportForm({ openReportId }: { openReportId: string | null }) {
             disabled={busy}
             className="flex-1 rounded-xl bg-emerald-800 px-5 py-3.5 text-base font-bold text-white shadow-lg shadow-emerald-800/30 transition-transform hover:scale-[1.02] disabled:opacity-60"
           >
-            {busy ? "מכין…" : "שיתוף בוואטסאפ"}
+            {busy ? "הכנה…" : "שיתוף בוואטסאפ"}
           </button>
           <button
             type="button"
@@ -696,7 +696,7 @@ function ReportForm({ openReportId }: { openReportId: string | null }) {
             disabled={busy}
             className="flex-1 rounded-xl gradient-bg px-5 py-3.5 text-base font-bold text-white shadow-lg shadow-violet-500/30 transition-transform hover:scale-[1.02] disabled:opacity-60"
           >
-            {busy ? "מכין…" : "הורדת PDF"}
+            {busy ? "הכנה…" : "הורדת PDF"}
           </button>
         </div>
         <button
@@ -906,7 +906,7 @@ const ReportDocument = forwardRef<
           <LineItem label="סמל מעון" value={form.kindergartenSymbol} />
           <LineItem label="רשות" value={form.authority} />
           <LineItem label="תאריך" value={form.reportDate} />
-          <LineItem label="שם המדריכה" value={form.instructorName} />
+          <LineItem label="שם המדריכה או המדריך" value={form.instructorName} />
         </div>
 
         <table

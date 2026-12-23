@@ -25,7 +25,7 @@ function Icon({ path }: { path: React.ReactNode }) {
 const features = [
   {
     title: "עברית מלאה ו‑RTL",
-    text: "הטופס, הדוח וה‑PDF — הכול בעברית תקינה, מיושר לימין, בלי ג׳יבריש.",
+    text: "הטופס, הדוח וה־PDF כתובים בעברית תקינה, מיושרים לימין, בלי ג׳יבריש.",
     icon: (
       <>
         <path d="M4 7h16" />
@@ -47,7 +47,7 @@ const features = [
   },
   {
     title: "שיתוף בוואטסאפ",
-    text: "משתפות את הדוח ישירות לקבוצה או לאיש קשר, עם הודעה מוכנה מראש.",
+    text: "אפשר לשתף את הדוח ישירות לקבוצה או לאדם בקשר, עם הודעה מוכנה מראש.",
     icon: (
       <>
         <path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5Z" />
@@ -56,7 +56,7 @@ const features = [
   },
   {
     title: "מהיר ונוח",
-    text: "בלי התקנות ובלי ניירת. נכנסות, ממלאות, מסיימות — בכמה דקות.",
+    text: "בלי התקנות ובלי ניירת. אפשר להיכנס, למלא ולסיים בכמה דקות.",
     icon: (
       <>
         <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />
@@ -68,18 +68,18 @@ const features = [
 const steps = [
   {
     n: "1",
-    title: "בוחרות מסלול ומשלמות",
+    title: "בחירת מסלול ותשלום",
     text: "בסיסי למילוי דוח, PDF ווואטסאפ. מקצועי גם לשמירה, היסטוריה ומיתוג.",
   },
   {
     n: "2",
-    title: "נרשמות ומתחברות",
-    text: "אחרי התשלום פותחות חשבון עם אותו אימייל, ואז נכנסות לאזור שלהן.",
+    title: "הרשמה והתחברות",
+    text: "אחרי התשלום אפשר לפתוח חשבון עם אותו אימייל, ואז להיכנס לאזור האישי.",
   },
   {
     n: "3",
-    title: "ממלאות, מפיקות ומשתפות",
-    text: "ממלאות את דוח ההדרכה, מפיקות PDF מעוצב ושולחות בוואטסאפ.",
+    title: "מילוי, הפקה ושיתוף",
+    text: "אפשר למלא את דוח ההדרכה, להפיק PDF מעוצב ולשלוח בוואטסאפ.",
   },
 ];
 
@@ -104,15 +104,15 @@ export default function Home() {
                 <span className="gradient-text">בעברית, בדקות.</span>
               </h1>
               <p className="mt-6 max-w-lg text-lg leading-8 text-slate-700">
-                טופס תיעוד למדריכות החינוכיות: ממלאים את דוח ההדרכה,
-                מפיקים PDF מעוצב ומשתפים בוואטסאפ — בלי ניירת ובלי כאב ראש.
+                טופס תיעוד למדריכות ולמדריכים החינוכיים: אפשר למלא את דוח ההדרכה,
+                להפיק PDF מעוצב ולשתף בוואטסאפ, בלי ניירת ובלי כאב ראש.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link
                   href="/prices"
                   className="rounded-full gradient-bg px-7 py-3.5 text-base font-bold text-white shadow-xl shadow-violet-500/30 transition-transform hover:scale-[1.04]"
                 >
-                  התחילו עכשיו
+                  להתחיל עכשיו
                 </Link>
                 <Link
                   href="#how"
@@ -137,7 +137,7 @@ export default function Home() {
                 כל מה שצריך כדי לסיים דוח במהירות
               </h2>
               <p className="mx-auto mt-4 max-w-2xl text-lg text-slate-700">
-                בנוי במיוחד לעבודה של מדריכות בשטח — פשוט, מהיר ובעברית.
+                בנוי במיוחד לעבודה של מדריכות ומדריכים בשטח. פשוט, מהיר ובעברית.
               </p>
             </div>
           </Reveal>
@@ -199,16 +199,16 @@ export default function Home() {
               <div className="absolute -top-16 right-10 h-48 w-48 rounded-full bg-white/15 blur-2xl" />
               <div className="absolute -bottom-16 left-10 h-48 w-48 rounded-full bg-white/10 blur-2xl" />
               <h2 className="relative text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-                מוכנות ליצור את הדוח הראשון?
+                אפשר ליצור עכשיו את הדוח הראשון.
               </h2>
               <p className="relative mx-auto mt-4 max-w-xl text-lg text-white/90">
-                בוחרות מסלול, משלמות, נרשמות עם אותו אימייל, ואז ממלאות את דוח ההדרכה.
+                אפשר לבחור מסלול, לשלם, להירשם עם אותו אימייל, ואז למלא את דוח ההדרכה.
               </p>
               <Link
                 href="/prices"
                 className="relative mt-8 inline-block rounded-full bg-white px-8 py-3.5 text-base font-bold text-violet-700 shadow-xl transition-transform hover:scale-[1.04]"
               >
-                התחילו עכשיו
+                להתחיל עכשיו
               </Link>
             </div>
           </Reveal>

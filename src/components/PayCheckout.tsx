@@ -11,7 +11,7 @@ export default function PayCheckout({
   paddleCustomerId?: string;
 }) {
   const params = useSearchParams();
-  const [message, setMessage] = useState("פותחים את הקופה…");
+  const [message, setMessage] = useState("פתיחת הקופה…");
 
   useEffect(() => {
     const transactionId = params.get("_ptxn");
@@ -38,7 +38,7 @@ export default function PayCheckout({
             successUrl: `${window.location.origin}/welcome`,
           },
         });
-        setMessage("הקופה נפתחה. אם החלון לא מופיע, רעננו את הדף.");
+        setMessage("הקופה נפתחה. אם החלון לא מופיע, אפשר לרענן את הדף.");
       })
       .catch(() => {
         setMessage("לא ניתן לפתוח את הקופה כרגע.");

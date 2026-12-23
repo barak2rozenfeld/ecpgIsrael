@@ -34,7 +34,7 @@ export default function ForgotPasswordForm() {
       if (error) throw error;
       setInfo("אם החשבון קיים, נשלח אליו קישור לאיפוס הסיסמה.");
     } catch (err) {
-      setError((err as Error).message || "אירעה שגיאה. נסי שוב.");
+      setError((err as Error).message || "אירעה שגיאה. אפשר לנסות שוב.");
     } finally {
       setBusy(false);
     }
@@ -74,7 +74,7 @@ export default function ForgotPasswordForm() {
         disabled={busy}
         className="w-full rounded-xl gradient-bg px-5 py-3.5 text-base font-bold text-white shadow-lg shadow-violet-500/30 disabled:opacity-60"
       >
-        {busy ? "שולחים…" : "שליחת קישור לאיפוס"}
+        {busy ? "שליחה…" : "שליחת קישור לאיפוס"}
       </button>
     </form>
   );

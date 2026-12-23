@@ -33,7 +33,7 @@ export default function ResetPasswordForm() {
       router.push("/account");
       router.refresh();
     } catch (err) {
-      setError((err as Error).message || "אירעה שגיאה. נסי שוב.");
+      setError((err as Error).message || "אירעה שגיאה. אפשר לנסות שוב.");
     } finally {
       setBusy(false);
     }
@@ -68,7 +68,7 @@ export default function ResetPasswordForm() {
         disabled={busy}
         className="w-full rounded-xl gradient-bg px-5 py-3.5 text-base font-bold text-white shadow-lg shadow-violet-500/30 disabled:opacity-60"
       >
-        {busy ? "שומרים…" : "שמירת סיסמה חדשה"}
+        {busy ? "שמירה…" : "שמירת סיסמה חדשה"}
       </button>
     </form>
   );

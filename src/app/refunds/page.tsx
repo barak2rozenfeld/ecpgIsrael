@@ -45,16 +45,16 @@ export default function RefundsPage() {
             <h2 className="pt-2 text-xl font-bold text-slate-900">החזרים</h2>
             <ul className="list-disc space-y-2 pr-5">
               <li>
-                <strong>30 ימים</strong> לאחר הרכישה — ניתן לבקש החזר מלא אם
-                השירות לא עמד בציפיותיכן.
+                <strong>30 ימים</strong> לאחר הרכישה: ניתן לבקש החזר מלא אם
+                השירות לא עמד בציפיות.
               </li>
               <li>
-                <strong>זכות ביטול לפי חוק הגנת הצרכן</strong> — בעסקת מכר
+                <strong>זכות ביטול לפי חוק הגנת הצרכן:</strong> בעסקת מכר
                 מרחוק עומדת לצרכן זכות ביטול בתנאים ובמועדים הקבועים בחוק.
                 מדיניות 30 הימים באה להוסיף על זכות זו, ולא לצמצם אותה.
               </li>
               <li>
-                <strong>לאחר מכן</strong> — ככלל אין החזר יחסי על תקופה שכבר
+                <strong>לאחר מכן:</strong> ככלל אין החזר יחסי על תקופה שכבר
                 שולמה, אלא אם החוק מחייב או במקרים חריגים, כגון תקלה מתמשכת
                 מצדנו או חיוב כפול.
               </li>
@@ -70,7 +70,7 @@ export default function RefundsPage() {
                   paddle.net
                   <span className="sr-only"> (נפתח בחלון חדש)</span>
                 </a>{" "}
-                ו/או באמצעות פנייה אלינו. זמן העיבוד תלוי גם בבנק שלכן.
+                ו/או באמצעות פנייה אלינו. זמן העיבוד תלוי גם בבנק.
               </li>
             </ul>
 
@@ -89,9 +89,9 @@ export default function RefundsPage() {
               {site.email ? (
                 <>
                   {" "}
-                  פנו ל־{" "}
+                  אפשר לפנות ל־{" "}
                   <a
-                    href={`mailto:${site.email}?subject=${encodeURIComponent("בקשת ביטול או החזר — דוח הדרכה")}`}
+                    href={`mailto:${site.email}?subject=${encodeURIComponent("בקשת ביטול או החזר, דוח הדרכה")}`}
                     className="font-semibold text-violet-800 underline-offset-2 hover:underline"
                     dir="ltr"
                   >
@@ -99,7 +99,7 @@ export default function RefundsPage() {
                   </a>
                 </>
               ) : (
-                " פנו אלינו דרך פרטי הקשר שבאתר"
+                " אפשר לפנות אלינו דרך פרטי הקשר שבאתר"
               )}
               {site.phone ? (
                 <>

@@ -16,7 +16,7 @@ export default async function PayPage() {
       <Background />
       <Navbar />
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-3xl flex-1 px-5 py-16">
-        <Suspense fallback={<p className="text-center text-slate-700">פותחים את הקופה…</p>}>
+        <Suspense fallback={<p className="text-center text-slate-700">פתיחת הקופה…</p>}>
           <PayCheckout paddleCustomerId={paddleCustomerId ?? undefined} />
         </Suspense>
       </main>

@@ -5,7 +5,7 @@ import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
 import SandboxBanner from "@/components/SandboxBanner";
 
-export const metadata: Metadata = { title: "ברוכות הבאות" };
+export const metadata: Metadata = { title: "התשלום התקבל" };
 
 export default function WelcomePage() {
   return (
@@ -17,8 +17,8 @@ export default function WelcomePage() {
         <div className="rounded-[2rem] border border-white/80 bg-white/85 p-8 text-center shadow-xl shadow-violet-900/5">
           <h1 className="text-3xl font-extrabold text-slate-900">התשלום התקבל</h1>
           <p className="mt-4 text-slate-700">
-            עכשיו נרשמות עם אותו אימייל שבו שילמתן. אם כבר יש חשבון, מתחברות
-            ונכנסות לאזור שלהן. בלי תשלום אי אפשר לפתוח חשבון.
+            עכשיו אפשר להירשם עם אותו אימייל שבו שולם. אם כבר יש חשבון, אפשר להתחבר
+            ולהיכנס לאזור האישי. בלי תשלום אי אפשר לפתוח חשבון.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link
