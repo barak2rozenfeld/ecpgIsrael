@@ -1,0 +1,328 @@
+/* Accessibility Styles */
+
+/* Skip to main content link */
+.skip-link {
+    position: absolute;
+    top: -40px;
+    left: 0;
+    background: #2563eb;
+    color: white;
+    padding: 8px 16px;
+    text-decoration: none;
+    font-weight: 600;
+    z-index: 10000;
+    border-radius: 0 0 4px 0;
+    transition: top 0.3s ease;
+}
+
+.skip-link:focus {
+    top: 0;
+    outline: 3px solid #fbbf24;
+    outline-offset: 2px;
+}
+
+/* Screen reader only content */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+}
+
+/* Focus visible styles */
+*:focus-visible {
+    outline: 3px solid #2563eb;
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+    body {
+        background: white;
+    }
+    
+    .card {
+        border: 2px solid #000;
+    }
+    
+    .btn {
+        border: 2px solid currentColor;
+    }
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+    
+    .fade-in {
+        animation: none;
+        opacity: 1;
+        transform: none;
+    }
+    
+    .whatsapp-float {
+        animation: none;
+    }
+}
+
+/* Ensure sufficient color contrast */
+.text-gray-600 {
+    color: #4b5563;
+}
+
+.text-gray-700 {
+    color: #374151;
+}
+
+/* Focus indicators for interactive elements */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+    outline: 3px solid #2563eb;
+    outline-offset: 2px;
+}
+
+/* Keyboard navigation for cards */
+.card:focus-within {
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.3);
+}
+
+/* Ensure form labels are properly associated */
+label {
+    cursor: pointer;
+}
+
+/* Error states with sufficient contrast */
+.error-message {
+    color: #dc2626;
+    font-weight: 600;
+}
+
+.form-input.error,
+.form-textarea.error {
+    border-color: #dc2626;
+    border-width: 2px;
+}
+
+/* Success states */
+.success-message {
+    border-width: 3px;
+}
+
+/* Ensure links are distinguishable */
+a {
+    text-decoration-skip-ink: auto;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+/* Touch target size (minimum 44x44px) */
+button,
+a,
+input[type="checkbox"],
+input[type="radio"] {
+    min-height: 44px;
+    min-width: 44px;
+}
+
+/* Exception for inline text links */
+p a,
+li a {
+    min-height: auto;
+    min-width: auto;
+}
+
+/* Ensure sufficient spacing for readability */
+p {
+    line-height: 1.6;
+}
+
+/* Table accessibility */
+table {
+    border-collapse: collapse;
+}
+
+th {
+    font-weight: 700;
+    text-align: inherit;
+}
+
+/* Form field spacing */
+.form-group {
+    margin-bottom: 1.5rem;
+}
+
+/* Loading states */
+[aria-busy="true"] {
+    cursor: wait;
+    opacity: 0.6;
+}
+
+/* Disabled states */
+:disabled,
+[aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+/* Print styles */
+@media print {
+    .skip-link,
+    .whatsapp-float,
+    nav,
+    footer,
+    .mobile-menu-btn {
+        display: none !important;
+    }
+    
+    body {
+        background: white;
+        color: black;
+    }
+    
+    .card {
+        border: 1px solid #000;
+        page-break-inside: avoid;
+    }
+}
+
+/* UserWay widget positioning adjustment for RTL and mobile */
+/* Position at bottom right, parallel to WhatsApp button */
+#userway-s1,
+#userway-s1.userway_p1,
+div[id^="userway"] {
+    position: fixed !important;
+    left: auto !important;
+    right: 10px !important;
+    bottom: 80px !important;
+    top: auto !important;
+}
+
+@media (min-width: 768px) {
+    #userway-s1,
+    #userway-s1.userway_p1,
+    div[id^="userway"] {
+        right: 20px !important;
+        bottom: 90px !important;
+    }
+}
+
+/* Force bottom positioning for all UserWay elements */
+[class*="userway"],
+[id*="userway"] {
+    top: auto !important;
+}
+
+/* Ensure accessibility widget doesn't overlap with WhatsApp button */
+.userway_buttons_wrapper {
+    z-index: 999 !important;
+    position: fixed !important;
+    bottom: 80px !important;
+    right: 10px !important;
+    top: auto !important;
+}
+
+@media (min-width: 768px) {
+    .userway_buttons_wrapper {
+        bottom: 90px !important;
+        right: 20px !important;
+    }
+}
+
+/* Ensure proper heading hierarchy */
+h1 {
+    font-size: 2.5rem;
+}
+
+h2 {
+    font-size: 2rem;
+}
+
+h3 {
+    font-size: 1.5rem;
+}
+
+h4 {
+    font-size: 1.25rem;
+}
+
+/* Landmark roles styling */
+main {
+    min-height: 50vh;
+}
+
+/* Ensure proper list semantics */
+ul[role="list"],
+ol[role="list"] {
+    list-style: none;
+}
+
+/* Status messages */
+[role="status"],
+[role="alert"] {
+    padding: 1rem;
+    border-radius: 0.5rem;
+}
+
+[role="alert"] {
+    background: #fee2e2;
+    color: #991b1b;
+    border: 2px solid #dc2626;
+}
+
+/* Dialog/Modal accessibility */
+[role="dialog"] {
+    position: fixed;
+    z-index: 9999;
+}
+
+/* Ensure proper color contrast in all states */
+.btn-primary:hover,
+.btn-primary:focus {
+    background: #1d4ed8;
+}
+
+.btn-secondary:hover,
+.btn-secondary:focus {
+    background: #f3f4f6;
+}
+
+.btn-whatsapp:hover,
+.btn-whatsapp:focus {
+    background: #059669;
+}
+
+/* Ensure text remains readable when zoomed */
+@media (min-width: 1px) {
+    html {
+        font-size: 16px;
+    }
+}
+
+/* Support for Windows High Contrast Mode */
+@media (prefers-contrast: more) {
+    .card {
+        border: 2px solid currentColor;
+    }
+    
+    .btn {
+        border: 2px solid currentColor;
+    }
+}

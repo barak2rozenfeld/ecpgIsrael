@@ -5,7 +5,7 @@ alwaysApply: true
 
 # Publish every local update
 
-Every local change in `retzef` must go to git. Do not leave finished work only on this computer.
+Every local change in the project root must go to git. Do not leave finished work only on this computer.
 
 ## After every local update
 

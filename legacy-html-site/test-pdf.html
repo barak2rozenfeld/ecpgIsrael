@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>בדיקת PDF</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            direction: rtl;
+            text-align: right;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        button:hover {
+            background: #2563eb;
+        }
+        #status {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 6px;
+            display: none;
+        }
+        .success {
+            background: #d1fae5;
+            color: #065f46;
+            border: 1px solid #10b981;
+        }
+        .error {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #ef4444;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>בדיקת יצירת PDF עם תמיכה בעברית</h1>
+        <p>לחץ על הכפתור כדי לבדוק את יכולת יצירת PDF עם טקסט בעברית ואנגלית.</p>
+        
+        <button onclick="testLibraries()">בדוק טעינת ספריות</button>
+        <button onclick="generateTestPDF()">צור PDF לבדיקה</button>
+        
+        <div id="status"></div>
+    </div>
+
+    <!-- Include libraries for PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" 
+            crossorigin="anonymous" 
+            referrerpolicy="no-referrer"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" 
+            crossorigin="anonymous" 
+            referrerpolicy="no-referrer"></script>
+
+    <script>
+        function showStatus(message, isError = false) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = isError ? 'error' : 'success';
+            status.style.display = 'block';
+        }
+
+        function testLibraries() {
+            let messages = [];
+            
+            // Check html2canvas
+            if (typeof html2canvas !== 'undefined') {
+                messages.push('✓ html2canvas נטען בהצלחה');
+            } else {
+                messages.push('✗ html2canvas לא נטען');
+            }
+            
+            // Check jsPDF
+            if (typeof window.jspdf !== 'undefined' && typeof window.jspdf.jsPDF !== 'undefined') {
+                messages.push('✓ jsPDF נטען בהצלחה');
+            } else {
+                messages.push('✗ jsPDF לא נטען');
+            }
+            
+            const allLoaded = messages.every(msg => msg.includes('✓'));
+            showStatus(messages.join('\n'), !allLoaded);
+        }
+
+        function generateTestPDF() {
+            try {
+                // Check if libraries are loaded
+                if (typeof html2canvas === 'undefined') {
+                    showStatus('שגיאה: html2canvas לא נטען', true);
+                    return;
+                }
+                
+                if (!window.jspdf || !window.jspdf.jsPDF) {
+                    showStatus('שגיאה: jsPDF לא נטען', true);
+                    return;
+                }
+
+                // Create test content
+                const testDiv = document.createElement('div');
+                testDiv.style.cssText = `
+                    position: absolute;
+                    left: -9999px;
+                    top: 0;
+                    width: 800px;
+                    background: white;
+                    padding: 40px;
+                    font-family: Arial, sans-serif;
+                    direction: rtl;
+                    text-align: right;
+                `;
+                
+                testDiv.innerHTML = `
+                    <h1 style="color: #1e40af; font-size: 28px; margin-bottom: 20px;">בדיקת PDF - עברית ואנגלית</h1>
+                    <p style="font-size: 16px; line-height: 1.8;">
+                        זהו טקסט בדיקה בעברית. המערכת תומכת בעברית ובאנגלית.<br>
+                        This is a test text in English. The system supports Hebrew and English.
+                    </p>
+                    <div style="margin-top: 20px; background: #f0f9ff; padding: 20px; border-radius: 8px;">
+                        <h2 style="color: #0369a1; font-size: 20px;">פרטים נוספים</h2>
+                        <ul style="font-size: 14px; line-height: 1.6;">
+                            <li>תמיכה מלאה בעברית</li>
+                            <li>תמיכה מלאה באנגלית - Full English support</li>
+                            <li>קידוד UTF-8 תקין</li>
+                            <li>איכות גבוהה של ה-PDF</li>
+                        </ul>
+                    </div>
+                    <table style="width: 100%; border-collapse: collapse; margin-top: 20px;">
+                        <thead>
+                            <tr style="background: #3b82f6; color: white;">
+                                <th style="border: 1px solid #ddd; padding: 10px;">עמודה 1</th>
+                                <th style="border: 1px solid #ddd; padding: 10px;">עמודה 2</th>
+                                <th style="border: 1px solid #ddd; padding: 10px;">Column 3</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="border: 1px solid #ddd; padding: 10px;">טקסט עברי</td>
+                                <td style="border: 1px solid #ddd; padding: 10px;">עוד טקסט</td>
+                                <td style="border: 1px solid #ddd; padding: 10px;">English text</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p style="margin-top: 30px; text-align: center; color: #666; font-size: 12px;">
+                        תאריך: ${new Date().toLocaleDateString('he-IL')}
+                    </p>
+                `;
+                
+                document.body.appendChild(testDiv);
+                
+                showStatus('מייצר PDF...', false);
+                
+                // Generate PDF
+                html2canvas(testDiv, {
+                    scale: 3,
+                    useCORS: true,
+                    allowTaint: false,
+                    backgroundColor: '#ffffff',
+                    logging: false,
+                    letterRendering: true
+                }).then(canvas => {
+                    document.body.removeChild(testDiv);
+                    
+                    const { jsPDF } = window.jspdf;
+                    const imgData = canvas.toDataURL('image/jpeg', 1.0);
+                    
+                    const pdf = new jsPDF({
+                        orientation: 'portrait',
+                        unit: 'mm',
+                        format: 'a4',
+                        compress: true
+                    });
+                    
+                    const imgWidth = 210;
+                    const pageHeight = 297;
+                    const imgHeight = (canvas.height * imgWidth) / canvas.width;
+                    
+                    pdf.addImage(imgData, 'JPEG', 0, 0, imgWidth, imgHeight, undefined, 'FAST');
+                    
+                    // Add more pages if needed
+                    let heightLeft = imgHeight - pageHeight;
+                    let position = 0;
+                    
+                    while (heightLeft > 0) {
+                        position = heightLeft - imgHeight;
+                        pdf.addPage();
+                        pdf.addImage(imgData, 'JPEG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
+                        heightLeft -= pageHeight;
+                    }
+                    
+                    pdf.save('בדיקת_PDF_עברית.pdf');
+                    showStatus('✓ ה-PDF נוצר בהצלחה והורד למחשב!', false);
+                }).catch(error => {
+                    if (document.body.contains(testDiv)) {
+                        document.body.removeChild(testDiv);
+                    }
+                    showStatus('שגיאה ביצירת PDF: ' + error.message, true);
+                    console.error('Error:', error);
+                });
+                
+            } catch (error) {
+                showStatus('שגיאה: ' + error.message, true);
+                console.error('Error:', error);
+            }
+        }
+
+        // Test on load
+        window.addEventListener('load', function() {
+            setTimeout(testLibraries, 500);
+        });
+    </script>
+</body>
+</html>

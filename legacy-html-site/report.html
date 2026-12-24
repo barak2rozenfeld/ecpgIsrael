@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="מילוי דוח הדרכה במעון - איגוד המדריכות החינוכיות">
+    <title>מילוי דוח הדרכה - איגוד המדריכות החינוכיות</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/report.css">
+    <link rel="stylesheet" href="css/accessibility.css">
+    <link rel="stylesheet" href="css/mobile-fixes.css">
+    <link rel="stylesheet" href="css/userway-override.css">
+    <link rel="icon" type="image/svg+xml" href="logo/logo.svg">
+</head>
+<body>
+    <!-- Login Screen -->
+    <div id="loginScreen" class="login-screen">
+        <div class="login-container">
+            <div class="login-card">
+                <div class="login-header">
+                    <div class="login-icon">
+                        <svg class="icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                        </svg>
+                    </div>
+                    <h1 class="login-title">מילוי דוח הדרכה</h1>
+                    <p class="login-subtitle">עמוד זה מוגן - נא להזין פרטי התחברות</p>
+                </div>
+
+                <form id="loginForm" class="login-form">
+                    <div class="form-group">
+                        <label for="username" class="form-label">שם משתמש</label>
+                        <input type="text" id="username" name="username" class="form-input" placeholder="הזיני שם משתמש" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="password" class="form-label">סיסמה</label>
+                        <div class="password-wrapper">
+                            <input type="password" id="password" name="password" class="form-input" placeholder="הזיני סיסמה" required>
+                            <button type="button" class="password-toggle" id="passwordToggle">
+                                <svg class="icon-sm eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                </svg>
+                                <svg class="icon-sm eye-closed" style="display: none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                                    <line x1="1" y1="1" x2="23" y2="23"></line>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="loginError" class="error-message"></div>
+
+                    <button type="submit" class="btn btn-primary btn-full">
+                        <svg class="icon-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                        </svg>
+                        <span>כניסה</span>
+                    </button>
+                </form>
+
+                <div class="login-info">
+                    <p>עמוד זה מיועד למדריכות חינוכיות בלבד</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Report Screen -->
+    <div id="reportScreen" class="report-screen" style="display: none;">
+        <!-- Navigation -->
+        <nav id="navbar">
+            <div class="container">
+                <div class="nav-content">
+                    <a href="index.html" class="logo">
+                        <img src="logo/logo.png" alt="איגוד המדריכות החינוכיות" class="logo-img">
+                        <div class="logo-text">
+                            <div class="logo-title">איגוד המדריכות החינוכיות</div>
+                            <div class="logo-subtitle">לידה עד 3</div>
+                        </div>
+                    </a>
+
+                    <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="תפריט">
+                        <span class="hamburger"></span>
+                    </button>
+
+                    <div class="nav-links" id="navLinks">
+                        <a href="index.html" class="nav-link">בית</a>
+                        <a href="join.html" class="nav-link">הצטרפות</a>
+                        <a href="report.html" class="nav-link">מילוי דוח הדרכה</a>
+                        <a href="regulations.html" class="nav-link">תקנון</a>
+                        <a href="code-of-ethics.html" class="nav-link">קוד אתי</a>
+                        <a href="membership-declaration.html" class="nav-link">הצהרת הצטרפות</a>
+                        <a href="index.html#contact" class="nav-link">צור קשר</a>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="page-content">
+            <div class="container">
+                <div class="report-header">
+                    <div class="report-title-section">
+                        <svg class="icon-lg text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <polyline points="14 2 14 8 20 8"></polyline>
+                            <line x1="16" y1="13" x2="8" y2="13"></line>
+                            <line x1="16" y1="17" x2="8" y2="17"></line>
+                            <polyline points="10 9 9 9 8 9"></polyline>
+                        </svg>
+                        <div>
+                            <h1 class="page-title">מילוי דוח הדרכה במעון</h1>
+                            <p class="user-info">מחוברת כ: <span id="loggedUser"></span></p>
+                        </div>
+                    </div>
+                    <button id="logoutBtn" class="logout-btn">התנתק</button>
+                </div>
+
+                <!-- Success Message -->
+                <div id="successMessage" class="success-message" style="display: none;">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                        <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                    </svg>
+                    <p>הדוח נוצר בהצלחה!</p>
+                </div>
+
+                <!-- Report Form -->
+                <form id="reportForm">
+                    <!-- Kindergarten Details -->
+                    <div class="card">
+                        <h2 class="card-title-lg">פרטי המעון</h2>
+                        
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label for="kindergartenName" class="form-label">שם המעון <span class="required">*</span></label>
+                                <input type="text" id="kindergartenName" name="kindergartenName" class="form-input" required>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="kindergartenSymbol" class="form-label">סמל מעון</label>
+                                <input type="text" id="kindergartenSymbol" name="kindergartenSymbol" class="form-input">
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="authority" class="form-label">רשות</label>
+                                <input type="text" id="authority" name="authority" class="form-input">
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="instructorName" class="form-label">שם המדריכה <span class="required">*</span></label>
+                                <input type="text" id="instructorName" name="instructorName" class="form-input" required>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="reportDate" class="form-label">תאריך <span class="required">*</span></label>
+                                <input type="text" id="reportDate" name="reportDate" class="form-input" placeholder="dd/mm/yyyy" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Report Table -->
+                    <div class="card">
+                        <h2 class="card-title-lg">פירוט ההדרכה</h2>
+                        
+                        <div class="table-wrapper">
+                            <table class="report-table">
+                                <thead>
+                                    <tr>
+                                        <th>כיתות / סוג ההדרכה</th>
+                                        <th>הדרכה תוך כדי עבודה</th>
+                                        <th>הדרכה רפלקטיבית<br>(אישית/קבוצתית)</th>
+                                        <th>משימות אופרטיביות ליישום</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <!-- Manager Row -->
+                                    <tr class="row-manager">
+                                        <td class="row-label">מנהלת</td>
+                                        <td><textarea name="managerDuringWork" class="table-textarea"></textarea></td>
+                                        <td><textarea name="managerReflective" class="table-textarea"></textarea></td>
+                                        <td><textarea name="managerOperational" class="table-textarea"></textarea></td>
+                                    </tr>
+                                    
+                                    <!-- Infants Row -->
+                                    <tr class="row-infants">
+                                        <td class="row-label">
+                                            <div class="row-title">תינוקות</div>
+                                            <input type="text" name="infantsStaff" class="staff-input" placeholder="הצוות הנוכח היום">
+                                        </td>
+                                        <td><textarea name="infantsDuringWork" class="table-textarea"></textarea></td>
+                                        <td><textarea name="infantsReflective" class="table-textarea"></textarea></td>
+                                        <td><textarea name="infantsOperational" class="table-textarea"></textarea></td>
+                                    </tr>
+                                    
+                                    <!-- Toddlers Row -->
+                                    <tr class="row-toddlers">
+                                        <td class="row-label">
+                                            <div class="row-title">פעוטות</div>
+                                            <input type="text" name="toddlersStaff" class="staff-input" placeholder="הצוות הנוכח היום">
+                                        </td>
+                                        <td><textarea name="toddlersDuringWork" class="table-textarea"></textarea></td>
+                                        <td><textarea name="toddlersReflective" class="table-textarea"></textarea></td>
+                                        <td><textarea name="toddlersOperational" class="table-textarea"></textarea></td>
+                                    </tr>
+                                    
+                                    <!-- Olders Row -->
+                                    <tr class="row-olders">
+                                        <td class="row-label">
+                                            <div class="row-title">בוגרים</div>
+                                            <input type="text" name="oldersStaff" class="staff-input" placeholder="הצוות הנוכח היום">
+                                        </td>
+                                        <td><textarea name="oldersDuringWork" class="table-textarea"></textarea></td>
+                                        <td><textarea name="oldersReflective" class="table-textarea"></textarea></td>
+                                        <td><textarea name="oldersOperational" class="table-textarea"></textarea></td>
+                                    </tr>
+                                    
+                                    <!-- Mixed Row -->
+                                    <tr class="row-mixed">
+                                        <td class="row-label">
+                                            <div class="row-title">מעורבת</div>
+                                            <input type="text" name="mixedStaff" class="staff-input" placeholder="הצוות הנוכח היום">
+                                        </td>
+                                        <td><textarea name="mixedDuringWork" class="table-textarea"></textarea></td>
+                                        <td><textarea name="mixedReflective" class="table-textarea"></textarea></td>
+                                        <td><textarea name="mixedOperational" class="table-textarea"></textarea></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Notes -->
+                    <div class="card">
+                        <h2 class="card-title-lg">הערות/דגשים לביקור הבא</h2>
+                        <p class="notes-subtitle">(אירועים משמעתיים, סוגיות שנידונו)</p>
+                        <textarea name="notes" id="notes" class="form-textarea" rows="6" placeholder="הזיני הערות ודגשים..."></textarea>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="action-buttons">
+                        <button type="submit" class="btn btn-primary">
+                            <svg class="icon-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                            <span>הורד כ-PDF</span>
+                        </button>
+                        
+                        <button type="button" id="shareWhatsAppBtn" class="btn btn-whatsapp">
+                            <svg class="icon-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="18" cy="5" r="3"></circle>
+                                <circle cx="6" cy="12" r="3"></circle>
+                                <circle cx="18" cy="19" r="3"></circle>
+                                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                            </svg>
+                            <span>שתף בוואטסאפ</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <div class="container">
+                <div class="footer-bottom">
+                    <p>© <span id="currentYear"></span> איגוד המדריכות החינוכיות לידה עד 3. כל הזכויות שמורות.</p>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Include libraries for PDF generation with Hebrew support -->
+    <!-- html2canvas for rendering HTML to canvas with Hebrew support -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" 
+            integrity="sha512-BNaRQnYJYiPSqHHDb58B0yaPfCu+Wgds8Gp/gU33kqBtgNS4tSPHuGibyoeqMV/TJlSKda6FXzoEyYGjTe+vXA==" 
+            crossorigin="anonymous" 
+            referrerpolicy="no-referrer"></script>
+    <!-- jsPDF for creating PDF files -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" 
+            integrity="sha512-qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA==" 
+            crossorigin="anonymous" 
+            referrerpolicy="no-referrer"></script>
+    <script src="js/main.js?v=2"></script>
+    <script src="js/report.js"></script>
+    <script src="js/accessibility.js?v=2"></script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+/* UserWay Widget Position Override - MUST BE LOADED LAST */
+/* This file forces the UserWay accessibility widget to bottom right position */
+
+/* Target all possible UserWay selectors */
+#userway-s1,
+#userway-s1.userway_p1,
+#userway-s1.userway_p2,
+#userway-s1.userway_p3,
+div[id^="userway"],
+div[class^="userway"],
+div[class*="userway"],
+.userway_buttons_wrapper,
+iframe[id*="userway"],
+iframe[class*="userway"] {
+    position: fixed !important;
+    top: auto !important;
+    left: auto !important;
+    right: 10px !important;
+    bottom: 80px !important;
+    z-index: 999 !important;
+}
+
+/* Desktop positioning */
+@media (min-width: 768px) {
+    #userway-s1,
+    #userway-s1.userway_p1,
+    #userway-s1.userway_p2,
+    #userway-s1.userway_p3,
+    div[id^="userway"],
+    div[class^="userway"],
+    div[class*="userway"],
+    .userway_buttons_wrapper,
+    iframe[id*="userway"],
+    iframe[class*="userway"] {
+        right: 20px !important;
+        bottom: 90px !important;
+    }
+}
+
+/* Extra small screens */
+@media (max-width: 480px) {
+    #userway-s1,
+    #userway-s1.userway_p1,
+    #userway-s1.userway_p2,
+    #userway-s1.userway_p3,
+    div[id^="userway"],
+    div[class^="userway"],
+    div[class*="userway"],
+    .userway_buttons_wrapper,
+    iframe[id*="userway"],
+    iframe[class*="userway"] {
+        right: 10px !important;
+        bottom: 70px !important;
+    }
+}
+
+/* Force all children to inherit position */
+#userway-s1 *,
+div[id^="userway"] *,
+.userway_buttons_wrapper * {
+    position: relative !important;
+}
+
+/* Ensure it's always visible and not hidden */
+#userway-s1,
+div[id^="userway"],
+.userway_buttons_wrapper {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+}
+
+/* Remove any top positioning that might be applied */
+#userway-s1[style*="top"],
+div[id^="userway"][style*="top"],
+.userway_buttons_wrapper[style*="top"] {
+    top: auto !important;
+}
+
+/* Parallel to WhatsApp button positioning */
+/* WhatsApp is at bottom: 15px (mobile) / 20px (desktop) */
+/* UserWay should be at bottom: 70-80px (mobile) / 90px (desktop) */
+/* This creates a nice vertical stack */

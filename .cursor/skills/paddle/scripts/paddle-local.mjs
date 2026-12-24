@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Local Paddle helper for the paddle agent.
- * Loads retzef/.env.local and never prints secret values.
+ * Loads .env.local from the project root and never prints secret values.
  *
  * Usage:
  *   node .cursor/skills/paddle/scripts/paddle-local.mjs status
@@ -32,7 +32,7 @@ function findEnvFile() {
   const candidates = [
     path.join(retzefRoot, ".env.local"),
     path.resolve(process.cwd(), ".env.local"),
-    path.resolve(process.cwd(), "retzef/.env.local"),
+    path.resolve(process.cwd(), ".env.local"),
   ];
   return candidates.find((file) => fs.existsSync(file)) ?? null;
 }

@@ -6,7 +6,19 @@
 
 האתר החי: [https://ecpgisrael.space](https://ecpgisrael.space)
 
-שם התיקייה `retzef` נשאר משם העבודה הישן **רצף**. באתר עצמו השם הוא **דוח הדרכה**.
+התיקייה הראשית של הפרויקט היא `C:\CursorProjects\espgisrael`. כאן נמצאים הקוד, Git, והתיעוד.
+
+## מה יש בתיקייה
+
+| תיקייה או קובץ | מה זה |
+| --- | --- |
+| `src/` | קוד האתר החי |
+| `supabase/` | סכמת מסד הנתונים |
+| `legacy-html-site/` | האתר הישן של איגוד המדריכות |
+| `archive/` | גיבוי ישן מהאחסון הקודם |
+| `README.md` | איך האתר עובד |
+| `STRUCTURE.md` | מבנה הקבצים |
+| `SETUP.md` | התקנה, הרצה ופרסום |
 
 ## איך האתר עובד
 
@@ -66,7 +78,7 @@
 ההוראות המלאות נמצאות ב־[`SETUP.md`](SETUP.md).
 
 ```powershell
-cd C:\CursorProjects\espgisrael\retzef
+cd C:\CursorProjects\espgisrael
 npm install
 npm run dev
 ```

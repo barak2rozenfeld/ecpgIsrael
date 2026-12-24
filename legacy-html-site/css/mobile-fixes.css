@@ -1,0 +1,361 @@
+/* Mobile Optimization - Global Fixes */
+
+/* Prevent horizontal scroll on all pages */
+html,
+body {
+    max-width: 100vw;
+    overflow-x: hidden;
+}
+
+* {
+    max-width: 100%;
+}
+
+/* Fix for viewport on mobile */
+@viewport {
+    width: device-width;
+    zoom: 1.0;
+}
+
+/* Ensure all containers fit within viewport */
+.container,
+.section,
+main,
+.card,
+.content-wrapper {
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+/* Mobile Typography Improvements */
+@media (max-width: 767px) {
+    /* Better line height for mobile reading */
+    body {
+        line-height: 1.6;
+    }
+    
+    /* Ensure text doesn't get cut off */
+    h1, h2, h3, h4, h5, h6,
+    p, li, span, a, button {
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+        hyphens: auto;
+    }
+    
+    /* Improve tap targets for mobile */
+    a, button, .btn, .nav-link {
+        min-height: 44px;
+        min-width: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    /* Better spacing on mobile */
+    .section {
+        padding: 2rem 0;
+    }
+    
+    .card {
+        margin-bottom: 1.5rem;
+    }
+    
+    /* Improve form inputs on mobile */
+    input,
+    textarea,
+    select {
+        font-size: 16px !important; /* Prevents zoom on iOS */
+        -webkit-appearance: none;
+        appearance: none;
+    }
+    
+    /* Better button sizing on mobile */
+    .btn {
+        width: 100%;
+        max-width: 100%;
+        padding: 1rem;
+        font-size: 1rem;
+    }
+    
+    /* Grid improvements for mobile */
+    .grid-2,
+    .grid-3,
+    .grid-4 {
+        grid-template-columns: 1fr !important;
+        gap: 1rem;
+    }
+    
+    /* Footer improvements */
+    .footer-grid {
+        grid-template-columns: 1fr !important;
+        gap: 2rem;
+    }
+    
+    /* Contact cards stack on mobile */
+    .contact-cards {
+        gap: 1rem;
+    }
+    
+    /* Improve icon sizes */
+    .icon-circle,
+    .icon-circle-sm {
+        width: 3rem;
+        height: 3rem;
+    }
+    
+    .icon-lg {
+        width: 2rem;
+        height: 2rem;
+    }
+}
+
+/* Extra small devices (phones in portrait) */
+@media (max-width: 480px) {
+    .container {
+        padding: 0 0.75rem;
+    }
+    
+    .section {
+        padding: 1.5rem 0;
+    }
+    
+    .card {
+        padding: 1rem;
+        border-radius: 1rem;
+    }
+    
+    /* Smaller text on very small screens */
+    .main-title {
+        font-size: 1.5rem;
+    }
+    
+    .section-title,
+    .section-title-white {
+        font-size: 1.5rem;
+    }
+    
+    .page-title {
+        font-size: 1.5rem;
+    }
+    
+    /* Adjust padding for better mobile experience */
+    .nav-content {
+        padding: 0.5rem 0;
+    }
+    
+    /* Improve WhatsApp button positioning */
+    .whatsapp-float {
+        bottom: 0.75rem;
+        left: 0.75rem;
+        width: 3rem;
+        height: 3rem;
+    }
+    
+    .whatsapp-float .icon {
+        width: 1.5rem;
+        height: 1.5rem;
+    }
+}
+
+/* Landscape mode on mobile */
+@media (max-height: 500px) and (orientation: landscape) {
+    .section {
+        min-height: auto;
+        padding: 2rem 0;
+    }
+    
+    .nav-content {
+        min-height: 60px;
+    }
+    
+    main {
+        padding-top: 60px;
+    }
+}
+
+/* Touch device optimizations */
+@media (hover: none) and (pointer: coarse) {
+    /* Larger touch targets */
+    .nav-link {
+        padding: 1rem;
+    }
+    
+    /* Remove hover effects on touch devices */
+    .btn:hover,
+    .card:hover,
+    .nav-link:hover {
+        transform: none;
+    }
+    
+    /* Better active states for touch */
+    .btn:active {
+        transform: scale(0.98);
+    }
+}
+
+/* Improve scrolling on mobile */
+@media (max-width: 767px) {
+    /* Smooth scrolling for tables */
+    .table-wrapper {
+        -webkit-overflow-scrolling: touch;
+        scroll-behavior: smooth;
+    }
+    
+    /* Better overflow handling */
+    .prose,
+    .content-card {
+        overflow-wrap: break-word;
+        word-break: break-word;
+    }
+}
+
+/* Fix for iOS Safari bottom bar */
+@supports (-webkit-touch-callout: none) {
+    .whatsapp-float {
+        bottom: calc(1rem + env(safe-area-inset-bottom));
+    }
+    
+    @media (max-width: 480px) {
+        .whatsapp-float {
+            bottom: calc(0.75rem + env(safe-area-inset-bottom));
+        }
+    }
+}
+
+/* Accessibility widget mobile positioning - FORCE TO BOTTOM */
+@media (max-width: 767px) {
+    #userway-s1,
+    #userway-s1.userway_p1,
+    div[id^="userway"],
+    .userway_buttons_wrapper,
+    [class*="userway"] {
+        position: fixed !important;
+        right: 10px !important;
+        bottom: 80px !important;
+        top: auto !important;
+        left: auto !important;
+    }
+}
+
+/* Desktop positioning */
+@media (min-width: 768px) {
+    #userway-s1,
+    #userway-s1.userway_p1,
+    div[id^="userway"],
+    .userway_buttons_wrapper,
+    [class*="userway"] {
+        position: fixed !important;
+        right: 20px !important;
+        bottom: 90px !important;
+        top: auto !important;
+        left: auto !important;
+    }
+}
+
+/* Ensure nav-content is RTL (logo right, menu left) */
+.nav-content {
+    flex-direction: row-reverse !important;
+}
+
+/* Prevent text selection issues on mobile */
+@media (max-width: 767px) {
+    .logo,
+    .nav-link,
+    .btn {
+        -webkit-tap-highlight-color: rgba(37, 99, 235, 0.2);
+        tap-highlight-color: rgba(37, 99, 235, 0.2);
+    }
+}
+
+/* Better image handling on mobile */
+@media (max-width: 767px) {
+    img {
+        max-width: 100%;
+        height: auto;
+        display: block;
+    }
+    
+    .logo-img {
+        width: 35px;
+        height: 35px;
+    }
+    
+    .footer-logo-img {
+        width: 50px;
+        height: 50px;
+    }
+}
+
+/* Improve form layout on mobile */
+@media (max-width: 767px) {
+    .form-row,
+    .signature-fields {
+        grid-template-columns: 1fr !important;
+    }
+    
+    .form-group {
+        margin-bottom: 1rem;
+    }
+    
+    .form-input,
+    .form-textarea {
+        font-size: 16px; /* Prevents zoom on iOS */
+    }
+}
+
+/* Better modal/popup handling on mobile */
+@media (max-width: 767px) {
+    .login-screen {
+        padding: 1rem;
+    }
+    
+    .login-container {
+        max-width: 100%;
+    }
+}
+
+/* Improve navigation menu on mobile */
+@media (max-width: 767px) {
+    .nav-links {
+        max-height: calc(100vh - 70px);
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+    
+    .nav-link {
+        font-size: 1rem;
+        padding: 0.875rem 1rem;
+        border-bottom: 1px solid #f3f4f6;
+    }
+    
+    .nav-link:last-child {
+        border-bottom: none;
+    }
+    
+    /* Prevent body scroll when menu is open */
+    body.menu-open {
+        overflow: hidden;
+        position: fixed;
+        width: 100%;
+    }
+}
+
+/* Fix for very small screens */
+@media (max-width: 360px) {
+    .logo-title {
+        font-size: 0.75rem;
+    }
+    
+    .logo-subtitle {
+        font-size: 0.625rem;
+    }
+    
+    .main-title {
+        font-size: 1.375rem;
+    }
+    
+    .btn {
+        font-size: 0.875rem;
+        padding: 0.875rem;
+    }
+}

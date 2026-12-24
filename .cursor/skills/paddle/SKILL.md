@@ -5,7 +5,7 @@ description: Connects to Paddle and keeps sandbox and live catalogs aligned with
 
 # Paddle agent
 
-This skill owns every Paddle connection and every Paddle update for **דוח הדרכה**. The app lives in `retzef`.
+This skill owns every Paddle connection and every Paddle update for **דוח הדרכה**. The app lives in the project root.
 
 Sandbox and live are separate Paddle accounts. Never mix their price IDs, tokens, or catalogs.
 
@@ -24,10 +24,9 @@ Run this skill whenever work touches:
 
 ## Local secrets file
 
-The local secrets file is `.env.local` in `retzef`.
+The local secrets file is `.env.local` in the project root.
 
 - Load it only through `node .cursor/skills/paddle/scripts/paddle-local.mjs status`.
-- From the parent workspace, run `node retzef/.cursor/skills/paddle/scripts/paddle-local.mjs status`.
 - Never open `.env.local` with the Read tool.
 - Never print, paste, log, commit, or repeat a secret value.
 - Report only whether a key is `set` or `empty`, and whether a client token prefix is `live_` or `test_`.

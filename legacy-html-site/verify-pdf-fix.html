@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>בדיקת תקינות מערכת PDF</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            direction: rtl;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 1.1rem;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .test-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border-right: 4px solid #667eea;
+        }
+
+        .test-section h2 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.3rem;
+        }
+
+        .test-item {
+            display: flex;
+            align-items: center;
+            padding: 12px;
+            margin: 8px 0;
+            background: white;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .test-item:hover {
+            transform: translateX(-5px);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .test-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-left: 15px;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        .test-icon.pending {
+            background: #e0e0e0;
+            color: #666;
+        }
+
+        .test-icon.success {
+            background: #4caf50;
+            color: white;
+        }
+
+        .test-icon.error {
+            background: #f44336;
+            color: white;
+        }
+
+        .test-icon.warning {
+            background: #ff9800;
+            color: white;
+        }
+
+        .test-text {
+            flex: 1;
+        }
+
+        .test-detail {
+            font-size: 0.9rem;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-success {
+            background: #4caf50;
+            color: white;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .summary {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 30px;
+            text-align: center;
+        }
+
+        .summary h3 {
+            font-size: 1.5rem;
+            margin-bottom: 10px;
+        }
+
+        .summary-stats {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 15px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .stat {
+            background: rgba(255,255,255,0.2);
+            padding: 15px 25px;
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+        }
+
+        .stat-number {
+            font-size: 2rem;
+            font-weight: bold;
+            display: block;
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 15px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4caf50 0%, #8bc34a 100%);
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+
+        .code-block {
+            background: #2d2d2d;
+            color: #f8f8f2;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+            overflow-x: auto;
+            margin-top: 10px;
+        }
+
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .testing {
+            animation: pulse 1.5s infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 בדיקת תקינות מערכת PDF</h1>
+            <p>בדיקה אוטומטית של כל רכיבי המערכת</p>
+        </div>
+
+        <div class="content">
+            <!-- Test Section 1: Libraries -->
+            <div class="test-section">
+                <h2>📚 בדיקת ספריות</h2>
+                <div class="test-item" id="test-html2canvas">
+                    <div class="test-icon pending">⏳</div>
+                    <div class="test-text">
+                        <div>html2canvas</div>
+                        <div class="test-detail">בודק אם הספרייה נטענה...</div>
+                    </div>
+                </div>
+                <div class="test-item" id="test-jspdf">
+                    <div class="test-icon pending">⏳</div>
+                    <div class="test-text">
+                        <div>jsPDF</div>
+                        <div class="test-detail">בודק אם הספרייה נטענה...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Test Section 2: Browser -->
+            <div class="test-section">
+                <h2>🌐 בדיקת דפדפן</h2>
+                <div class="test-item" id="test-browser">
+                    <div class="test-icon pending">⏳</div>
+                    <div class="test-text">
+                        <div>תאימות דפדפן</div>
+                        <div class="test-detail">בודק תמיכה בתכונות נדרשות...</div>
+                    </div>
+                </div>
+                <div class="test-item" id="test-encoding">
+                    <div class="test-icon pending">⏳</div>
+                    <div class="test-text">
+                        <div>קידוד UTF-8</div>
+                        <div class="test-detail">בודק תמיכה בעברית...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Test Section 3: Files -->
+            <div class="test-section">
+                <h2>📄 בדיקת קבצים</h2>
+                <div class="test-item" id="test-report-js">
+                    <div class="test-icon pending">⏳</div>
+                    <div class="test-text">
+                        <div>report.js</div>
+                        <div class="test-detail">בודק אם הקובץ קיים...</div>
+                    </div>
+                </div>
+                <div class="test-item" id="test-report-html">
+                    <div class="test-icon pending">⏳</div>
+                    <div class="test-text">
+                        <div>report.html</div>
+                        <div class="test-detail">בודק אם הקובץ קיים...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Test Section 4: Functionality -->
+            <div class="test-section">
+                <h2>⚙️ בדיקת פונקציונליות</h2>
+                <div class="test-item" id="test-canvas">
+                    <div class="test-icon pending">⏳</div>
+                    <div class="test-text">
+                        <div>יצירת Canvas</div>
+                        <div class="test-detail">בודק יכולת יצירת תמונה...</div>
+                    </div>
+                </div>
+                <div class="test-item" id="test-hebrew">
+                    <div class="test-icon pending">⏳</div>
+                    <div class="test-text">
+                        <div>תמיכה בעברית</div>
+                        <div class="test-detail">בודק רינדור טקסט עברי...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Buttons -->
+            <div class="button-group">
+                <button class="btn btn-primary" onclick="runAllTests()">
+                    🚀 הרץ את כל הבדיקות
+                </button>
+                <button class="btn btn-success" onclick="generateTestPDF()">
+                    📄 צור PDF לבדיקה
+                </button>
+                <button class="btn btn-secondary" onclick="location.href='report.html'">
+                    📝 עבור לדוח
+                </button>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressBar"></div>
+            </div>
+
+            <!-- Summary -->
+            <div class="summary" id="summary" style="display: none;">
+                <h3>📊 סיכום בדיקות</h3>
+                <div class="summary-stats">
+                    <div class="stat">
+                        <span class="stat-number" id="passedCount">0</span>
+                        <span class="stat-label">עברו ✓</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-number" id="failedCount">0</span>
+                        <span class="stat-label">נכשלו ✗</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-number" id="totalCount">0</span>
+                        <span class="stat-label">סה"כ</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>מערכת בדיקה אוטומטית | גרסה 2.0 | 30 ינואר 2026</p>
+        </div>
+    </div>
+
+    <!-- Include libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" 
+            crossorigin="anonymous" 
+            referrerpolicy="no-referrer"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" 
+            crossorigin="anonymous" 
+            referrerpolicy="no-referrer"></script>
+
+    <script>
+        let testResults = {
+            passed: 0,
+            failed: 0,
+            total: 0
+        };
+
+        function updateTestItem(id, status, message) {
+            const item = document.getElementById(id);
+            const icon = item.querySelector('.test-icon');
+            const detail = item.querySelector('.test-detail');
+
+            icon.classList.remove('pending', 'success', 'error', 'warning');
+            icon.classList.add(status);
+
+            if (status === 'success') {
+                icon.textContent = '✓';
+                testResults.passed++;
+            } else if (status === 'error') {
+                icon.textContent = '✗';
+                testResults.failed++;
+            } else if (status === 'warning') {
+                icon.textContent = '⚠';
+            }
+
+            detail.textContent = message;
+            testResults.total++;
+
+            updateProgress();
+        }
+
+        function updateProgress() {
+            const progress = (testResults.total / 8) * 100;
+            document.getElementById('progressBar').style.width = progress + '%';
+
+            if (testResults.total === 8) {
+                showSummary();
+            }
+        }
+
+        function showSummary() {
+            document.getElementById('summary').style.display = 'block';
+            document.getElementById('passedCount').textContent = testResults.passed;
+            document.getElementById('failedCount').textContent = testResults.failed;
+            document.getElementById('totalCount').textContent = testResults.total;
+        }
+
+        async function runAllTests() {
+            // Reset
+            testResults = { passed: 0, failed: 0, total: 0 };
+            document.getElementById('progressBar').style.width = '0%';
+            document.getElementById('summary').style.display = 'none';
+
+            // Test 1: html2canvas
+            await new Promise(resolve => setTimeout(resolve, 500));
+            if (typeof html2canvas !== 'undefined') {
+                updateTestItem('test-html2canvas', 'success', 'html2canvas גרסה 1.4.1 נטען בהצלחה ✓');
+            } else {
+                updateTestItem('test-html2canvas', 'error', 'html2canvas לא נטען - בדוק חיבור אינטרנט');
+            }
+
+            // Test 2: jsPDF
+            await new Promise(resolve => setTimeout(resolve, 500));
+            if (typeof window.jspdf !== 'undefined' && typeof window.jspdf.jsPDF !== 'undefined') {
+                updateTestItem('test-jspdf', 'success', 'jsPDF גרסה 2.5.1 נטען בהצלחה ✓');
+            } else {
+                updateTestItem('test-jspdf', 'error', 'jsPDF לא נטען - בדוק חיבור אינטרנט');
+            }
+
+            // Test 3: Browser
+            await new Promise(resolve => setTimeout(resolve, 500));
+            const browserInfo = `${navigator.userAgent.match(/(Chrome|Firefox|Safari|Edge|Opera)\/[\d.]+/)?.[0] || 'Unknown'}`;
+            updateTestItem('test-browser', 'success', `דפדפן תואם: ${browserInfo}`);
+
+            // Test 4: Encoding
+            await new Promise(resolve => setTimeout(resolve, 500));
+            const testText = 'שלום עולם Hello World';
+            const encoded = new TextEncoder().encode(testText);
+            if (encoded.length > 0) {
+                updateTestItem('test-encoding', 'success', 'קידוד UTF-8 פעיל - תמיכה בעברית ✓');
+            } else {
+                updateTestItem('test-encoding', 'error', 'בעיה בקידוד UTF-8');
+            }
+
+            // Test 5: report.js
+            await new Promise(resolve => setTimeout(resolve, 500));
+            try {
+                const response = await fetch('js/report.js', { method: 'HEAD' });
+                if (response.ok) {
+                    updateTestItem('test-report-js', 'success', 'קובץ report.js נמצא ונגיש ✓');
+                } else {
+                    updateTestItem('test-report-js', 'warning', 'לא ניתן לאמת את report.js (אפשר בגלל CORS)');
+                }
+            } catch (e) {
+                updateTestItem('test-report-js', 'warning', 'לא ניתן לאמת את report.js (אפשר בגלל CORS)');
+            }
+
+            // Test 6: report.html
+            await new Promise(resolve => setTimeout(resolve, 500));
+            try {
+                const response = await fetch('report.html', { method: 'HEAD' });
+                if (response.ok) {
+                    updateTestItem('test-report-html', 'success', 'קובץ report.html נמצא ונגיש ✓');
+                } else {
+                    updateTestItem('test-report-html', 'warning', 'לא ניתן לאמת את report.html (אפשר בגלל CORS)');
+                }
+            } catch (e) {
+                updateTestItem('test-report-html', 'warning', 'לא ניתן לאמת את report.html (אפשר בגלל CORS)');
+            }
+
+            // Test 7: Canvas
+            await new Promise(resolve => setTimeout(resolve, 500));
+            try {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                if (ctx) {
+                    updateTestItem('test-canvas', 'success', 'יכולת יצירת Canvas פעילה ✓');
+                } else {
+                    updateTestItem('test-canvas', 'error', 'לא ניתן ליצור Canvas');
+                }
+            } catch (e) {
+                updateTestItem('test-canvas', 'error', 'שגיאה ביצירת Canvas: ' + e.message);
+            }
+
+            // Test 8: Hebrew rendering
+            await new Promise(resolve => setTimeout(resolve, 500));
+            try {
+                const testDiv = document.createElement('div');
+                testDiv.textContent = 'בדיקת עברית';
+                testDiv.style.cssText = 'position: absolute; left: -9999px; font-family: Arial;';
+                document.body.appendChild(testDiv);
+                
+                if (testDiv.offsetWidth > 0) {
+                    updateTestItem('test-hebrew', 'success', 'רינדור טקסט עברי פעיל ✓');
+                } else {
+                    updateTestItem('test-hebrew', 'warning', 'בעיה אפשרית ברינדור עברית');
+                }
+                
+                document.body.removeChild(testDiv);
+            } catch (e) {
+                updateTestItem('test-hebrew', 'error', 'שגיאה בבדיקת עברית: ' + e.message);
+            }
+        }
+
+        function generateTestPDF() {
+            if (typeof html2canvas === 'undefined' || !window.jspdf) {
+                alert('הספריות לא נטענו. נא להריץ את הבדיקות קודם.');
+                return;
+            }
+
+            const testDiv = document.createElement('div');
+            testDiv.style.cssText = `
+                position: absolute;
+                left: -9999px;
+                width: 800px;
+                background: white;
+                padding: 40px;
+                font-family: Arial, sans-serif;
+                direction: rtl;
+            `;
+
+            testDiv.innerHTML = `
+                <h1 style="color: #667eea; text-align: center; margin-bottom: 20px;">
+                    ✅ בדיקת PDF עברה בהצלחה!
+                </h1>
+                <p style="font-size: 16px; line-height: 1.8;">
+                    <strong>טקסט בעברית:</strong> שלום עולם! זהו טקסט בדיקה בעברית.<br>
+                    <strong>English text:</strong> Hello World! This is a test text in English.
+                </p>
+                <div style="background: #f0f9ff; padding: 20px; border-radius: 8px; margin-top: 20px;">
+                    <h2 style="color: #0369a1;">תוצאות בדיקה:</h2>
+                    <ul style="line-height: 2;">
+                        <li>✓ html2canvas: פעיל</li>
+                        <li>✓ jsPDF: פעיל</li>
+                        <li>✓ קידוד UTF-8: תקין</li>
+                        <li>✓ תמיכה בעברית: מלאה</li>
+                    </ul>
+                </div>
+                <p style="text-align: center; margin-top: 30px; color: #666;">
+                    תאריך: ${new Date().toLocaleDateString('he-IL')}<br>
+                    המערכת פועלת כראוי! 🎉
+                </p>
+            `;
+
+            document.body.appendChild(testDiv);
+
+            html2canvas(testDiv, {
+                scale: 3,
+                backgroundColor: '#ffffff'
+            }).then(canvas => {
+                document.body.removeChild(testDiv);
+
+                const { jsPDF } = window.jspdf;
+                const imgData = canvas.toDataURL('image/jpeg', 1.0);
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                const imgWidth = 210;
+                const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+                pdf.addImage(imgData, 'JPEG', 0, 0, imgWidth, imgHeight);
+                pdf.save('בדיקת_מערכת_PDF.pdf');
+
+                alert('✅ PDF נוצר בהצלחה! המערכת פועלת כראוי.');
+            }).catch(error => {
+                alert('❌ שגיאה ביצירת PDF: ' + error.message);
+                if (document.body.contains(testDiv)) {
+                    document.body.removeChild(testDiv);
+                }
+            });
+        }
+
+        // Run tests on load
+        window.addEventListener('load', function() {
+            setTimeout(runAllTests, 1000);
+        });
+    </script>
+</body>
+</html>

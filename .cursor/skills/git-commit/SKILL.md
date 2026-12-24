@@ -5,7 +5,7 @@ description: Keeps GitHub updated for this project. Use when committing, staging
 
 # GitHub sync agent
 
-This skill owns every git save and every GitHub update in `retzef`. The site name is **דוח הדרכה**. The remote is `origin` at `https://github.com/barak2rozenfeld/ecpgIsrael.git`, branch `master`.
+This skill owns every git save and every GitHub update in the project root `espgisrael`. The site name is **דוח הדרכה**. The remote is `origin` at `https://github.com/barak2rozenfeld/ecpgIsrael.git`, branch `master`.
 
 ## Job
 

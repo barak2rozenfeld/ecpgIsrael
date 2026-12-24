@@ -41,3 +41,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local agent copies and generated files
+.claude/
+/supabase/.temp/
+
+# old hosting backup
+/archive/*.gz

@@ -1,16 +1,20 @@
 # מבנה הקוד: דוח הדרכה
 
+התיקייה הראשית היא `C:\CursorProjects\espgisrael`. זה גם שורש Git וגם שורש האתר.
+
 האתר בנוי ב־Next.js עם תיקיית `src`. כל דף הוא תיקייה תחת `src/app`.
 
 ## שורש הפרויקט
 
 ```
-retzef/
+espgisrael/
 ├── src/app/                  דפים וכתובות API
 ├── src/components/           רכיבי מסך
 ├── src/lib/                  לוגיקה משותפת
 ├── public/                   קבצים סטטיים של Next.js
 ├── supabase/                 סכמת מסד הנתונים
+├── legacy-html-site/         האתר הישן, לעיון ולגיבוי
+├── archive/                  גיבוי מהאחסון הקודם
 ├── middleware.ts             רענון התחברות וכותרות מטמון
 ├── next.config.ts            הפניות וכותרות
 ├── package.json              תלויות וגרסה
@@ -23,6 +27,8 @@ retzef/
 ├── ACCESSIBILITY.md          נגישות
 └── CHANGES.md                יומן שינוי מהאתר הישן
 ```
+
+האתר הישן ב־`legacy-html-site` והגיבוי ב־`archive` אינם חלק מהאתר החי.
 
 ## דפים: `src/app`
 
