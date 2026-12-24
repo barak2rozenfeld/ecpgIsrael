@@ -26,7 +26,7 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // IMPORTANT: refresh the session; do not run code between this and returning.
+  // IMPORTANT: refresh the session before returning the response.
   await supabase.auth.getUser();
 
   return response;
