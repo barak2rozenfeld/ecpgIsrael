@@ -28,7 +28,7 @@ espgisrael/
 ├── CHANGES.md                יומן שינוי מהאתר הישן
 ├── AGENTS.md                 חוקת עבודה לכל מודל
 ├── CLAUDE.md                 כניסה ל־Claude ולמודלים אחרים
-├── TESTING.md                בודקים, הרשאות ודוח בדיקות
+├── TESTING.md                בודקים, הרשאות, דוח סוכנים ודוח בדיקות
 ├── .cursor/skills/           מומחי Cursor
 └── .agents/skills/           אותם מומחים למודלים אחרים
 ```

@@ -1,13 +1,27 @@
 ---
-description: End every reply with an organized test report table
+description: End every session with an agent work table and a test report table
 alwaysApply: true
 ---
 
-# Test report at the end of every reply
+# Session report at the end of every reply
 
-Every reply ends with a Hebrew test report.
+Every reply that finishes a request ends with two Hebrew tables from `TESTING.md`.
 
-Use this table:
+First table: every agent, including those who did not work.
+
+| סוכן | עבד? | מה עשה | סיכום |
+| --- | --- | --- | --- |
+| סוכן ראשי | כן / לא | | |
+| עברית ו־RTL | כן / לא | | |
+| UX ו־UI | כן / לא | | |
+| סייבר | כן / לא | | |
+| בודקי משתמשים | כן / לא | | |
+| בדיקות מנהל | כן / לא | | |
+| Paddle | כן / לא | | |
+| בדיקת פרסום | כן / לא | | |
+| GitHub | כן / לא | | |
+
+Second table: the test report.
 
 | תחום | מה נבדק | סטטוס | פירוט |
 | --- | --- | --- | --- |
@@ -25,6 +39,6 @@ Use this table:
 | סייבר | | | |
 | מנהל | | | |
 
-After the table write one line: `אפשר לפרסם` or `אסור לפרסם`, and the reason.
+After both tables write one line: `אפשר לפרסם` or `אסור לפרסם`, and the reason.
 
-Mark a row `לא רלוונטי` only when the current work cannot affect that area. Mark `לא נבדק` when a live account or a secret is missing. Do not invent a pass.
+Mark an agent `כן` only if that agent actually ran. Mark `לא` when there was no need, or access was missing. Do not invent work.

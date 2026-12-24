@@ -23,7 +23,7 @@ Run this before every GitHub publish.
 7. Bump `site.version` and `package.json` together.
 8. Publish with `.cursor/skills/git-commit/SKILL.md`.
 9. After deploy, open `https://ecpgisrael.space` and confirm the footer version.
-10. End the reply with the test report table from `TESTING.md`.
+10. End the session with the agent work table and the test report table from `TESTING.md`.
 
 ## Blocking failures
 

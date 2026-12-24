@@ -16,6 +16,6 @@ Every local change in the project root must go to git. Do not leave finished wor
 3. Keep the footer version identical to `site.version`.
 4. Follow `.cursor/skills/git-commit/SKILL.md`: commit and push to `origin/master`.
 5. Never commit `.env.local`, passwords, API keys, or other secrets.
-6. End the reply with the test report table from `TESTING.md`.
+6. End the session with the agent work table and the test report table from `TESTING.md`.
 
 The live site is `https://ecpgisrael.space`. The footer version is how we track what is published.
