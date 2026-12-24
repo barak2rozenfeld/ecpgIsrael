@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Heebo } from "next/font/google";
 import Script from "next/script";
 import DeploymentGuard from "@/components/DeploymentGuard";
+import HiliAssistant from "@/components/HiliAssistant";
 import IdleSession from "@/components/IdleSession";
 import { DEPLOY_RECOVERY_SCRIPT } from "@/lib/deploy-recovery";
 import "./globals.css";
@@ -46,6 +47,7 @@ export default function RootLayout({
         <DeploymentGuard />
         <IdleSession />
         {children}
+        <HiliAssistant />
       </body>
     </html>
   );

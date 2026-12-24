@@ -88,7 +88,8 @@ espgisrael/
 | `Navbar.tsx` `Footer.tsx` `Logo.tsx` `Background.tsx` | מעטפת האתר |
 | `AuthForm.tsx` `ForgotPasswordForm.tsx` `ResetPasswordForm.tsx` | התחברות וסיסמה |
 | `Pricing.tsx` `PricingSection.tsx` `PayCheckout.tsx` `PaddleCheckoutButton.tsx` `CouponBox.tsx` | מחירון וקופה |
-| `ReportDocument.tsx` `ReportPlanTools.tsx` `HiliPanel.tsx` | תצוגת הדוח, כלים לפי מסלול, והילי |
+| `ReportDocument.tsx` `ReportPlanTools.tsx` | תצוגת הדוח וכלים לפי מסלול |
+| `HiliAssistant.tsx` `HiliAvatar.tsx` | הילי כשיחה עם אווטאר אחרי התחברות |
 | `HistoryReportList.tsx` `HistoryReportView.tsx` | הדוחות שלי |
 | `BrandLogoSettings.tsx` | לוגו אישי על הדוח |
 | `OrgDashboard.tsx` `OrgInviteBanner.tsx` | ארגון |
@@ -106,7 +107,7 @@ espgisrael/
 | `session.ts` `after-login.ts` `password.ts` | התחברות וסיסמה |
 | `supabase/` | חיבור ל־Supabase בצד הלקוח, בשרת, ובניהול |
 | `reports.ts` `report-form.ts` `report-pdf.ts` `report-dates.ts` `share-report.ts` | שמירה, טופס, PDF ושיתוף |
-| `hili.ts` `hili-access.ts` `hili-reports.ts` | הילי: ספק, תקרה, טיוטה, חיפוש דוחות שמורים, ובדיקת מסלול |
+| `hili.ts` `hili-access.ts` `hili-reports.ts` `hili-bridge.ts` | הילי: ספק, תקרה, טיוטה, חיפוש דוחות שמורים, גשר לטופס, ובדיקת מסלול |
 | `kindergartens.ts` | מעונות שמורים |
 | `brand-logo.ts` | לוגו על הדוח |
 | `paddle.ts` `paddle-*.ts` | קופה, מנוי, קופונים, webhook |

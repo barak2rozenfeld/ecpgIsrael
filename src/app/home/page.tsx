@@ -113,6 +113,11 @@ export default async function SignedInHomePage({
                   ? "אחרי אישור ההזמנה לארגון אפשר ליצור דוח."
                   : "כדי ליצור דוח צריך מנוי פעיל."}
           </p>
+          {features.canUseHili ? (
+            <p className="mt-3 text-sm text-slate-700">
+              הילי העוזרת האישית זמינה מהאווטאר בפינת המסך. אפשר להתכתב איתה כבר מהאזור שלי.
+            </p>
+          ) : null}
           {user?.email ? (
             <p className="mt-2 text-sm text-slate-600" dir="ltr">
               {user.email}
