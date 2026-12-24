@@ -24,13 +24,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "לא התקבלה הקלטה" }, { status: 400 });
   }
 
-  if (String(form.get("consent") ?? "") !== "true") {
-    return NextResponse.json(
-      { error: "לפני הקלטה להילי צריך לאשר שהתוכן ישמש למילוי טיוטת הדוח." },
-      { status: 400 }
-    );
-  }
-
   const sessionId = String(form.get("sessionId") ?? "").trim().slice(0, 80);
   if (!sessionId) {
     return NextResponse.json({ error: "חסר מזהה שיחה" }, { status: 400 });

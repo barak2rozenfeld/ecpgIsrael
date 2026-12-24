@@ -73,30 +73,39 @@ export function consumeStartNewReport() {
   return flagged;
 }
 
-export function readStoredChat(): {
+export type HiliStoredChat = {
   sessionId: string;
   messages: HiliChatMessage[];
-  consent: boolean;
-} | null {
+  draft?: ReportForm;
+  readyForForm?: boolean;
+  missing?: string[];
+};
+
+export function readStoredChat(): HiliStoredChat | null {
   if (!canUseSession()) return null;
   try {
     const raw = sessionStorage.getItem(HILI_CHAT_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as {
-      sessionId: string;
-      messages: HiliChatMessage[];
-      consent: boolean;
+    const parsed = JSON.parse(raw) as HiliStoredChat;
+    if (!parsed || typeof parsed.sessionId !== "string") return null;
+    return {
+      sessionId: parsed.sessionId,
+      messages: Array.isArray(parsed.messages) ? parsed.messages : [],
+      draft: parsed.draft,
+      readyForForm: Boolean(parsed.readyForForm),
+      missing: Array.isArray(parsed.missing) ? parsed.missing : [],
     };
   } catch {
     return null;
   }
 }
 
-export function writeStoredChat(state: {
-  sessionId: string;
-  messages: HiliChatMessage[];
-  consent: boolean;
-}) {
+export function writeStoredChat(state: HiliStoredChat) {
   if (!canUseSession()) return;
   sessionStorage.setItem(HILI_CHAT_KEY, JSON.stringify(state));
+}
+
+export function clearStoredChat() {
+  if (!canUseSession()) return;
+  sessionStorage.removeItem(HILI_CHAT_KEY);
 }

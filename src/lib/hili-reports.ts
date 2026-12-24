@@ -202,6 +202,60 @@ export function latestKindergartenReport(
   return matches[0] ?? null;
 }
 
+export function uniqueKindergartenCards(cards: HiliReportCard[]) {
+  const seen = new Map<string, HiliReportCard>();
+  for (const card of cards) {
+    const name = card.kindergartenName.trim();
+    if (!name) continue;
+    const key = normalizeReportText(name);
+    if (!seen.has(key)) seen.set(key, card);
+  }
+  return [...seen.values()];
+}
+
+export function matchKindergartenByName(cards: HiliReportCard[], name: string) {
+  const query = normalizeReportText(name);
+  if (!query) {
+    return { status: "none" as const, cards: [] as HiliReportCard[] };
+  }
+  const unique = uniqueKindergartenCards(cards);
+  const exact = unique.filter(
+    (card) => normalizeReportText(card.kindergartenName) === query
+  );
+  const pool = exact.length
+    ? exact
+    : unique.filter((card) => {
+        const saved = normalizeReportText(card.kindergartenName);
+        return saved.includes(query) || query.includes(saved);
+      });
+  if (pool.length === 1) {
+    const key = normalizeReportText(pool[0].kindergartenName);
+    return {
+      status: "existing" as const,
+      cards: cards.filter(
+        (card) => normalizeReportText(card.kindergartenName) === key
+      ),
+    };
+  }
+  if (pool.length > 1) {
+    return { status: "ambiguous" as const, cards: pool };
+  }
+  return { status: "new" as const, cards: [] as HiliReportCard[] };
+}
+
+export function mentionedKindergarten(
+  cards: HiliReportCard[],
+  message: string
+) {
+  const text = normalizeReportText(message);
+  if (!text) return null;
+  const hits = uniqueKindergartenCards(cards).filter((card) => {
+    const name = normalizeReportText(card.kindergartenName);
+    return name.length >= 2 && text.includes(name);
+  });
+  return hits.length === 1 ? hits[0] : null;
+}
+
 export async function loadOwnHiliReport(
   userId: string,
   reportId: string

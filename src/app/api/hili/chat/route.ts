@@ -7,12 +7,15 @@ import {
   listOwnHiliReports,
   loadOwnHiliReport,
   looksLikeVisitDescription,
+  matchKindergartenByName,
+  mentionedKindergarten,
   searchOwnHiliReports,
   wantsLatestReport,
   wantsRecentReportList,
   type HiliReportAction,
   type HiliReportCard,
 } from "@/lib/hili-reports";
+import { reportToForm, type ReportForm } from "@/lib/report-form";
 import {
   HILI_MAX_MESSAGE_CHARS,
   HILI_MAX_MESSAGES,
@@ -79,6 +82,92 @@ function pickReportId(
   return matches.length === 1 ? matches[0] : null;
 }
 
+const STABLE_KINDERGARTEN_FIELDS = [
+  "kindergartenName",
+  "kindergartenSymbol",
+  "authority",
+  "infantsStaff",
+  "toddlersStaff",
+  "oldersStaff",
+  "mixedStaff",
+] as const;
+
+function fillEmptyStableFields(draft: ReportForm, previous: ReportForm) {
+  const next = { ...draft };
+  for (const key of STABLE_KINDERGARTEN_FIELDS) {
+    if (!next[key]?.trim() && previous[key]?.trim()) {
+      next[key] = previous[key].trim();
+    }
+  }
+  return next;
+}
+
+async function enrichKindergartenDraft(options: {
+  userId: string;
+  draft: ReportForm;
+  reports: HiliReportCard[];
+  userMessage: string;
+}) {
+  let draft = { ...options.draft };
+  if (!draft.kindergartenName.trim()) {
+    const mentioned = mentionedKindergarten(options.reports, options.userMessage);
+    if (mentioned?.kindergartenName) {
+      draft.kindergartenName = mentioned.kindergartenName;
+    }
+  }
+  const name = draft.kindergartenName.trim();
+  if (!name) {
+    return {
+      draft,
+      kindergartenStatus: null as "existing" | "new" | "ambiguous" | null,
+      kindergartenMatches: [] as HiliReportCard[],
+    };
+  }
+  const matched = matchKindergartenByName(options.reports, name);
+  if (matched.status === "existing" && matched.cards[0]) {
+    const previous = await loadOwnHiliReport(options.userId, matched.cards[0].id);
+    if (previous) {
+      draft = fillEmptyStableFields(draft, reportToForm(previous));
+      draft.kindergartenName = previous.kindergarten_name.trim() || draft.kindergartenName;
+    }
+    return {
+      draft,
+      kindergartenStatus: "existing" as const,
+      kindergartenMatches: matched.cards.slice(0, 8),
+    };
+  }
+  if (matched.status === "ambiguous") {
+    return {
+      draft,
+      kindergartenStatus: "ambiguous" as const,
+      kindergartenMatches: matched.cards.slice(0, 8),
+    };
+  }
+  return {
+    draft,
+    kindergartenStatus: matched.status === "new" ? ("new" as const) : null,
+    kindergartenMatches: [] as HiliReportCard[],
+  };
+}
+
+function withKindergartenReply(
+  reply: string,
+  status: "existing" | "new" | "ambiguous" | null,
+  name: string
+) {
+  if (!status || !name.trim()) return reply;
+  if (status === "existing" && !/קיים/.test(reply)) {
+    return `${reply} המעון ${name} כבר קיים בחשבון.`.trim();
+  }
+  if (status === "new" && !/חדש/.test(reply)) {
+    return `${reply} המעון ${name} עדיין לא מופיע בדוחות השמורים, ולכן הוא מעון חדש.`.trim();
+  }
+  if (status === "ambiguous" && !/כמה מעונות|איזה מעון/.test(reply)) {
+    return `${reply} נמצאו כמה מעונות דומים. אפשר לכתוב את שם המעון המדויק.`.trim();
+  }
+  return reply;
+}
+
 export async function POST(request: Request) {
   const auth = await requireHiliUser();
   if (auth.error) return auth.error;
@@ -87,17 +176,13 @@ export async function POST(request: Request) {
   if (blocked) return blocked;
 
   const body = (await request.json().catch(() => null)) as {
-    consent?: boolean;
     sessionId?: string;
     messages?: unknown;
     draft?: unknown;
   } | null;
 
-  if (!body?.consent) {
-    return NextResponse.json(
-      { error: "לפני שליחה להילי צריך לאשר שהתוכן ישמש למילוי הדוח, לחיפוש, או לפתיחת דוח שמור." },
-      { status: 400 }
-    );
+  if (!body) {
+    return NextResponse.json({ error: "ההודעה אינה תקינה" }, { status: 400 });
   }
 
   const sessionId = String(body.sessionId ?? "").trim().slice(0, 80);
@@ -212,7 +297,7 @@ export async function POST(request: Request) {
       result.offTopic || action === "open" || action === "continue"
         ? currentDraft
         : mergeDraft(currentDraft, result.draft);
-    const draft =
+    let draft =
       result.offTopic || action === "open" || action === "continue"
         ? mergedDraft
         : applyHiliDraftDefaults(mergedDraft, {
@@ -222,6 +307,21 @@ export async function POST(request: Request) {
               action === "fill" &&
               (looksLikeVisitDescription(userMessage) || draftHasVisitContent(mergedDraft)),
           });
+    let kindergartenStatus: "existing" | "new" | "ambiguous" | null = null;
+    if (!result.offTopic && action === "fill") {
+      const enriched = await enrichKindergartenDraft({
+        userId: auth.user.id,
+        draft,
+        reports,
+        userMessage,
+      });
+      draft = enriched.draft;
+      kindergartenStatus = enriched.kindergartenStatus;
+      if (enriched.kindergartenStatus === "ambiguous" && !matches.length) {
+        matches = enriched.kindergartenMatches;
+      }
+      reply = withKindergartenReply(reply, kindergartenStatus, draft.kindergartenName);
+    }
     const readyForForm =
       !result.offTopic &&
       action === "fill" &&
@@ -256,6 +356,7 @@ export async function POST(request: Request) {
       openedReport,
       asCopy,
       startNew,
+      kindergartenStatus,
       usage: await getAccountHiliUsage(auth.user.id),
     });
   } catch (error) {

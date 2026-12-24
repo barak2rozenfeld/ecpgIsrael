@@ -1,14 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import HiliAvatar from "@/components/HiliAvatar";
 import {
   HILI_APPLY_EVENT,
   HILI_NEW_EVENT,
   HILI_OPEN_EVENT,
+  clearStoredChat,
+  clearStoredDraft,
   markStartNewReport,
+  readStoredChat,
   readStoredForm,
+  writeStoredChat,
   writeStoredDraft,
   type HiliChatMessage,
 } from "@/lib/hili-bridge";
@@ -38,6 +42,41 @@ function newSessionId() {
   return `hili-${Date.now()}`;
 }
 
+function MicIcon({ recording }: { recording: boolean }) {
+  if (recording) {
+    return (
+      <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+        <rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true" fill="none">
+      <rect x="9" y="3.5" width="6" height="11" rx="3" stroke="currentColor" strokeWidth="1.8" />
+      <path
+        d="M6.5 11.5a5.5 5.5 0 0 0 11 0M12 17v3.5"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function SendIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true" fill="none">
+      <path
+        d="M19 12H7M11 6l-6 6 6 6"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export default function HiliAssistant() {
   const router = useRouter();
   const pathname = usePathname();
@@ -47,24 +86,56 @@ export default function HiliAssistant() {
   const [available, setAvailable] = useState<boolean | null>(null);
   const [unavailableReason, setUnavailableReason] = useState<string | null>(null);
   const [usage, setUsage] = useState<HiliUsage | null>(null);
-  const [consent, setConsent] = useState(false);
-  const [inputMode, setInputMode] = useState<"type" | "record">("type");
   const [text, setText] = useState("");
   const [messages, setMessages] = useState<HiliChatMessage[]>([]);
   const [draft, setDraft] = useState<ReportForm>(emptyReportForm());
   const [matches, setMatches] = useState<ReportMatch[]>([]);
   const [busy, setBusy] = useState(false);
+  const [busyLabel, setBusyLabel] = useState("חשיבה");
   const [error, setError] = useState("");
   const [readyForForm, setReadyForForm] = useState(false);
   const [missing, setMissing] = useState<string[]>([]);
+  const [kindergartenStatus, setKindergartenStatus] = useState<
+    "existing" | "new" | "ambiguous" | null
+  >(null);
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
-  const sessionId = useMemo(() => newSessionId(), []);
+  const [sessionId, setSessionId] = useState("");
+  const [hydrated, setHydrated] = useState(false);
   const mediaRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
   const startedAtRef = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const threadRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const stored = readStoredChat();
+      if (stored?.sessionId) {
+        setSessionId(stored.sessionId);
+        setMessages(stored.messages);
+        if (stored.draft) setDraft(stored.draft);
+        setReadyForForm(Boolean(stored.readyForForm));
+        setMissing(stored.missing ?? []);
+      } else {
+        setSessionId(newSessionId());
+      }
+      setHydrated(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated || !sessionId) return;
+    writeStoredChat({
+      sessionId,
+      messages,
+      draft,
+      readyForForm,
+      missing,
+    });
+  }, [hydrated, sessionId, messages, draft, readyForForm, missing]);
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
@@ -147,6 +218,10 @@ export default function HiliAssistant() {
   }, [open]);
 
   useEffect(() => {
+    threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight });
+  }, [messages, busy, matches, recording]);
+
+  useEffect(() => {
     return () => stopTracks();
   }, []);
 
@@ -204,10 +279,28 @@ export default function HiliAssistant() {
     goToReport("/report");
   }
 
+  function startFreshSession() {
+    if (recording) void finishRecording(true);
+    clearStoredChat();
+    clearStoredDraft();
+    setSessionId(newSessionId());
+    setMessages([]);
+    setDraft(emptyReportForm());
+    setMatches([]);
+    setText("");
+    setError("");
+    setReadyForForm(false);
+    setMissing([]);
+    setKindergartenStatus(null);
+    setBusy(false);
+    inputRef.current?.focus();
+  }
+
   async function sendChat(content: string) {
     const nextMessages = [...messages, { role: "user" as const, content }];
     setMessages(nextMessages);
     setBusy(true);
+    setBusyLabel("חשיבה");
     setError("");
     setMatches([]);
     try {
@@ -215,7 +308,6 @@ export default function HiliAssistant() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          consent,
           sessionId,
           messages: nextMessages,
           draft: mergeReportForm(readStoredForm(), draft),
@@ -230,6 +322,13 @@ export default function HiliAssistant() {
         Array.isArray(json.missing)
           ? json.missing.filter((item: unknown) => typeof item === "string").slice(0, 4)
           : []
+      );
+      setKindergartenStatus(
+        json.kindergartenStatus === "existing" ||
+          json.kindergartenStatus === "new" ||
+          json.kindergartenStatus === "ambiguous"
+          ? json.kindergartenStatus
+          : null
       );
       if (json.usage) setUsage(json.usage);
       if (Array.isArray(json.matches)) setMatches(json.matches as ReportMatch[]);
@@ -253,21 +352,14 @@ export default function HiliAssistant() {
 
   async function handleSend(preset?: string) {
     const content = (preset ?? text).trim();
-    if (!content || busy) return;
-    if (!consent) {
-      setError("לפני שליחה להילי צריך לאשר שהתוכן ישמש למילוי הדוח, לחיפוש, או לפתיחת דוח שמור.");
-      return;
-    }
+    if (!content || busy || recording || !sessionId) return;
     if (!preset) setText("");
     await sendChat(content);
   }
 
   async function startRecording() {
     setError("");
-    if (!consent) {
-      setError("לפני הקלטה להילי צריך לאשר שהתוכן ישמש למילוי טיוטת הדוח.");
-      return;
-    }
+    if (busy || recording) return;
     if (!navigator.mediaDevices?.getUserMedia) {
       setError("ההקלטה אינה זמינה בדפדפן הזה. אפשר לכתוב את ההודעה.");
       return;
@@ -314,9 +406,9 @@ export default function HiliAssistant() {
     if (cancelled) return;
 
     setBusy(true);
+    setBusyLabel("תמלול");
     try {
       const payload = new FormData();
-      payload.set("consent", "true");
       payload.set("sessionId", sessionId);
       payload.set("durationSeconds", String(durationSeconds));
       payload.set("audio", blob, "hili-audio.webm");
@@ -333,126 +425,136 @@ export default function HiliAssistant() {
     }
   }
 
+  function onComposerSubmit(event: FormEvent) {
+    event.preventDefault();
+    void handleSend();
+  }
+
   const panelId = useMemo(() => "hili-assistant-panel", []);
 
   if (!visible) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex justify-start p-4 sm:p-5">
-      <div className="pointer-events-auto flex w-full max-w-sm flex-col items-start gap-3">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex justify-start p-3 sm:p-5">
+      <div className="pointer-events-auto flex w-full max-w-[24.5rem] flex-col items-start gap-3">
         {open ? (
           <section
             id={panelId}
             role="dialog"
             aria-modal="false"
             aria-labelledby="hili-assistant-title"
-            className="flex max-h-[min(36rem,calc(100vh-7rem))] w-full flex-col overflow-hidden rounded-3xl border border-violet-100 bg-white shadow-2xl shadow-violet-900/20"
+            className="flex h-[min(40rem,calc(100vh-6.5rem))] w-full flex-col overflow-hidden rounded-[1.75rem] border border-violet-100 bg-white shadow-2xl shadow-violet-900/20"
           >
-            <header className="flex items-center gap-3 border-b border-violet-100 bg-violet-50 px-4 py-3">
+            <header className="flex items-center gap-3 border-b border-violet-100 bg-gradient-to-l from-violet-50 to-white px-4 py-3">
               <HiliAvatar size={44} />
               <div className="min-w-0 flex-1">
                 <h2 id="hili-assistant-title" className="text-base font-extrabold text-slate-900">
-                  הילי העוזרת האישית
+                  הילי
                 </h2>
-                <p className="text-xs text-slate-600">אפשר למלא את כל הדוח מהשיחה, לכתוב או להקליט.</p>
+                <p className="truncate text-xs text-slate-600">
+                  {recording
+                    ? `הקלטה פעילה: ${seconds} שניות`
+                    : busy
+                      ? busyLabel
+                      : "אפשר לכתוב או להקליט, כמו בכל עוזר אישי"}
+                </p>
               </div>
               <button
                 type="button"
+                onClick={startFreshSession}
+                className="rounded-full px-2.5 py-1 text-xs font-semibold text-violet-800 hover:bg-violet-50"
+              >
+                שיחה חדשה
+              </button>
+              <button
+                type="button"
                 onClick={() => setOpen(false)}
-                className="rounded-full px-3 py-1 text-sm font-semibold text-violet-800 hover:bg-white"
+                className="rounded-full px-2.5 py-1 text-sm font-semibold text-violet-800 hover:bg-violet-50"
               >
                 סגירה
               </button>
             </header>
-            <div className="space-y-3 overflow-y-auto p-4">
+
+            <div ref={threadRef} className="flex-1 space-y-3 overflow-y-auto bg-slate-50/80 px-3 py-3">
               {usage ? (
-                <p className="rounded-xl bg-violet-50 px-3 py-2 text-xs text-slate-700">
+                <p className="px-1 text-[11px] text-slate-500">
                   נשארו {usage.reportsRemaining} מתוך {usage.reportsLimit} דוחות עם הילי החודש.
                 </p>
               ) : null}
               {available === null ? (
-                <p role="status" className="text-sm font-semibold text-slate-700">
+                <p role="status" className="px-1 text-sm font-semibold text-slate-700">
                   טעינה
                 </p>
               ) : available === false ? (
-                <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
+                <p role="status" className="rounded-2xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
                   {unavailableReason === "provider_quota"
                     ? "הילי לא זמינה כרגע בגלל מכסת הספק. אפשר למלא את הדוח בטופס הידני."
                     : "הילי עדיין לא זמינה כרגע. אפשר למלא את הדוח בטופס הידני."}
                 </p>
               ) : (
                 <>
-                  <label className="flex items-start gap-3 text-sm text-slate-800">
-                    <input
-                      type="checkbox"
-                      checked={consent}
-                      onChange={(e) => setConsent(e.target.checked)}
-                      className="mt-1"
-                    />
-                    <span>
-                      מאשרים שההודעה, ההקלטה, ורשימת הדוחות השמורים של החשבון יישלחו לשרת
-                      ולספק הבינה המלאכותית רק כדי למלא טיוטה, לחפש דוח, או לפתוח דוח שמור.
-                      ההקלטה נמחקת אחרי התמלול. האחריות לבדיקה ולאישור נשארת אצל מי שמפיק את הדוח.
-                    </span>
-                  </label>
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <button
-                      type="button"
-                      onClick={() => setInputMode("type")}
-                      className={`rounded-xl px-4 py-2 text-sm font-semibold ${
-                        inputMode === "type" ? "bg-violet-800 text-white" : "bg-violet-50 text-violet-800"
-                      }`}
-                    >
-                      כתיבה
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setInputMode("record")}
-                      className={`rounded-xl px-4 py-2 text-sm font-semibold ${
-                        inputMode === "record" ? "bg-violet-800 text-white" : "bg-violet-50 text-violet-800"
-                      }`}
-                    >
-                      הקלטה
-                    </button>
-                  </div>
-                  <div className="flex flex-col gap-2 sm:flex-row">
+                  <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => void handleSend("אפשר להתחיל דוח חדש")}
-                      disabled={busy}
-                      className="rounded-xl bg-violet-50 px-4 py-2 text-sm font-semibold text-violet-800 disabled:opacity-60"
+                      disabled={busy || recording}
+                      className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-violet-800 ring-1 ring-violet-100 disabled:opacity-60"
                     >
                       דוח חדש
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleSend("הציגי את הדוחות האחרונים")}
-                      disabled={busy}
-                      className="rounded-xl bg-violet-50 px-4 py-2 text-sm font-semibold text-violet-800 disabled:opacity-60"
+                      disabled={busy || recording}
+                      className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-violet-800 ring-1 ring-violet-100 disabled:opacity-60"
                     >
                       חיפוש דוח שמור
                     </button>
                   </div>
-                  <div className="max-h-48 space-y-2 overflow-y-auto rounded-xl bg-slate-50 p-3">
-                    {messages.length === 0 ? (
-                      <p className="text-sm text-slate-600">
-                        שלום, כאן הילי. אפשר לתאר ביקור במילים שלכם, ואני אמלא את הדוח. אפשר גם לבקש דוח חדש או לחפש דוח שמור.
+
+                  {messages.length === 0 ? (
+                    <div className="flex items-end gap-2">
+                      <HiliAvatar size={28} />
+                      <p className="max-w-[85%] rounded-2xl rounded-es-md bg-white px-3 py-2 text-sm leading-6 text-slate-800 shadow-sm">
+                        שלום, כאן הילי. אפשר לתאר ביקור במילים שלכם, ואני אסיק מה נאמר ואיפה לשים כל חלק בדוח.
                       </p>
-                    ) : (
-                      messages.map((message, index) => (
+                    </div>
+                  ) : (
+                    messages.map((message, index) => (
+                      <div
+                        key={`${message.role}-${index}`}
+                        className={`flex items-end gap-2 ${
+                          message.role === "user" ? "flex-row-reverse" : ""
+                        }`}
+                      >
+                        {message.role === "assistant" ? <HiliAvatar size={28} /> : null}
                         <p
-                          key={`${message.role}-${index}`}
-                          className={`rounded-xl px-3 py-2 text-sm ${
+                          className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm leading-6 shadow-sm ${
                             message.role === "user"
-                              ? "bg-violet-100 text-slate-900"
-                              : "bg-white text-slate-800"
+                              ? "rounded-ee-md bg-violet-800 text-white"
+                              : "rounded-es-md bg-white text-slate-800"
                           }`}
                         >
                           {message.content}
                         </p>
-                      ))
-                    )}
-                  </div>
+                      </div>
+                    ))
+                  )}
+
+                  {busy ? (
+                    <div className="flex items-end gap-2" role="status" aria-live="polite">
+                      <HiliAvatar size={28} />
+                      <div className="rounded-2xl rounded-es-md bg-white px-3 py-2 shadow-sm">
+                        <span className="sr-only">{busyLabel}</span>
+                        <span className="flex items-center gap-1.5" aria-hidden="true">
+                          <span className="hili-thinking-dot" />
+                          <span className="hili-thinking-dot" />
+                          <span className="hili-thinking-dot" />
+                        </span>
+                      </div>
+                    </div>
+                  ) : null}
+
                   {matches.length ? (
                     <ul className="space-y-2">
                       {matches.map((report) => (
@@ -461,12 +563,13 @@ export default function HiliAssistant() {
                             type="button"
                             onClick={() => {
                               setBusy(true);
+                              setBusyLabel("פתיחה");
                               setError("");
                               void openSavedReport(report.id, false)
                                 .catch((err: Error) => setError(err.message))
                                 .finally(() => setBusy(false));
                             }}
-                            className="flex w-full items-center justify-between rounded-xl bg-white px-4 py-3 text-right ring-1 ring-slate-200 hover:bg-violet-50"
+                            className="flex w-full items-center justify-between rounded-2xl bg-white px-4 py-3 text-right ring-1 ring-slate-200 hover:bg-violet-50"
                           >
                             <span className="text-sm font-semibold text-slate-900">
                               {report.kindergartenName || "מעון בלי שם"}
@@ -479,70 +582,19 @@ export default function HiliAssistant() {
                       ))}
                     </ul>
                   ) : null}
-                  {inputMode === "type" ? (
-                    <div className="space-y-2">
-                      <label className="block text-sm font-semibold text-slate-800">
-                        הודעה להילי
-                        <textarea
-                          ref={inputRef}
-                          value={text}
-                          onChange={(e) => setText(e.target.value)}
-                          rows={3}
-                          className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900"
-                          placeholder="אפשר לתאר את הביקור, לבקש דוח חדש, או לחפש דוח שמור"
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => void handleSend()}
-                        disabled={busy}
-                        className="rounded-xl bg-violet-800 px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
-                      >
-                        {busy ? "שליחה" : "שליחה להילי"}
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      <p className="text-sm text-slate-700">
-                        מקליטים אחרי הביקור, בלי ילדים ברקע. עד 8 דקות.
-                        {recording ? ` ההקלטה רצה: ${seconds} שניות.` : ""}
-                      </p>
-                      <div className="flex flex-col gap-2 sm:flex-row">
-                        {!recording ? (
-                          <button
-                            type="button"
-                            onClick={() => void startRecording()}
-                            disabled={busy}
-                            className="rounded-xl bg-violet-800 px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
-                          >
-                            התחלת הקלטה
-                          </button>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => void finishRecording(false)}
-                              className="rounded-xl bg-violet-800 px-4 py-3 text-sm font-bold text-white"
-                            >
-                              סיום ותמלול
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void finishRecording(true)}
-                              className="rounded-xl border border-violet-300 bg-white px-4 py-3 text-sm font-bold text-violet-800"
-                            >
-                              ביטול הקלטה
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  )}
+
                   {draft.kindergartenName.trim() || readyForForm ? (
-                    <div className="space-y-2 rounded-xl bg-violet-50 p-3">
+                    <div className="space-y-1 rounded-2xl bg-white p-3 ring-1 ring-violet-100">
                       <p className="text-sm font-semibold text-slate-800">מה כבר מולא בטיוטה</p>
                       {draft.kindergartenName.trim() ? (
-                        <p className="text-sm text-slate-700">מעון: {draft.kindergartenName}</p>
+                        <p className="text-sm text-slate-700">
+                          מעון: {draft.kindergartenName}
+                          {kindergartenStatus === "existing"
+                            ? " · מעון קיים בחשבון"
+                            : kindergartenStatus === "new"
+                              ? " · מעון חדש"
+                              : ""}
+                        </p>
                       ) : null}
                       {draft.reportDate.trim() ? (
                         <p className="text-sm text-slate-700">תאריך: {draft.reportDate}</p>
@@ -559,8 +611,9 @@ export default function HiliAssistant() {
                       ) : null}
                     </div>
                   ) : null}
+
                   {readyForForm ? (
-                    <div className="space-y-3 rounded-xl bg-emerald-50 p-3">
+                    <div className="space-y-3 rounded-2xl bg-emerald-50 p-3">
                       <p className="text-sm font-semibold text-slate-800">
                         זו טיוטה. צריך לבדוק ולאשר בטופס לפני הפקת PDF.
                       </p>
@@ -583,17 +636,83 @@ export default function HiliAssistant() {
                   ) : null}
                 </>
               )}
-              {busy ? (
-                <p role="status" className="text-sm font-semibold text-slate-700">
-                  עיבוד
-                </p>
-              ) : null}
               {error ? (
-                <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800">
+                <p role="alert" className="rounded-2xl bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800">
                   {error}
                 </p>
               ) : null}
             </div>
+
+            {available ? (
+              <form
+                onSubmit={onComposerSubmit}
+                className="border-t border-violet-100 bg-white px-3 py-3"
+              >
+                {recording ? (
+                  <div className="mb-2 flex items-center justify-between rounded-2xl bg-rose-50 px-3 py-2">
+                    <p className="text-sm font-semibold text-rose-800">
+                      מקליטים עכשיו. עד 8 דקות, אחרי הביקור.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void finishRecording(true)}
+                      className="text-sm font-semibold text-rose-800 underline-offset-2 hover:underline"
+                    >
+                      ביטול
+                    </button>
+                  </div>
+                ) : (
+                  <p className="mb-2 text-[11px] text-slate-500">
+                    מקליטים אחרי הביקור, בלי ילדים ברקע. השימוש בהילי כפוף לתנאי השימוש.
+                  </p>
+                )}
+                <div className="flex items-end gap-2">
+                  <label className="sr-only" htmlFor="hili-message">
+                    הודעה להילי
+                  </label>
+                  <textarea
+                    id="hili-message"
+                    ref={inputRef}
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && !event.shiftKey) {
+                        event.preventDefault();
+                        void handleSend();
+                      }
+                    }}
+                    rows={1}
+                    disabled={busy || recording}
+                    className="max-h-28 min-h-11 flex-1 resize-none rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 disabled:opacity-60"
+                    placeholder="אפשר לכתוב, או ללחוץ על המיקרופון"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      recording ? void finishRecording(false) : void startRecording()
+                    }
+                    disabled={busy}
+                    aria-pressed={recording}
+                    aria-label={recording ? "סיום הקלטה ותמלול" : "התחלת הקלטה"}
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full disabled:opacity-60 ${
+                      recording
+                        ? "bg-rose-700 text-white"
+                        : "bg-violet-50 text-violet-800 hover:bg-violet-100"
+                    }`}
+                  >
+                    <MicIcon recording={recording} />
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={busy || recording || !text.trim()}
+                    aria-label="שליחה להילי"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-violet-800 text-white disabled:opacity-50"
+                  >
+                    <SendIcon />
+                  </button>
+                </div>
+              </form>
+            ) : null}
           </section>
         ) : null}
         <button
