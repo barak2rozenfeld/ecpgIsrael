@@ -34,7 +34,10 @@ const rows = REPORT_ROWS;
 type FormState = ReportForm;
 
 function emptyForm(): FormState {
-  return emptyReportForm();
+  return {
+    ...emptyReportForm(),
+    reportDate: new Date().toLocaleDateString("he-IL"),
+  };
 }
 
 export default function ReportPage() {
@@ -173,14 +176,6 @@ function ReportForm({
   const [shareNeedsTap, setShareNeedsTap] = useState(false);
   formRef.current = form;
   currentReportIdRef.current = currentReportId;
-
-  useEffect(() => {
-    setForm((f) =>
-      f.reportDate
-        ? f
-        : { ...f, reportDate: new Date().toLocaleDateString("he-IL") }
-    );
-  }, []);
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;

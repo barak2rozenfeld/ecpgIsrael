@@ -94,3 +94,6 @@ npm run dev
 - [`LEGAL.md`](LEGAL.md): תנאים, פרטיות והחזרים
 - [`ACCESSIBILITY.md`](ACCESSIBILITY.md): נגישות
 - [`CHANGES.md`](CHANGES.md): מה השתנה מהאתר הישן
+- [`AGENTS.md`](AGENTS.md): עבודה עם סוכנים ומודלים
+- [`TESTING.md`](TESTING.md): בודקים, הרשאות ודוח בדיקות
+- [`CLAUDE.md`](CLAUDE.md): כניסה למודלים כמו Claude

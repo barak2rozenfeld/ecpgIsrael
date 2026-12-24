@@ -146,4 +146,4 @@ Ask first, name the entity, and wait:
 
 ## After Paddle work
 
-Follow `.cursor/skills/git-commit/SKILL.md`. Never commit `.env.local` or any secret.
+Follow `.cursor/skills/release-check/SKILL.md`, then `.cursor/skills/git-commit/SKILL.md`. Never commit `.env.local` or any secret.

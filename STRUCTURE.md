@@ -25,7 +25,12 @@ espgisrael/
 ├── ADMIN.md                  ניהול
 ├── LEGAL.md                  דפי הסבר
 ├── ACCESSIBILITY.md          נגישות
-└── CHANGES.md                יומן שינוי מהאתר הישן
+├── CHANGES.md                יומן שינוי מהאתר הישן
+├── AGENTS.md                 חוקת עבודה לכל מודל
+├── CLAUDE.md                 כניסה ל־Claude ולמודלים אחרים
+├── TESTING.md                בודקים, הרשאות ודוח בדיקות
+├── .cursor/skills/           מומחי Cursor
+└── .agents/skills/           אותם מומחים למודלים אחרים
 ```
 
 האתר הישן ב־`legacy-html-site` והגיבוי ב־`archive` אינם חלק מהאתר החי.

@@ -59,6 +59,8 @@ npm run dev
 
 ## 5. בדיקה לפני פרסום
 
+כל שינוי נבדק לפי [`TESTING.md`](TESTING.md), ואז מתפרסם ל־GitHub.
+
 ```powershell
 npm run lint
 npm run build
@@ -71,16 +73,18 @@ npm run build
 - מילוי דוח והפקת PDF
 - האזור שלי
 - עמוד הניהול, עם אימייל מנהל
+- חסימות לאורח, למסלול בסיסי, ולחשבון שאינו מנהל
 
 ## 6. פרסום
 
 האתר החי מתפרסם מ־GitHub אל Vercel.
 
-1. מעדכנים את הגרסה ב־`src/lib/site.ts` וב־`package.json`.
-2. שומרים ב־Git.
-3. מעלים ל־`origin/master`.
-4. מחכים לסיום הבנייה ב־Vercel.
-5. בודקים ב־[https://ecpgisrael.space](https://ecpgisrael.space) שהגרסה בפוטר עלתה.
+1. מריצים את הבדיקות ב־[`TESTING.md`](TESTING.md).
+2. מעדכנים את הגרסה ב־`src/lib/site.ts` וב־`package.json`.
+3. שומרים ב־Git.
+4. מעלים ל־`origin/master`.
+5. מחכים לסיום הבנייה ב־Vercel.
+6. בודקים ב־[https://ecpgisrael.space](https://ecpgisrael.space) שהגרסה בפוטר עלתה.
 
 תיקון קטן מעלה את המספר האחרון, למשל `1.6.5` ל־`1.6.6`.
 יכולת חדשה באתר מעלה את המספר האמצעי, למשל `1.6.6` ל־`1.7.0`.

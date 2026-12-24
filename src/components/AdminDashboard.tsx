@@ -83,7 +83,25 @@ export default function AdminDashboard() {
   }
 
   useEffect(() => {
-    load().catch(() => setError("לא ניתן לטעון את נתוני הניהול"));
+    let cancelled = false;
+    async function loadOverview() {
+      try {
+        const res = await fetch("/api/admin/overview");
+        const json = await res.json();
+        if (cancelled) return;
+        if (!res.ok) {
+          setError(json.error || "לא ניתן לטעון את נתוני הניהול");
+          return;
+        }
+        setData(json);
+      } catch {
+        if (!cancelled) setError("לא ניתן לטעון את נתוני הניהול");
+      }
+    }
+    void loadOverview();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function createCoupon(e: React.FormEvent) {

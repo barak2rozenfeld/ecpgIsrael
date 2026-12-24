@@ -13,18 +13,15 @@ export default function PayCheckout({
   paddleCustomerId?: string;
 }) {
   const params = useSearchParams();
-  const [message, setMessage] = useState("פתיחת הקופה…");
+  const transactionId = params.get("_ptxn");
+  const [message, setMessage] = useState(() => {
+    if (!isPaddleConfigured) return "הקופה עדיין לא מחוברת.";
+    if (!transactionId) return "חסר מזהה עסקה. אפשר לבחור מסלול מדף המחירון.";
+    return "פתיחת הקופה…";
+  });
 
   useEffect(() => {
-    const transactionId = params.get("_ptxn");
-    if (!isPaddleConfigured) {
-      setMessage("הקופה עדיין לא מחוברת.");
-      return;
-    }
-    if (!transactionId) {
-      setMessage("חסר מזהה עסקה. אפשר לבחור מסלול מדף המחירון.");
-      return;
-    }
+    if (!isPaddleConfigured || !transactionId) return;
 
     loadPaddle(paddleCustomerId)
       .then((paddle) => {
@@ -47,7 +44,7 @@ export default function PayCheckout({
       .catch(() => {
         setMessage("לא ניתן לפתוח את הקופה כרגע.");
       });
-  }, [params, paddleCustomerId]);
+  }, [transactionId, paddleCustomerId]);
 
   return (
     <div className="rounded-[2rem] border border-white/80 bg-white/85 p-8 text-center shadow-xl shadow-violet-900/5">

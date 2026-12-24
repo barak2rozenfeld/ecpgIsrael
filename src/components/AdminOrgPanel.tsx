@@ -33,7 +33,25 @@ export default function AdminOrgPanel() {
   }
 
   useEffect(() => {
-    load().catch(() => setError("לא ניתן לטעון ארגונים"));
+    let cancelled = false;
+    async function loadOrgs() {
+      try {
+        const res = await fetch("/api/admin/orgs");
+        const json = await res.json();
+        if (cancelled) return;
+        if (!res.ok) {
+          setError(json.error || "לא ניתן לטעון ארגונים");
+          return;
+        }
+        setOrgs(json.orgs ?? []);
+      } catch {
+        if (!cancelled) setError("לא ניתן לטעון ארגונים");
+      }
+    }
+    void loadOrgs();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function createOrg(e: React.FormEvent) {

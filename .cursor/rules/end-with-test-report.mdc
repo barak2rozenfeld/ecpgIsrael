@@ -1,0 +1,30 @@
+---
+description: End every reply with an organized test report table
+alwaysApply: true
+---
+
+# Test report at the end of every reply
+
+Every reply ends with a Hebrew test report.
+
+Use this table:
+
+| תחום | מה נבדק | סטטוס | פירוט |
+| --- | --- | --- | --- |
+| גרסה ופרסום | | מתאים / לא מתאים / לא נבדק / לא רלוונטי | |
+| בנייה | | | |
+| אורח | | | |
+| מחובר בלי מסלול | | | |
+| בסיסי | | | |
+| מקצועי | | | |
+| צוות ארגוני | | | |
+| מנהל ארגון | | | |
+| מנהל האתר | | | |
+| עברית ו־RTL | | | |
+| UX ו־UI | | | |
+| סייבר | | | |
+| מנהל | | | |
+
+After the table write one line: `אפשר לפרסם` or `אסור לפרסם`, and the reason.
+
+Mark a row `לא רלוונטי` only when the current work cannot affect that area. Mark `לא נבדק` when a live account or a secret is missing. Do not invent a pass.

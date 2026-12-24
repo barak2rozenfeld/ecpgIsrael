@@ -59,7 +59,25 @@ export default function OrgDashboard() {
   }
 
   useEffect(() => {
-    load().catch(() => setError("לא ניתן לטעון את לוח הבקרה"));
+    let cancelled = false;
+    async function loadDashboard() {
+      try {
+        const res = await fetch("/api/org");
+        const json = await res.json();
+        if (cancelled) return;
+        if (!res.ok) {
+          setError(json.error || "לא ניתן לטעון את לוח הבקרה");
+          return;
+        }
+        setData(json);
+      } catch {
+        if (!cancelled) setError("לא ניתן לטעון את לוח הבקרה");
+      }
+    }
+    void loadDashboard();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function invite(e: React.FormEvent) {

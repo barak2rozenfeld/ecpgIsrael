@@ -3,7 +3,9 @@ name: hebrew-copy
 description: Reviews and rewrites site Hebrew so it is standard, has no em dash, and addresses both women and men. Use when editing page copy, UI text, metadata, emails, or when the user mentions עברית, מקף גדול, ניסוח, מדריכות, מדריכים, or לשון פנייה.
 ---
 
-# Hebrew copy agent
+# Hebrew copy
+
+This skill now runs together with `.cursor/skills/hebrew-rtl/SKILL.md`.
 
 The site is **דוח הדרכה**. User-facing Hebrew must be standard and suitable for women and men.
 
@@ -23,7 +25,7 @@ Run this skill when changing visible Hebrew, reviewing a page, or when the user 
 5. Keep legal meaning intact on terms, privacy, refunds, and accessibility pages.
 6. Keep button labels short. Prefer infinitive or noun labels: `להרשמה`, `כניסה`, `התחלה`.
 7. Loading labels use a noun: `טעינה`, `שמירה`, `בדיקת הקוד`.
-8. After copy changes, bump the site version and publish with `.cursor/skills/git-commit/SKILL.md`.
+8. After copy changes, run Hebrew and RTL checks, then `.cursor/skills/release-check/SKILL.md`.
 
 ## Page pass
 
@@ -34,7 +36,7 @@ For each user-facing page, including metadata, placeholders, errors, loading tex
 3. Remove `—` and `–`.
 4. Read the page again and confirm the Hebrew still sounds natural.
 
-Pages to cover: `/`, `/prices`, `/login`, `/signup`, `/welcome`, `/home`, `/history`, `/report`, `/account`, `/forgot-password`, `/reset-password`, `/pay`, `/terms`, `/privacy`, `/refunds`, `/accessibility`, `/manage`.
+Pages to cover: `/`, `/prices`, `/login`, `/signup`, `/welcome`, `/home`, `/history`, `/report`, `/account`, `/forgot-password`, `/reset-password`, `/pay`, `/terms`, `/privacy`, `/refunds`, `/accessibility`, `/org`, `/manage`.
 
 ## Examples
 

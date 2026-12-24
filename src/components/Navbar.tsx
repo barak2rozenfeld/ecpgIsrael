@@ -92,21 +92,23 @@ export default function Navbar() {
   }, [open]);
 
   useEffect(() => {
-    if (!signedIn) {
-      setCanAccessHistory(false);
-      setOrgMember(false);
-      return;
-    }
+    if (!signedIn) return;
+    let cancelled = false;
     fetch("/api/account/plan")
       .then((res) => (res.ok ? res.json() : null))
       .then((plan: { canAccessHistory?: boolean; canSaveHistory?: boolean; plan?: string } | null) => {
+        if (cancelled) return;
         setCanAccessHistory(Boolean(plan?.canAccessHistory ?? plan?.canSaveHistory));
         setOrgMember(plan?.plan === "org");
       })
       .catch(() => {
+        if (cancelled) return;
         setCanAccessHistory(false);
         setOrgMember(false);
       });
+    return () => {
+      cancelled = true;
+    };
   }, [signedIn]);
 
   const links = signedIn

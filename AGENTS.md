@@ -1,12 +1,53 @@
 # דוח הדרכה
 
-Git and GitHub updates are handled by `.cursor/skills/git-commit/SKILL.md`.
-Paddle connection and catalog updates are handled by `.cursor/skills/paddle/SKILL.md`.
-Hebrew page copy is handled by `.cursor/skills/hebrew-copy/SKILL.md`.
-Sandbox and live Paddle catalogs stay separate.
-Never commit `.env.local`, passwords, or API keys.
-After every local update, bump the site version, then commit and push to `origin/master` so GitHub stays current.
-The footer shows the published version. Start from `src/lib/site.ts`.
+הקובץ הזה הוא חוקת העבודה לכל מודל: Cursor, Claude, וכל מודל אחר שעובד על הפרויקט.
+
+Cursor נשאר סביבת העבודה הראשית. מודלים אחרים קוראים את אותו קובץ, את `TESTING.md`, ואת הכישורים ב־`.agents/skills` וב־`.cursor/skills`.
+
+## סדר עבודה קבוע
+
+1. מבינים את הבקשה ואת הקבצים הרלוונטיים.
+2. מבצעים את השינוי.
+3. מריצים בדיקות לפי `TESTING.md` ולפי הכישורים המתאימים.
+4. אם יש כשל חוסם, מתקנים ובודקים שוב. לא מפרסמים עם כשל חוסם.
+5. מעלים גרסה ב־`src/lib/site.ts` וב־`package.json`.
+6. שומרים ומעלים מיד ל־`origin/master` לפי `.cursor/skills/git-commit/SKILL.md`.
+7. בודקים שהאתר החי מציג את הגרסה החדשה בפוטר.
+8. מסיימים כל תשובה בדוח בדיקות עם טבלה, לפי התבנית ב־`TESTING.md`.
+
+## מומחים
+
+| מומחה | כישור | מתי רץ |
+| --- | --- | --- |
+| עברית ו־RTL | `.cursor/skills/hebrew-rtl/SKILL.md` | טקסט, כיוון, ניסוח, מקף גדול |
+| UX ו־UI ל־RTL | `.cursor/skills/ux-ui-rtl/SKILL.md` | מסך, ניווט, טפסים, מובייל |
+| סייבר | `.cursor/skills/security/SKILL.md` | התחברות, הרשאות, API, סודות, webhook |
+| בודקי משתמשים | `.cursor/skills/role-qa/SKILL.md` | כל שינוי בגישה, במסלול, או במסך |
+| בדיקות מנהל | `.cursor/skills/admin-qa/SKILL.md` | `/manage`, קופונים, ארגונים |
+| בדיקת פרסום | `.cursor/skills/release-check/SKILL.md` | לפני כל העלאה ל־GitHub |
+| Paddle | `.cursor/skills/paddle/SKILL.md` | מחיר, קופון, קופה, sandbox, live |
+| GitHub | `.cursor/skills/git-commit/SKILL.md` | שמירה ופרסום |
+
+הכישורים זהים גם תחת `.agents/skills`, כדי שמודל שאינו Cursor ימצא אותם.
+
+כישורי Paddle הכלליים ב־`.agents/skills/paddle-*` הם רקע בלבד. מקור האמת לאתר הזה הוא `.cursor/skills/paddle/SKILL.md`.
+
+## כללים קבועים
+
+- כל שינוי מקומי נבדק, ואז מתפרסם מיד ל־GitHub.
+- סביבת הבדיקה של Paddle נשארת נפרדת מהחשבון החי.
+- לא מעלים ל־Git את `.env.local`, סיסמאות, מפתחות, או סודות Paddle.
+- הגרסה בפוטר זהה ל־`site.version`.
+- עברית באתר פונה למדריכות ולמדריכים, בלי מקף גדול.
+- בדיקת סייבר היא הגנתית: בודקים את האתר הזה, בלי לתקוף מערכות אחרות.
+
+## איפה מתחילים
+
+- מוצר ומסלולים: `README.md`, `PLANS.md`
+- מבנה קוד: `STRUCTURE.md`
+- בדיקות והרשאות: `TESTING.md`
+- ניהול: `ADMIN.md`
+- התקנה: `SETUP.md`
 
 <!-- BEGIN:nextjs-agent-rules -->
 
