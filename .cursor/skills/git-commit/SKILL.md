@@ -28,7 +28,7 @@ If a secret would be staged, stop and leave it unstaged. Do not push.
 
 ## Sync steps
 
-1. Confirm release checks passed.
+1. Confirm release checks passed. Fill `qa/testers/16-github.md`.
 2. Run `git status`, `git diff`, and `git log -5 --oneline`.
 3. Review staged and unstaged files. Keep secrets out.
 4. Bump `site.version` in `src/lib/site.ts` and the version in `package.json`, unless this commit is only publishing a version bump that is already in those files.

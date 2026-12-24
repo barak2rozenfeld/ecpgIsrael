@@ -7,6 +7,8 @@ description: Reviews site Hebrew and RTL layout so copy is standard, pages run r
 
 The site is **דוח הדרכה**. Pages use `lang="he"` and `dir="rtl"`.
 
+Fill the functional checklist in `qa/testers/09-hebrew-rtl.md`.
+
 ## Copy
 
 1. No em dash `—` and no en dash `–` in user-facing text.

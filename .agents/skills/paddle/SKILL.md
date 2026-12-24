@@ -99,6 +99,8 @@ Paddle Checkout has no Hebrew locale. Product and price names are Hebrew. Checko
 
 ## Verify
 
+Fill the functional checklist in `qa/testers/13-paddle.md`.
+
 After any catalog, token, or pricing change, run:
 
 ```bash

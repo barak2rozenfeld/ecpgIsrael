@@ -7,6 +7,8 @@ description: Runs a defensive security review of this site, covering auth, roles
 
 Review **דוח הדרכה** only. Check that the current site blocks the wrong user. Do not attack other systems, and do not write exploit steps.
 
+Fill the functional checklist in `qa/testers/11-security.md`.
+
 ## Check
 
 1. Secrets stay in `.env.local` and never enter git, client code, or chat.

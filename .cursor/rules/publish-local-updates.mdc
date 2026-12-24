@@ -9,7 +9,7 @@ Every local change in the project root must go to git. Do not leave finished wor
 
 ## After every local update
 
-1. Run the checks in `TESTING.md` and `.cursor/skills/release-check/SKILL.md`.
+1. Run the checks in `TESTING.md`, `qa/00-test-manager.md`, and `.cursor/skills/release-check/SKILL.md`. Each assigned tester fills the checklist in `qa/testers/`.
 2. Bump the site version in `src/lib/site.ts` and `package.json`.
    - Patch for a fix or small change: `1.0.0` → `1.0.1`
    - Minor for a new user-facing feature: `1.0.1` → `1.1.0`

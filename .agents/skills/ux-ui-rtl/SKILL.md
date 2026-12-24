@@ -7,6 +7,8 @@ description: Reviews UX and UI for this Hebrew RTL site, including navigation, f
 
 The site is **דוח הדרכה**. Every screen is Hebrew and right to left.
 
+Fill the functional checklist in `qa/testers/10-ux-ui.md`. Accessibility checks are in `qa/testers/14-accessibility.md`.
+
 ## Check
 
 1. One primary action per screen.

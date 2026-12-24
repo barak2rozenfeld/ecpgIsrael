@@ -2,13 +2,13 @@
 
 הקובץ הזה הוא חוקת העבודה לכל מודל: Cursor, Claude, וכל מודל אחר שעובד על הפרויקט.
 
-Cursor נשאר סביבת העבודה הראשית. מודלים אחרים קוראים את אותו קובץ, את `TESTING.md`, ואת הכישורים ב־`.agents/skills` וב־`.cursor/skills`.
+Cursor נשאר סביבת העבודה הראשית. מודלים אחרים קוראים את אותו קובץ, את `TESTING.md`, את `qa/README.md`, ואת הכישורים ב־`.agents/skills` וב־`.cursor/skills`.
 
 ## סדר עבודה קבוע
 
 1. מבינים את הבקשה ואת הקבצים הרלוונטיים.
 2. מבצעים את השינוי.
-3. מריצים בדיקות לפי `TESTING.md` ולפי הכישורים המתאימים.
+3. מנהל הבדיקות בוחר בודקים לפי `qa/00-test-manager.md`. כל בודק ממלא את המסמך ואת ה־checklist שלו.
 4. אם יש כשל חוסם, מתקנים ובודקים שוב. לא מפרסמים עם כשל חוסם.
 5. מעלים גרסה ב־`src/lib/site.ts` וב־`package.json`.
 6. שומרים ומעלים מיד ל־`origin/master` לפי `.cursor/skills/git-commit/SKILL.md`.
@@ -17,16 +17,18 @@ Cursor נשאר סביבת העבודה הראשית. מודלים אחרים ק
 
 ## מומחים
 
-| מומחה | כישור | מתי רץ |
-| --- | --- | --- |
-| עברית ו־RTL | `.cursor/skills/hebrew-rtl/SKILL.md` | טקסט, כיוון, ניסוח, מקף גדול |
-| UX ו־UI ל־RTL | `.cursor/skills/ux-ui-rtl/SKILL.md` | מסך, ניווט, טפסים, מובייל |
-| סייבר | `.cursor/skills/security/SKILL.md` | התחברות, הרשאות, API, סודות, webhook |
-| בודקי משתמשים | `.cursor/skills/role-qa/SKILL.md` | כל שינוי בגישה, במסלול, או במסך |
-| בדיקות מנהל | `.cursor/skills/admin-qa/SKILL.md` | `/manage`, קופונים, ארגונים |
-| בדיקת פרסום | `.cursor/skills/release-check/SKILL.md` | לפני כל העלאה ל־GitHub |
-| Paddle | `.cursor/skills/paddle/SKILL.md` | מחיר, קופון, קופה, sandbox, live |
-| GitHub | `.cursor/skills/git-commit/SKILL.md` | שמירה ופרסום |
+| מומחה | כישור | מסמך בדיקה | מתי רץ |
+| --- | --- | --- | --- |
+| מנהל בדיקות | `.cursor/skills/test-manager/SKILL.md` | `qa/00-test-manager.md` | כל שינוי, לפני חלוקת הבדיקות |
+| עברית ו־RTL | `.cursor/skills/hebrew-rtl/SKILL.md` | `qa/testers/09-hebrew-rtl.md` | טקסט, כיוון, ניסוח, מקף גדול |
+| UX ו־UI ל־RTL | `.cursor/skills/ux-ui-rtl/SKILL.md` | `qa/testers/10-ux-ui.md` | מסך, ניווט, טפסים, מובייל |
+| סייבר | `.cursor/skills/security/SKILL.md` | `qa/testers/11-security.md` | התחברות, הרשאות, API, סודות, webhook |
+| בודקי משתמשים | `.cursor/skills/role-qa/SKILL.md` | `qa/testers/01-guest.md` עד `08-pending-invite.md` | כל שינוי בגישה, במסלול, או במסך |
+| בדיקות מנהל | `.cursor/skills/admin-qa/SKILL.md` | `qa/testers/12-admin.md` | `/manage`, קופונים, ארגונים |
+| נגישות | לפי `qa/testers/14-accessibility.md` | `qa/testers/14-accessibility.md` | מסך, טופס, ניווט, הצהרת נגישות |
+| בדיקת פרסום | `.cursor/skills/release-check/SKILL.md` | `qa/testers/15-release.md` | לפני כל העלאה ל־GitHub |
+| Paddle | `.cursor/skills/paddle/SKILL.md` | `qa/testers/13-paddle.md` | מחיר, קופון, קופה, sandbox, live |
+| GitHub | `.cursor/skills/git-commit/SKILL.md` | `qa/testers/16-github.md` | שמירה ופרסום |
 
 הכישורים זהים גם תחת `.agents/skills`, כדי שמודל שאינו Cursor ימצא אותם.
 
@@ -46,6 +48,7 @@ Cursor נשאר סביבת העבודה הראשית. מודלים אחרים ק
 - מוצר ומסלולים: `README.md`, `PLANS.md`
 - מבנה קוד: `STRUCTURE.md`
 - בדיקות והרשאות: `TESTING.md`
+- חבילת בדיקות פונקציונליות: `qa/README.md`
 - ניהול: `ADMIN.md`
 - התקנה: `SETUP.md`
 

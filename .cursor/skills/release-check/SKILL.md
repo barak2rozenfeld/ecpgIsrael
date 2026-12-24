@@ -9,21 +9,22 @@ Run this before every GitHub publish.
 
 ## Steps
 
-1. Read `TESTING.md`.
-2. Run `npm run lint`.
-3. Run `npm run build` when code, config, dependency, or version files changed.
-4. Run the matching specialists:
+1. Read `TESTING.md` and `qa/00-test-manager.md`.
+2. Let the test manager assign testers. Each tester fills the checklist in `qa/testers/`.
+3. Run `npm run lint`.
+4. Run `npm run build` when code, config, dependency, or version files changed.
+5. Run the matching specialists:
    - copy or direction: `hebrew-rtl`
-   - screens: `ux-ui-rtl`
+   - screens: `ux-ui-rtl` and `qa/testers/14-accessibility.md`
    - access, API, admin, billing: `security` and `role-qa`
    - `/manage`, coupons, orgs: `admin-qa`
    - prices, checkout, coupons: `paddle`
-5. Check guest redirects even when the change looks small.
-6. If a blocking check fails, fix and run the checks again. Do not publish.
-7. Bump `site.version` and `package.json` together.
-8. Publish with `.cursor/skills/git-commit/SKILL.md`.
-9. After deploy, open `https://ecpgisrael.space` and confirm the footer version.
-10. End the session with the agent work table and the test report table from `TESTING.md`.
+6. Check guest redirects even when the change looks small. Fill `qa/testers/15-release.md`.
+7. If a blocking check fails, fix and run the checks again. Do not publish.
+8. Bump `site.version` and `package.json` together.
+9. Publish with `.cursor/skills/git-commit/SKILL.md`.
+10. After deploy, open `https://ecpgisrael.space` and confirm the footer version.
+11. End the session with the agent work table and the test report table from `TESTING.md`.
 
 ## Blocking failures
 

@@ -5,7 +5,7 @@ description: Runs organized admin tests for /manage, coupons, organizations, and
 
 # Admin tests
 
-Follow the admin section in `TESTING.md` and `ADMIN.md`.
+Follow `qa/testers/12-admin.md`, the admin section in `TESTING.md`, and `ADMIN.md`. Site-admin identity checks are in `qa/testers/07-site-admin.md`.
 
 ## Always
 

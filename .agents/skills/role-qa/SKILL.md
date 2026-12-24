@@ -5,7 +5,18 @@ description: Tests site access by user role, including guest, unpaid, basic, pro
 
 # Role testers
 
-Follow the permission tables in `TESTING.md`. Test the roles the change can affect.
+The test manager assigns roles from `qa/00-test-manager.md`. Follow the permission tables in `TESTING.md`. Test the roles the change can affect.
+
+Each role fills one functional document and checklist:
+
+1. Guest: `qa/testers/01-guest.md`
+2. Signed in without a plan: `qa/testers/02-unpaid.md`
+3. Basic: `qa/testers/03-basic.md`
+4. Professional: `qa/testers/04-professional.md`
+5. Org team member: `qa/testers/05-org-member.md`
+6. Org admin: `qa/testers/06-org-admin.md`
+7. Site admin: `qa/testers/07-site-admin.md`
+8. Pending org invite: `qa/testers/08-pending-invite.md`
 
 ## Roles
 

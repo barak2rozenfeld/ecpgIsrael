@@ -7,8 +7,9 @@ alwaysApply: true
 
 Every local change is checked before it goes to GitHub.
 
-1. Follow `TESTING.md` and `.cursor/skills/release-check/SKILL.md`.
-2. Run the specialists that match the change: Hebrew and RTL, UX and UI, security, role access, admin, Paddle.
-3. A blocking failure stops the publish. Fix it, then test again.
-4. After the checks pass, bump the site version, commit, and push to `origin/master`.
-5. End every session with the agent work table and the test report table from `TESTING.md`.
+1. Follow `TESTING.md`, `qa/00-test-manager.md`, and `.cursor/skills/release-check/SKILL.md`.
+2. The test manager assigns testers. Each tester fills the functional document and checklist in `qa/testers/`.
+3. Run the specialists that match the change: Hebrew and RTL, UX and UI, security, role access, admin, Paddle, accessibility.
+4. A blocking failure stops the publish. Fix it, then test again.
+5. After the checks pass, bump the site version, commit, and push to `origin/master`.
+6. End every session with the agent work table and the test report table from `TESTING.md`.

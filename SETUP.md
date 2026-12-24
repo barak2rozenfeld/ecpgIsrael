@@ -59,7 +59,7 @@ npm run dev
 
 ## 5. בדיקה לפני פרסום
 
-כל שינוי נבדק לפי [`TESTING.md`](TESTING.md), ואז מתפרסם ל־GitHub.
+כל שינוי נבדק לפי [`TESTING.md`](TESTING.md) ולפי חבילת הבדיקות ב־[`qa/README.md`](qa/README.md). מנהל הבדיקות מחלק לכל בודק מסמך ו־checklist, ואז השינוי מתפרסם ל־GitHub.
 
 ```powershell
 npm run lint
@@ -79,7 +79,7 @@ npm run build
 
 האתר החי מתפרסם מ־GitHub אל Vercel.
 
-1. מריצים את הבדיקות ב־[`TESTING.md`](TESTING.md).
+1. מריצים את הבדיקות ב־[`TESTING.md`](TESTING.md) ואת ה־checklist של כל בודק ב־[`qa/`](qa/README.md).
 2. מעדכנים את הגרסה ב־`src/lib/site.ts` וב־`package.json`.
 3. שומרים ב־Git.
 4. מעלים ל־`origin/master`.
