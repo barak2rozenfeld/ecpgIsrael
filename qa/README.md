@@ -32,6 +32,8 @@
 | נגישות | [`testers/14-accessibility.md`](testers/14-accessibility.md) | מקלדת, תוויות, הצהרת נגישות |
 | בדיקת פרסום | [`testers/15-release.md`](testers/15-release.md) | lint, בנייה, גרסה, פוטר חי |
 | GitHub | [`testers/16-github.md`](testers/16-github.md) | שמירה, סודות, העלאה ל־`origin/master` |
+| הילי הבוטית | [`testers/17-hili.md`](testers/17-hili.md) | אפיון הילי, גישה לפי מסלול, אישור לפני PDF |
+| שיווק | [`testers/18-marketing.md`](testers/18-marketing.md) | מסר, מחירון, קריאה לפעולה, פידבק, שליחה לתיקון, ודוח בכל גרסה |
 
 ## כללים לכל הבודקים
 

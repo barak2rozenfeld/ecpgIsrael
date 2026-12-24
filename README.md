@@ -20,6 +20,7 @@
 | `STRUCTURE.md` | מבנה הקבצים |
 | `SETUP.md` | התקנה, הרצה ופרסום |
 | `TESTING.md` | בודקים, הרשאות ודוח סשן |
+| `HILI.md` | אפיון הילי הבוטית |
 | `qa/` | מנהל הבדיקות, מסמך פונקציונלי ו־checklist לכל בודק |
 
 ## איך האתר עובד
@@ -98,5 +99,6 @@ npm run dev
 - [`CHANGES.md`](CHANGES.md): מה השתנה מהאתר הישן
 - [`AGENTS.md`](AGENTS.md): עבודה עם סוכנים ומודלים
 - [`TESTING.md`](TESTING.md): בודקים, הרשאות, דוח סוכנים ודוח בדיקות
+- [`HILI.md`](HILI.md): אפיון הילי הבוטית
 - [`qa/README.md`](qa/README.md): מנהל הבדיקות ומסמכי הבדיקה של כל בודק
 - [`CLAUDE.md`](CLAUDE.md): כניסה למודלים כמו Claude

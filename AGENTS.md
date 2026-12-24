@@ -8,7 +8,7 @@ Cursor נשאר סביבת העבודה הראשית. מודלים אחרים ק
 
 1. מבינים את הבקשה ואת הקבצים הרלוונטיים.
 2. מבצעים את השינוי.
-3. מנהל הבדיקות בוחר בודקים לפי `qa/00-test-manager.md`. כל בודק ממלא את המסמך ואת ה־checklist שלו.
+3. מנהל הבדיקות בוחר בודקים לפי `qa/00-test-manager.md`. כל בודק ממלא את המסמך ואת ה־checklist שלו. בודק השיווק רץ בכל גרסה, שולח ממצאים לסוכנים האחראים, ונותן דוח.
 4. אם יש כשל חוסם, מתקנים ובודקים שוב. לא מפרסמים עם כשל חוסם.
 5. מעלים גרסה ב־`src/lib/site.ts` וב־`package.json`.
 6. שומרים ומעלים מיד ל־`origin/master` לפי `.cursor/skills/git-commit/SKILL.md`.
@@ -28,6 +28,8 @@ Cursor נשאר סביבת העבודה הראשית. מודלים אחרים ק
 | נגישות | לפי `qa/testers/14-accessibility.md` | `qa/testers/14-accessibility.md` | מסך, טופס, ניווט, הצהרת נגישות |
 | בדיקת פרסום | `.cursor/skills/release-check/SKILL.md` | `qa/testers/15-release.md` | לפני כל העלאה ל־GitHub |
 | Paddle | `.cursor/skills/paddle/SKILL.md` | `qa/testers/13-paddle.md` | מחיר, קופון, קופה, sandbox, live |
+| הילי הבוטית | `.cursor/skills/hili-qa/SKILL.md` | `qa/testers/17-hili.md` | הילי, הקלטה, תמלול, מפתח ספק, `HILI.md` |
+| שיווק | `.cursor/skills/marketing-qa/SKILL.md` | `qa/testers/18-marketing.md` | בכל גרסה: מסר, מחירון, קריאה לפעולה, פידבק, ושליחה לתיקון |
 | GitHub | `.cursor/skills/git-commit/SKILL.md` | `qa/testers/16-github.md` | שמירה ופרסום |
 
 הכישורים זהים גם תחת `.agents/skills`, כדי שמודל שאינו Cursor ימצא אותם.
@@ -51,6 +53,7 @@ Cursor נשאר סביבת העבודה הראשית. מודלים אחרים ק
 - חבילת בדיקות פונקציונליות: `qa/README.md`
 - ניהול: `ADMIN.md`
 - התקנה: `SETUP.md`
+- הילי הבוטית: `HILI.md`
 
 <!-- BEGIN:nextjs-agent-rules -->
 

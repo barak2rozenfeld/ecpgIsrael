@@ -19,6 +19,8 @@ First table: every agent, including those who did not work.
 | בודקי משתמשים | כן / לא | | |
 | בדיקות מנהל | כן / לא | | |
 | Paddle | כן / לא | | |
+| הילי הבוטית | כן / לא | | |
+| שיווק | כן / לא | | |
 | נגישות | כן / לא | | |
 | בדיקת פרסום | כן / לא | | |
 | GitHub | כן / לא | | |
@@ -43,6 +45,8 @@ Second table: the test report.
 | סייבר | | | |
 | מנהל | | | |
 | Paddle | | | |
+| הילי הבוטית | | | |
+| שיווק | | | |
 
 After both tables write one line: `אפשר לפרסם` or `אסור לפרסם`, and the reason.
 

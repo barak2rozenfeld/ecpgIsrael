@@ -23,6 +23,8 @@ Fill the functional checklist in `qa/testers/11-security.md`.
 10. Admin account cannot be deleted from `/home`.
 11. Paddle webhook checks source and signature.
 12. Live catalog IDs stay out of sandbox, and sandbox IDs stay out of live.
+13. Basic, guest, and unpaid accounts cannot use Hili.
+14. The AI provider key, if present, stays on the server and never enters client code.
 
 ## Report
 
