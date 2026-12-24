@@ -21,6 +21,7 @@ Run this before every GitHub publish.
    - prices, checkout, coupons: `paddle`
    - Hili, `HILI.md`, transcription, or the AI provider key: `hili-qa`
    - every version: `marketing-qa`, then send findings to the responsible agents and recheck
+   - a price change: marketing confirms the site and Paddle were both updated where relevant, and approves that match in the checklist
 6. Check guest redirects even when the change looks small. Fill `qa/testers/15-release.md`. Fill `qa/testers/18-marketing.md`.
 7. If a blocking check fails, fix and run the checks again. Do not publish.
 8. Bump `site.version` and `package.json` together.
@@ -35,6 +36,7 @@ Run this before every GitHub publish.
 - secrets would be committed
 - Hebrew page lost RTL
 - a public page claims a capability the product does not have, or a public price differs from `PLANS.md`
+- a price change updated the site without Paddle, or Paddle without the site, for a paid plan where that update is relevant
 - live footer did not move to the new version after deploy wait
 
 If the live deploy is still building, wait and check again. If it still shows the old version, mark `גרסה ופרסום` as `לא מתאים`.

@@ -13,6 +13,8 @@ Sandbox and live are separate Paddle accounts. Never mix their price IDs, tokens
 
 Keep each Paddle environment matched to the matching site catalog. When a plan, price, coupon, checkout flow, or domain changes, update the correct environment, then write any new Paddle IDs back into the site.
 
+A price change must include the site changes and the Paddle changes, where relevant. After that work, the marketing tester checks the match and approves it in `qa/testers/18-marketing.md`.
+
 ## When to run
 
 Run this skill whenever work touches:

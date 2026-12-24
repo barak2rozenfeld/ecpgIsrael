@@ -19,9 +19,10 @@ The test manager owns the full test plan for **דוח הדרכה**.
 2. Assign testers from the table in `qa/00-test-manager.md`.
 3. Guest checks always run. Marketing checks run on every version.
 4. If marketing finds an issue owned by another agent, send it to that agent, then recheck after the fix.
-5. Each assigned tester fills only that tester's document in `qa/testers/`.
-6. Collect every checklist, mark missing live accounts `לא נבדק`, and stop publish on a blocking failure.
-7. After the checks pass, run `.cursor/skills/release-check/SKILL.md`.
+5. On a price change, marketing checks that the site and Paddle were both updated where relevant, and approves that match in the checklist.
+6. Each assigned tester fills only that tester's document in `qa/testers/`.
+7. Collect every checklist, mark missing live accounts `לא נבדק`, and stop publish on a blocking failure.
+8. After the checks pass, run `.cursor/skills/release-check/SKILL.md`.
 
 ## Do not
 

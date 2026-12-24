@@ -9,7 +9,7 @@ Every local change is checked before it goes to GitHub.
 
 1. Follow `TESTING.md`, `qa/00-test-manager.md`, and `.cursor/skills/release-check/SKILL.md`.
 2. The test manager assigns testers. Each tester fills the functional document and checklist in `qa/testers/`.
-3. Run the specialists that match the change: Hebrew and RTL, UX and UI, security, role access, admin, Paddle, Hili, accessibility. Marketing runs on every version, sends findings to the responsible agents, and returns a report.
+3. Run the specialists that match the change: Hebrew and RTL, UX and UI, security, role access, admin, Paddle, Hili, accessibility. Marketing runs on every version, sends findings to the responsible agents, and returns a report. On a price change, marketing checks that the site and Paddle were both updated where relevant, and approves that match in the tests.
 4. A blocking failure stops the publish. Fix it, then test again.
 5. After the checks pass, bump the site version, commit, and push to `origin/master`.
 6. End every session with the agent work table and the test report table from `TESTING.md`.
