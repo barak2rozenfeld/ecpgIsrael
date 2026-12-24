@@ -56,6 +56,7 @@ export default function HiliAssistant() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [readyForForm, setReadyForForm] = useState(false);
+  const [missing, setMissing] = useState<string[]>([]);
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const sessionId = useMemo(() => newSessionId(), []);
@@ -225,6 +226,11 @@ export default function HiliAssistant() {
       setMessages([...nextMessages, { role: "assistant", content: json.reply }]);
       if (json.draft) setDraft(json.draft as ReportForm);
       setReadyForForm(Boolean(json.readyForForm));
+      setMissing(
+        Array.isArray(json.missing)
+          ? json.missing.filter((item: unknown) => typeof item === "string").slice(0, 4)
+          : []
+      );
       if (json.usage) setUsage(json.usage);
       if (Array.isArray(json.matches)) setMatches(json.matches as ReportMatch[]);
       if (json.startNew) {
@@ -348,7 +354,7 @@ export default function HiliAssistant() {
                 <h2 id="hili-assistant-title" className="text-base font-extrabold text-slate-900">
                   הילי העוזרת האישית
                 </h2>
-                <p className="text-xs text-slate-600">אפשר לכתוב או להקליט, גם מחוץ לטופס הדוח.</p>
+                <p className="text-xs text-slate-600">אפשר למלא את כל הדוח מהשיחה, לכתוב או להקליט.</p>
               </div>
               <button
                 type="button"
@@ -430,7 +436,7 @@ export default function HiliAssistant() {
                   <div className="max-h-48 space-y-2 overflow-y-auto rounded-xl bg-slate-50 p-3">
                     {messages.length === 0 ? (
                       <p className="text-sm text-slate-600">
-                        שלום, כאן הילי. אפשר לבקש דוח חדש, לחפש דוח שמור, או לתאר ביקור.
+                        שלום, כאן הילי. אפשר לתאר ביקור במילים שלכם, ואני אמלא את הדוח. אפשר גם לבקש דוח חדש או לחפש דוח שמור.
                       </p>
                     ) : (
                       messages.map((message, index) => (
@@ -483,7 +489,7 @@ export default function HiliAssistant() {
                           onChange={(e) => setText(e.target.value)}
                           rows={3}
                           className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900"
-                          placeholder="אפשר לבקש דוח חדש, לחפש דוח שמור, או לתאר את הביקור"
+                          placeholder="אפשר לתאר את הביקור, לבקש דוח חדש, או לחפש דוח שמור"
                         />
                       </label>
                       <button
@@ -532,6 +538,27 @@ export default function HiliAssistant() {
                       </div>
                     </div>
                   )}
+                  {draft.kindergartenName.trim() || readyForForm ? (
+                    <div className="space-y-2 rounded-xl bg-violet-50 p-3">
+                      <p className="text-sm font-semibold text-slate-800">מה כבר מולא בטיוטה</p>
+                      {draft.kindergartenName.trim() ? (
+                        <p className="text-sm text-slate-700">מעון: {draft.kindergartenName}</p>
+                      ) : null}
+                      {draft.reportDate.trim() ? (
+                        <p className="text-sm text-slate-700">תאריך: {draft.reportDate}</p>
+                      ) : null}
+                      {draft.instructorName.trim() ? (
+                        <p className="text-sm text-slate-700">
+                          מדריכה או מדריך: {draft.instructorName}
+                        </p>
+                      ) : null}
+                      {missing.length ? (
+                        <p className="text-sm text-slate-700">
+                          עוד אפשר להשלים: {missing.join(", ")}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
                   {readyForForm ? (
                     <div className="space-y-3 rounded-xl bg-emerald-50 p-3">
                       <p className="text-sm font-semibold text-slate-800">

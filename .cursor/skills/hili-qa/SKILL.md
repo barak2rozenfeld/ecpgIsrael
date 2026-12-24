@@ -37,6 +37,7 @@ Run this skill when work touches:
 - The provider key stays on the server.
 - Do not raise the professional price to ₪49 before Hili works.
 - Do not invent report content that was not said.
+- Hili may infer field mapping from natural visit language, and the full report can be filled through the chat.
 - Hili stays inside guidance-report scope only.
 - Hili searches and opens only the signed-in account's saved reports.
 - Only site admin can view Hili API usage in `/manage`.

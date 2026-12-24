@@ -17,14 +17,18 @@ import {
   HILI_MAX_MESSAGE_CHARS,
   HILI_MAX_MESSAGES,
   HILI_OFF_TOPIC_REPLY,
+  applyHiliDraftDefaults,
   askHili,
+  draftHasVisitContent,
   getAccountHiliUsage,
+  israelToday,
   mergeDraft,
   markHiliProviderUnavailable,
   recordHiliUsage,
   sanitizeDraft,
   type HiliMessage,
 } from "@/lib/hili";
+import { getProfile } from "@/lib/supabase/user";
 
 export const maxDuration = 60;
 
@@ -113,9 +117,18 @@ export async function POST(request: Request) {
   const reports = auth.features.canAccessHistory
     ? await listOwnHiliReports(auth.user.id)
     : [];
+  const profile = await getProfile();
+  const instructorName = profile?.full_name?.trim() || "";
+  const today = israelToday();
 
   try {
-    const result = await askHili({ messages, draft: currentDraft, reports });
+    const result = await askHili({
+      messages,
+      draft: currentDraft,
+      reports,
+      instructorName,
+      today,
+    });
     const userMessage = lastUserMessage(messages);
     let action = result.offTopic
       ? "fill"
@@ -195,15 +208,27 @@ export async function POST(request: Request) {
       if (!reply) reply = "אפשר להתחיל דוח חדש. אחר כך צריך לבדוק ולאשר בטופס.";
     }
 
-    const draft =
+    const mergedDraft =
       result.offTopic || action === "open" || action === "continue"
         ? currentDraft
         : mergeDraft(currentDraft, result.draft);
+    const draft =
+      result.offTopic || action === "open" || action === "continue"
+        ? mergedDraft
+        : applyHiliDraftDefaults(mergedDraft, {
+            instructorName,
+            today,
+            fillToday:
+              action === "fill" &&
+              (looksLikeVisitDescription(userMessage) || draftHasVisitContent(mergedDraft)),
+          });
     const readyForForm =
       !result.offTopic &&
       action === "fill" &&
       Boolean(draft.kindergartenName.trim()) &&
-      (result.readyForForm || Boolean(draft.instructorName.trim()));
+      (result.readyForForm ||
+        Boolean(draft.instructorName.trim()) ||
+        draftHasVisitContent(draft));
 
     await recordHiliUsage({
       userId: auth.user.id,

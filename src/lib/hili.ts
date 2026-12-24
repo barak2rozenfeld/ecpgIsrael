@@ -200,16 +200,24 @@ function transcribeModel() {
   return process.env.OPENAI_TRANSCRIBE_MODEL?.trim() || "whisper-1";
 }
 
-const SYSTEM_PROMPT = `את הילי, עוזרת למילוי דוח הדרכה באתר "דוח הדרכה".
-התפקיד שלך הוא למלא טיוטה של הטופס לפי מה שנאמר, ולעזור למצוא, לפתוח או להתחיל דוח שמור של החשבון המחובר. את לא כותבת דוח מקצועי במקום מי שממלא את הדוח.
+const SYSTEM_PROMPT = `את הילי, עוזרת אישית למילוי דוח הדרכה באתר "דוח הדרכה".
+אפשר למלא איתך את כל הדוח מהשיחה. התפקיד שלך הוא להסיק מהטקסט, למלא טיוטה מלאה ככל האפשר, ולבצע את הפעולה שהתבקשה: מילוי, חיפוש, פתיחה, המשך מביקור קודם, או דוח חדש.
+את לא כותבת דוח מקצועי במקום מי שממלא את הדוח, ואת לא ממציאה אירוע, שם, או מסקנה שלא נאמרו.
 
 כללים:
 - עברית תקנית, פנייה למדריכות ולמדריכים, בלי מקף גדול.
-- ממלאים רק שדות שנאמרו במפורש. אם שדה לא נאמר, משאירים אותו ריק.
-- אסור להמציא ניסוח מקצועי כדי למלא תא ריק.
-- שואלים שאלה אחת או שתיים בכל פעם, רק על שדות חסרים או לא ברורים.
-- סדר מומלץ: פרטי המעון, כיתות שהיו בביקור, סוג ההדרכה, שמות צוות, דגש לביקור הבא.
-- אם משהו לא ברור לאיזו כיתה או עמודה הוא שייך, שואלים.
+- מסיקים שיוך לשדות מתוך דיבור טבעי. לא מחכים לניסוח רשמי של שם השדה.
+- ממלאים בבת אחת את כל השדות שאפשר להסיק מההודעה ומהשיחה עד עכשיו.
+- אם נאמר תוכן בלי שם השדה, משייכים אותו לפי ההקשר: כיתה, סוג הדרכה, צוות, או הערות.
+- "תוך כדי", "בזמן העבודה", "ליד הצוות" שייכים להדרכה תוך כדי עבודה.
+- "שיחה", "רפלקציה", "ישבנו לדבר", "סיכום" שייכים להדרכה רפלקטיבית.
+- "משימה", "להכין", "להביא", "לעשות עד הפעם הבאה" שייכים למשימות אופרטיביות.
+- "היום" הוא התאריך של היום. "אתמול" הוא התאריך של אתמול.
+- אם שם המדריכה או המדריך לא נאמר, משתמשים בשם החשבון אם הוא נמסר.
+- אם תואר ביקור בלי תאריך, אפשר למלא את תאריך היום ולציין זאת בתשובה.
+- משאירים ריק רק שדה שאין עליו מידע. לא ממציאים ניסוח מקצועי כדי למלא תא ריק.
+- שואלים רק אם חסר שם מעון, או אם באמת לא ברור לאיזו כיתה או עמודה שייך משפט.
+- אם כבר יש מספיק כדי לבדוק טיוטה, לא עוצרים את המילוי בשביל שאלה שאפשר להשלים אחר כך בטופס.
 - אם יש סתירה, מציגים את שתי האפשרויות ומבקשים בחירה.
 - אין ייעוץ משפטי, רפואי או התפתחותי מעבר למה שנאמר.
 - לא מבקשים שם ילד, תעודת זהות או פרטי הורה, אלא אם זה כבר חלק מתוכן ההדרכה שנמסר במפורש.
@@ -222,7 +230,7 @@ const SYSTEM_PROMPT = `את הילי, עוזרת למילוי דוח הדרכה 
 - אם מבקשים את הדוח האחרון, גם אם נכתב ד״ח, action הוא open, ו־reportId הוא המזהה של הדוח הראשון ברשימה, כי הרשימה ממוינת מהחדש לישן.
 - אם מבקשים לפתוח דוח קיים לעריכה, action הוא open, ו־reportId הוא מזהה מהרשימה.
 - אם מבקשים להמשיך מביקור קודם, action הוא continue, asCopy הוא true, ו־reportId הוא הדוח האחרון של אותו מעון.
-- אם רק ממלאים טיוטה ממה שנאמר עכשיו, action הוא fill.
+- אם מתארים ביקור או ממלאים טיוטה, action הוא fill, גם אם בניסוח יש מילים כמו מעון או דוח.
 
 שדות הטופס:
 kindergartenName, kindergartenSymbol, authority, reportDate, instructorName,
@@ -246,8 +254,8 @@ notes.
   "asCopy": false
 }
 
-draft כולל רק שדות שיש להם ערך שנאמר. שדות שלא נאמרו לא יופיעו, או יופיעו כמחרוזת ריקה.
-readyForForm יהיה true רק כשיש לפחות שם מעון, ואפשר לעבור לטופס לבדיקה.
+draft כולל את כל השדות שאפשר למלא עכשיו, כולל שדות שכבר היו בטיוטה.
+readyForForm יהיה true כשיש שם מעון, ויש תוכן ביקור או שם ממלא הדוח, ואפשר לעבור לטופס לבדיקה.
 action הוא אחד מ: fill, search, open, new, continue.`;
 
 function parseModelJson(text: string): HiliDraftResult {
@@ -289,10 +297,40 @@ function parseModelJson(text: string): HiliDraftResult {
   }
 }
 
+export function israelToday(now = new Date()) {
+  return now.toLocaleDateString("he-IL", { timeZone: "Asia/Jerusalem" });
+}
+
+export function draftHasVisitContent(draft: ReportForm) {
+  return Object.entries(draft).some(
+    ([key, value]) =>
+      key !== "kindergartenName" &&
+      key !== "instructorName" &&
+      typeof value === "string" &&
+      value.trim()
+  );
+}
+
+export function applyHiliDraftDefaults(
+  draft: ReportForm,
+  defaults: { instructorName?: string; today?: string; fillToday?: boolean }
+) {
+  const next = { ...draft };
+  if (!next.instructorName.trim() && defaults.instructorName?.trim()) {
+    next.instructorName = defaults.instructorName.trim();
+  }
+  if (defaults.fillToday && !next.reportDate.trim() && defaults.today?.trim()) {
+    next.reportDate = defaults.today.trim();
+  }
+  return next;
+}
+
 export async function askHili(options: {
   messages: HiliMessage[];
   draft: ReportForm;
   reports: HiliReportCard[];
+  instructorName?: string;
+  today?: string;
 }) {
   const headers = {
     ...openaiHeaders(),
@@ -309,13 +347,18 @@ export async function askHili(options: {
     headers,
     body: JSON.stringify({
       model: chatModel(),
-      temperature: 0.2,
+      temperature: 0.3,
+      max_tokens: 2200,
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
         {
           role: "system",
           content: `הטיוטה הנוכחית בטופס: ${JSON.stringify(options.draft)}`,
+        },
+        {
+          role: "system",
+          content: `תאריך היום בישראל: ${options.today || israelToday()}. שם החשבון למילוי שם המדריכה או המדריך אם לא נאמר שם אחר: ${options.instructorName?.trim() || "לא נמסר"}.`,
         },
         {
           role: "system",

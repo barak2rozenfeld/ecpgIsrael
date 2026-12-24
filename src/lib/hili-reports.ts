@@ -138,7 +138,9 @@ export function inferReportAction(message: string): HiliReportAction | null {
 }
 
 export function looksLikeVisitDescription(message: string) {
-  return /כיתה|הדרכה|צוות|פעוט|תינוק|מנהלת|בוגרים|מעורבת|רפלקטיב/.test(message);
+  return /כיתה|הדרכה|צוות|פעוט|תינוק|מנהלת|בוגרים|מעורבת|רפלקטיב|מעון|ביקור|דיברנו|עבדנו|היום|אתמול|סיפר|תצפית/.test(
+    message
+  );
 }
 
 export async function listOwnHiliReports(userId: string): Promise<HiliReportCard[]> {
