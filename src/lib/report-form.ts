@@ -59,6 +59,14 @@ export function normalizeReportData(data: unknown): ReportForm {
   return { ...emptyReportForm(), ...parseReportData(data) };
 }
 
+export function mergeReportForm(current: ReportForm, incoming: ReportForm): ReportForm {
+  const next = { ...current };
+  for (const [key, value] of Object.entries(incoming)) {
+    if (typeof value === "string" && value.trim()) next[key] = value.trim();
+  }
+  return next;
+}
+
 export function reportToForm(report: {
   kindergarten_name?: string | null;
   instructor_name?: string | null;

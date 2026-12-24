@@ -5,6 +5,9 @@ const BASIC_PRICE_ID = isSandbox
   ? "pri_01maftwc86d5avy27xdtt8bptv"
   : "pri_01mafmrqrje4dhx9kxegaf3tg4";
 const GUIDE_PRICE_ID = isSandbox
+  ? "pri_01mammp5gje3qytx87626mdhjj"
+  : "pri_01mammnyqrbh2j5mtv6vafzdev";
+const LEGACY_GUIDE_PRICE_ID = isSandbox
   ? "pri_01maftwcr6dta4t4whsy6ajtr1"
   : "pri_01mafmrr0qxc6rw4385rta9pac";
 
@@ -24,7 +27,7 @@ function shekelsToAgorot(value: string) {
 
 function planAmount(planId: "basic" | "guide" | "all") {
   if (planId === "basic") return 2900;
-  return 3900;
+  return 4900;
 }
 
 export async function createPaddleDiscount(input: {
@@ -92,7 +95,9 @@ export async function listPaddleDiscounts() {
 function planIdFromRestrictTo(restrictTo: string[] | null): "basic" | "guide" | "all" {
   if (!restrictTo || restrictTo.length === 0) return "all";
   const hasBasic = restrictTo.includes(BASIC_PRICE_ID);
-  const hasGuide = restrictTo.includes(GUIDE_PRICE_ID);
+  const hasGuide =
+    restrictTo.includes(GUIDE_PRICE_ID) ||
+    restrictTo.includes(LEGACY_GUIDE_PRICE_ID);
   if (hasBasic && hasGuide) return "all";
   if (hasBasic) return "basic";
   if (hasGuide) return "guide";

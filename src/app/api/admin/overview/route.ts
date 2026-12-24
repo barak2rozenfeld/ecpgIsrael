@@ -13,6 +13,8 @@ const BASIC_PRICE_IDS = new Set([
 const GUIDE_PRICE_IDS = new Set([
   "pri_01mafmrr0qxc6rw4385rta9pac",
   "pri_01maftwcr6dta4t4whsy6ajtr1",
+  "pri_01mammnyqrbh2j5mtv6vafzdev",
+  "pri_01mammp5gje3qytx87626mdhjj",
 ]);
 
 function planLabel(email: string, priceId: string | null, status: string | null) {

@@ -8,6 +8,7 @@ import Footer from "@/components/Footer";
 import Logo from "@/components/Logo";
 import Navbar from "@/components/Navbar";
 import ReportDocument from "@/components/ReportDocument";
+import HiliPanel from "@/components/HiliPanel";
 import ReportPlanTools, {
   type PlanFeatures,
   type SavedReport,
@@ -15,6 +16,7 @@ import ReportPlanTools, {
 import {
   REPORT_ROWS,
   emptyReportForm,
+  mergeReportForm,
   reportFileName,
   reportToForm,
   type ReportForm,
@@ -566,6 +568,14 @@ function ReportForm({
           <p className="mt-4 text-sm text-slate-700">
             במסלול הזה הדוח נשמר אוטומטית באתר. אחרי השמירה אפשר להוריד PDF או להדפיס.
           </p>
+        ) : null}
+        {features ? (
+          <HiliPanel
+            canUseHili={Boolean(features.canUseHili)}
+            brandLogo={brandLogo}
+            currentForm={form}
+            onApplyDraft={(draft) => setForm((current) => mergeReportForm(current, draft))}
+          />
         ) : null}
         {features ? (
           <div className="mt-5">

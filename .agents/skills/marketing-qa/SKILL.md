@@ -26,7 +26,7 @@ Run this skill on **every version** that goes out, and whenever work touches:
 1. Read `PLANS.md`, `src/lib/site.ts`, and `qa/testers/18-marketing.md`.
 2. Check public marketing pages: `/`, `/prices`, `/signup`, `/welcome`, footer, titles, descriptions, sitemap, and robots.
 3. Confirm the offer matches the product: name `דוח הדרכה`, audience `מדריכות ומדריכים`, prices, plan limits, org contact, and no free plan.
-4. Confirm Hili is not advertised while `HILI.md` says Hili is not live.
+4. Confirm Hili is advertised only when `HILI.md` says Hili is live, and then the professional price is ₪49.
 5. On a price change, confirm the new price is on the site and in Paddle for paid plans, in sandbox and live where relevant. The org plan stays contact-only. Approve this match in the checklist.
 6. If a finding belongs to another agent, send it to that agent with the page, the problem, and the expected fix. Do not silently rewrite another agent's area.
 7. After the other agent fixes, check the same finding again.

@@ -32,6 +32,7 @@ npm install
 | `PADDLE_SANDBOX_API_KEY` | מפתח שרת לבדיקה |
 | `PADDLE_WEBHOOK_SECRET` | סוד webhook חי |
 | `PADDLE_SANDBOX_WEBHOOK_SECRET` | סוד webhook לבדיקה |
+| `OPENAI_API_KEY` | מפתח שרת להילי. לא נכנס לדפדפן |
 
 אם חסרים מפתחות Supabase, האתר עדיין עולה, אבל התחברות ושמירה לא יעבדו.
 
@@ -42,7 +43,7 @@ npm install
 1. `supabase/schema.sql`
 2. `supabase/paddle.sql`
 3. `supabase/admin.sql`
-4. קבצי `supabase/fixes-*.sql` אם הפרויקט כבר קיים וחסר עדכון
+4. קבצי `supabase/fixes-*.sql` אם הפרויקט כבר קיים וחסר עדכון, כולל `fixes-1-7-0.sql` לשימוש הילי
 
 אחרי שינוי במפתחות מפעילים מחדש את השרת המקומי.
 

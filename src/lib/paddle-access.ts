@@ -13,11 +13,23 @@ export type MirroredSubscription = {
 const LIVE_CATALOG_PRICE_IDS = new Set([
   "pri_01mafmrqrje4dhx9kxegaf3tg4",
   "pri_01mafmrr0qxc6rw4385rta9pac",
+  "pri_01mammnyqrbh2j5mtv6vafzdev",
 ]);
 
 const SANDBOX_CATALOG_PRICE_IDS = new Set([
   "pri_01maftwc86d5avy27xdtt8bptv",
   "pri_01maftwcr6dta4t4whsy6ajtr1",
+  "pri_01mammp5gje3qytx87626mdhjj",
+]);
+
+const LIVE_GUIDE_PRICE_IDS = new Set([
+  "pri_01mafmrr0qxc6rw4385rta9pac",
+  "pri_01mammnyqrbh2j5mtv6vafzdev",
+]);
+
+const SANDBOX_GUIDE_PRICE_IDS = new Set([
+  "pri_01maftwcr6dta4t4whsy6ajtr1",
+  "pri_01mammp5gje3qytx87626mdhjj",
 ]);
 
 export function catalogPriceIds() {
@@ -32,8 +44,8 @@ export function isCatalogPriceId(priceId: string | null | undefined) {
 export function isGuidePriceId(priceId: string | null | undefined) {
   if (!priceId) return false;
   return isSandbox
-    ? priceId === "pri_01maftwcr6dta4t4whsy6ajtr1"
-    : priceId === "pri_01mafmrr0qxc6rw4385rta9pac";
+    ? SANDBOX_GUIDE_PRICE_IDS.has(priceId)
+    : LIVE_GUIDE_PRICE_IDS.has(priceId);
 }
 
 export function isBasicPriceId(priceId: string | null | undefined) {
@@ -46,8 +58,8 @@ export function isBasicPriceId(priceId: string | null | undefined) {
 export function catalogPriceIdForPlan(plan: "basic" | "guide") {
   if (plan === "guide") {
     return isSandbox
-      ? "pri_01maftwcr6dta4t4whsy6ajtr1"
-      : "pri_01mafmrr0qxc6rw4385rta9pac";
+      ? "pri_01mammp5gje3qytx87626mdhjj"
+      : "pri_01mammnyqrbh2j5mtv6vafzdev";
   }
   return isSandbox
     ? "pri_01maftwc86d5avy27xdtt8bptv"

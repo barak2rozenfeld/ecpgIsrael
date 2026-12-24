@@ -19,6 +19,7 @@ export type PlanFeatures = {
   canUseSavedKindergartens: boolean;
   canContinueLastVisit: boolean;
   canBrandReport: boolean;
+  canUseHili: boolean;
   brandLogo: string | null;
 };
 
@@ -43,6 +44,7 @@ function featuresFor(
     canUseSavedKindergartens: professional,
     canContinueLastVisit: professional,
     canBrandReport: professional,
+    canUseHili: professional,
     brandLogo: professional ? brandLogo : null,
   };
 }

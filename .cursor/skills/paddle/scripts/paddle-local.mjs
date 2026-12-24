@@ -224,7 +224,7 @@ async function verifyCatalogs() {
     );
     const expected = {
       "דוח הדרכה בסיסי": ["pri_01maftwc86d5avy27xdtt8bptv"],
-      "דוח הדרכה מקצועי": ["pri_01maftwcr6dta4t4whsy6ajtr1"],
+      "דוח הדרכה מקצועי": ["pri_01mammp5gje3qytx87626mdhjj"],
     };
     const found = {};
     for (const product of products.json.data ?? []) {
@@ -236,6 +236,7 @@ async function verifyCatalogs() {
     };
     const expectedAmounts = {
       pri_01maftwc86d5avy27xdtt8bptv: { amount: "2900", currency: "ILS" },
+      pri_01mammp5gje3qytx87626mdhjj: { amount: "4900", currency: "ILS" },
       pri_01maftwcr6dta4t4whsy6ajtr1: { amount: "3900", currency: "ILS" },
     };
     for (const [name, ids] of Object.entries(expected)) {
@@ -278,10 +279,10 @@ async function verifyCatalogs() {
     const tiersSource = fs.readFileSync(tiersPath, "utf8");
     const liveBlock = tiersSource.split("export const sandboxTiers")[0] ?? "";
     const sandboxBlock = tiersSource.split("export const sandboxTiers")[1] ?? "";
-    const liveIds = ["pri_01mafmrqrje4dhx9kxegaf3tg4", "pri_01mafmrr0qxc6rw4385rta9pac"];
+    const liveIds = ["pri_01mafmrqrje4dhx9kxegaf3tg4", "pri_01mammnyqrbh2j5mtv6vafzdev"];
     const sandboxIds = [
       "pri_01maftwc86d5avy27xdtt8bptv",
-      "pri_01maftwcr6dta4t4whsy6ajtr1",
+      "pri_01mammp5gje3qytx87626mdhjj",
     ];
     for (const id of liveIds) {
       if (!liveBlock.includes(id)) report.problems.push(`Live tiers are missing ${id}.`);

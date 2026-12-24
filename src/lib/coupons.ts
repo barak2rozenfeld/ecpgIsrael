@@ -16,9 +16,9 @@ export const professionalIntroCoupon = {
   planId: "guide" as const,
   months: 3,
   introPrice: "₪29",
-  regularPrice: "₪39",
+  regularPrice: "₪49",
   summary:
-    "3 החודשים הראשונים במסלול מקצועי ב־₪29 לחודש, ואחר כך ₪39 לחודש.",
+    "3 החודשים הראשונים במסלול מקצועי ב־₪29 לחודש, ואחר כך ₪49 לחודש.",
 };
 
 export function normalizeCoupon(value: string) {

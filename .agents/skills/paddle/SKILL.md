@@ -78,21 +78,25 @@ The public site uses this catalog when `NEXT_PUBLIC_PADDLE_ENV` is `production`.
 | Site plan | Paddle product | Price | Amount |
 | --- | --- | --- | --- |
 | בסיסי | `pro_01mafmrq69vkbvh0ykn70fcwy6` | `pri_01mafmrqrje4dhx9kxegaf3tg4` | ₪29 / month |
-| מקצועי | `pro_01mafmrqgn0p8ed9ftk9w1enpx` | `pri_01mafmrr0qxc6rw4385rta9pac` | ₪39 / month |
+| מקצועי | `pro_01mafmrqgn0p8ed9ftk9w1enpx` | `pri_01mammnyqrbh2j5mtv6vafzdev` | ₪49 / month |
 | ארגוני | none | none | contact only |
 
-Coupon `PRO3` is live discount `dsc_01mafmrs2tdejhhr668ekywasq`.
+Coupon `PRO3` is live discount `dsc_01mafmrs2tdejhhr668ekywasq`. It takes ₪20 off the current professional price, so the first 3 months stay ₪29.
+
+The previous live professional price `pri_01mafmrr0qxc6rw4385rta9pac` stays active at ₪39 so existing subscribers keep access. Map both the old and new professional price IDs in `src/lib/paddle-access.ts`. Do not archive the old price unless the user asks.
 
 The live account also has SaveTokens products. Leave those unchanged.
 
 ### Sandbox catalog
 
-The local site uses this catalog when `NEXT_PUBLIC_PADDLE_ENV=sandbox`. Plans, Hebrew names, and ILS amounts match live. Price IDs stay sandbox-only. Show the sandbox banner. Coupon `PRO3` is sandbox discount `dsc_01maftwv9xpzhxrme1zfqkck1z`.
+The local site uses this catalog when `NEXT_PUBLIC_PADDLE_ENV=sandbox`. Plans, Hebrew names, and ILS amounts match live. Price IDs stay sandbox-only. Show the sandbox banner. Coupon `PRO3` is sandbox discount `dsc_01maftwv9xpzhxrme1zfqkck1z`. It takes ₪20 off the current professional price, so the first 3 months stay ₪29.
+
+The previous sandbox professional price `pri_01maftwcr6dta4t4whsy6ajtr1` stays active at ₪39 so existing sandbox subscribers keep access. Map both the old and new professional price IDs. Do not archive the old price unless the user asks.
 
 | Site plan | Paddle product | Price | Amount |
 | --- | --- | --- | --- |
 | בסיסי | `pro_01maftvzkkmbdbv6e31h4vd8z0` | `pri_01maftwc86d5avy27xdtt8bptv` | ₪29 / month |
-| מקצועי | `pro_01maftw40d50sztxyakwyqgyyc` | `pri_01maftwcr6dta4t4whsy6ajtr1` | ₪39 / month |
+| מקצועי | `pro_01maftw40d50sztxyakwyqgyyc` | `pri_01mammp5gje3qytx87626mdhjj` | ₪49 / month |
 | ארגוני | none | none | contact only |
 
 Older sandbox Starter / Pro / Advanced USD products may still exist. Leave them unchanged unless the user asks to archive them.
@@ -116,7 +120,7 @@ Then confirm:
 3. Sandbox mode uses a `test_` token
 4. Live mode uses a `live_` token
 5. The pricing page shows the matching catalog and, in sandbox, the sandbox banner
-6. Both catalogs show בסיסי ₪29, מקצועי ₪39, and ארגוני בהתאמה
+6. Both catalogs show בסיסי ₪29, מקצועי ₪49, and ארגוני בהתאמה
 7. Sandbox checkout opens as a one-page overlay and succeeds to `/welcome`
 8. If checkout shows "Something went wrong", check that the sandbox default payment link is set to `https://ecpgisrael.space/pay`
 9. Live catalog is checked with `user-paddle-live` when `PADDLE_API_KEY` is empty

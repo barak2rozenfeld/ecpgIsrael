@@ -70,7 +70,8 @@ espgisrael/
 | `account/plan` `account/plan-change` `account/cancel` `account/delete` `account/brand` | חשבון, מסלול, ביטול, מחיקה, לוגו |
 | `org` `org/members` `org/invites` `org/reports` | ארגון, צוות, הזמנות, דוחות |
 | `coupons/validate` | בדיקת קופון |
-| `admin/overview` `admin/coupons` `admin/orgs` | ניהול |
+| `hili/status` `hili/chat` `hili/transcribe` | הילי הבוטית: מצב, שיחה ותמלול |
+| `admin/overview` `admin/coupons` `admin/orgs` `admin/hili-usage` | ניהול |
 | `webhook` | עדכוני מנוי מ־Paddle |
 | `version` | גרסת האתר שרצה עכשיו |
 
@@ -87,11 +88,11 @@ espgisrael/
 | `Navbar.tsx` `Footer.tsx` `Logo.tsx` `Background.tsx` | מעטפת האתר |
 | `AuthForm.tsx` `ForgotPasswordForm.tsx` `ResetPasswordForm.tsx` | התחברות וסיסמה |
 | `Pricing.tsx` `PricingSection.tsx` `PayCheckout.tsx` `PaddleCheckoutButton.tsx` `CouponBox.tsx` | מחירון וקופה |
-| `ReportDocument.tsx` `ReportPlanTools.tsx` | תצוגת הדוח וכלים לפי מסלול |
+| `ReportDocument.tsx` `ReportPlanTools.tsx` `HiliPanel.tsx` | תצוגת הדוח, כלים לפי מסלול, והילי |
 | `HistoryReportList.tsx` `HistoryReportView.tsx` | הדוחות שלי |
 | `BrandLogoSettings.tsx` | לוגו אישי על הדוח |
 | `OrgDashboard.tsx` `OrgInviteBanner.tsx` | ארגון |
-| `AdminDashboard.tsx` `AdminOrgPanel.tsx` | ניהול |
+| `AdminDashboard.tsx` `AdminOrgPanel.tsx` `AdminHiliUsage.tsx` | ניהול ושימוש הילי |
 | `ChangePlanButtons.tsx` `CancelSubscriptionButton.tsx` `DeleteAccountButton.tsx` | שינוי מנוי ומחיקת חשבון |
 | `IdleSession.tsx` `DeploymentGuard.tsx` `SandboxBanner.tsx` | יציאה אחרי חוסר פעילות, רענון אחרי פרסום, סימון סביבת בדיקה |
 
@@ -105,6 +106,7 @@ espgisrael/
 | `session.ts` `after-login.ts` `password.ts` | התחברות וסיסמה |
 | `supabase/` | חיבור ל־Supabase בצד הלקוח, בשרת, ובניהול |
 | `reports.ts` `report-form.ts` `report-pdf.ts` `report-dates.ts` `share-report.ts` | שמירה, טופס, PDF ושיתוף |
+| `hili.ts` `hili-access.ts` | הילי: ספק, תקרה, טיוטה ובדיקת מסלול |
 | `kindergartens.ts` | מעונות שמורים |
 | `brand-logo.ts` | לוגו על הדוח |
 | `paddle.ts` `paddle-*.ts` | קופה, מנוי, קופונים, webhook |

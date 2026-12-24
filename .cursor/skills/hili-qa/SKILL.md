@@ -1,6 +1,6 @@
 ---
 name: hili-qa
-description: Tests Hili, the report-filling assistant, against HILI.md. Use when changing Hili, transcription, the AI provider key, plan access to Hili, or when the user mentions הילי, בוטית, הקלטה, תמלול, or מילוי דוח מהודעה.
+description: Tests Hili, the report-filling assistant, against HILI.md. Use when changing Hili, transcription, the AI provider key, Hili usage monitoring in /manage, topic guardrails, plan access to Hili, or when the user mentions הילי, בוטית, הקלטה, תמלול, or מילוי דוח מהודעה.
 ---
 
 # Hili tester
@@ -14,7 +14,8 @@ Fill the functional checklist in `qa/testers/17-hili.md`.
 Run this skill when work touches:
 
 - `HILI.md`
-- Hili screens, Hili APIs, transcription, or the AI provider key
+- Hili screens, Hili APIs, transcription, the AI provider key, or Hili usage monitoring in `/manage`
+- topic guardrails for Hili conversations
 - plan access to report filling, if Hili is live or about to ship
 - a user request about הילי, בוטית, הקלטה, תמלול, or filling a report from a message
 
@@ -22,8 +23,8 @@ Run this skill when work touches:
 
 1. Read `HILI.md`.
 2. Decide whether Hili is already live on the site.
-3. If Hili is not live, confirm there is no live Hili button, no open Hili API, no exposed provider key, and that the professional price is still ₪39.
-4. If Hili is live, confirm plan access, draft review, human approval before PDF, audio deletion, and that the manual form still works.
+3. If Hili is not live, confirm there is no live Hili button, no open Hili API, no exposed provider key, and that the professional price is still ₪39. If Hili is live, confirm the professional price is ₪49 and the pricing page names Hili.
+4. If Hili is live, confirm plan access, typing and recording input, missing-field questions, draft review, branding when a logo exists, human approval before PDF, audio deletion, topic guardrails, admin-only usage monitoring, and that the manual form still works.
 5. Check forbidden roles: guest, signed in without a plan, basic plan, pending invite.
 6. A forbidden action that succeeds is blocking.
 7. Return the checklist to the test manager.
@@ -36,6 +37,8 @@ Run this skill when work touches:
 - The provider key stays on the server.
 - Do not raise the professional price to ₪49 before Hili works.
 - Do not invent report content that was not said.
+- Hili stays inside guidance-report scope only.
+- Only site admin can view Hili API usage in `/manage`.
 
 ## Do not
 

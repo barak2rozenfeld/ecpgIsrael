@@ -46,7 +46,7 @@ const hebrewPlanCopy = {
     id: "guide",
     name: "מקצועי",
     tagline: "לעבודה מלאה בשטח",
-    price: "₪39",
+    price: "₪49",
     period: "לחודש",
     highlighted: true,
     badge: "הכי פופולרי",
@@ -57,6 +57,7 @@ const hebrewPlanCopy = {
       "בחירת מעון קיים ביצירת דוח",
       "המשך מהביקור הקודם",
       "מיתוג אישי על הדוח",
+      "הילי הבוטית, מילוי דוח מהודעה או מהקלטה באתר",
     ],
     cta: { label: "להצטרפות למסלול מקצועי", href: "/signup" },
   },
@@ -89,7 +90,7 @@ export const liveTiers: PricingTier[] = [
   {
     ...hebrewPlanCopy.guide,
     features: [...hebrewPlanCopy.guide.features],
-    paddlePriceId: "pri_01mafmrr0qxc6rw4385rta9pac",
+    paddlePriceId: "pri_01mammnyqrbh2j5mtv6vafzdev",
   },
   {
     ...hebrewPlanCopy.org,
@@ -106,7 +107,7 @@ export const sandboxTiers: PricingTier[] = [
   {
     ...hebrewPlanCopy.guide,
     features: [...hebrewPlanCopy.guide.features],
-    paddlePriceId: "pri_01maftwcr6dta4t4whsy6ajtr1",
+    paddlePriceId: "pri_01mammp5gje3qytx87626mdhjj",
   },
   {
     ...hebrewPlanCopy.org,

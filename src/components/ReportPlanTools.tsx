@@ -13,6 +13,7 @@ export type PlanFeatures = {
   canUseSavedKindergartens: boolean;
   canContinueLastVisit: boolean;
   canBrandReport: boolean;
+  canUseHili?: boolean;
   brandLogo: string | null;
 };
 

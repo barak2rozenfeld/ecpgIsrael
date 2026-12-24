@@ -1,0 +1,476 @@
+import { emptyReportForm, mergeReportForm, type ReportForm } from "@/lib/report-form";
+import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
+
+export const HILI_OFF_TOPIC_REPLY =
+  "אפשר לעזור רק במילוי דוח ההדרכה. אפשר לתאר את הביקור, או לחזור לטופס הידני.";
+
+export const HILI_MAX_AUDIO_SECONDS = 8 * 60;
+export const HILI_MAX_AUDIO_BYTES = 12 * 1024 * 1024;
+export const HILI_MAX_MESSAGE_CHARS = 4000;
+export const HILI_MAX_MESSAGES = 24;
+
+const ALLOWED_AUDIO_TYPES = new Set([
+  "audio/webm",
+  "audio/ogg",
+  "audio/mp4",
+  "audio/mpeg",
+  "audio/wav",
+  "audio/x-wav",
+  "audio/wave",
+  "video/webm",
+]);
+
+export type HiliMessage = {
+  role: "user" | "assistant";
+  content: string;
+};
+
+export type HiliDraftResult = {
+  reply: string;
+  offTopic: boolean;
+  draft: ReportForm;
+  missing: string[];
+  readyForForm: boolean;
+};
+
+export type HiliAccountUsage = {
+  reportsUsed: number;
+  reportsLimit: number;
+  reportsRemaining: number;
+  audioSecondsUsed: number;
+  audioMinutesLimit: number;
+  audioSecondsRemaining: number;
+  maxAudioSeconds: number;
+};
+
+export type HiliSiteUsage = {
+  configured: boolean;
+  available: boolean;
+  providerReason: string | null;
+  schemaReady: boolean;
+  monthRequests: number;
+  monthRecordings: number;
+  monthAudioMinutes: number;
+  monthDrafts: number;
+  estimatedCostAgorot: number;
+  siteReportsLimit: number;
+  siteReportsRemaining: number;
+  alertPercent: number;
+  nearLimit: boolean;
+  quotaError: boolean;
+  lastError: string | null;
+  updatedAt: string;
+  accountReportsLimit: number;
+  accountAudioMinutesLimit: number;
+  maxAudioSeconds: number;
+};
+
+function envInt(name: string, fallback: number) {
+  const raw = process.env[name]?.trim();
+  if (!raw) return fallback;
+  const value = Number(raw);
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
+}
+
+export function hiliAccountReportLimit() {
+  return envInt("HILI_MONTHLY_REPORT_LIMIT", 40);
+}
+
+export function hiliAccountAudioMinutesLimit() {
+  return envInt("HILI_MONTHLY_AUDIO_MINUTES_LIMIT", 320);
+}
+
+export function hiliSiteReportLimit() {
+  return envInt("HILI_SITE_MONTHLY_REPORT_LIMIT", 2000);
+}
+
+export function hiliAlertPercent() {
+  return envInt("HILI_MONTHLY_ALERT_PERCENT", 80);
+}
+
+export function isHiliConfigured() {
+  return Boolean(process.env.OPENAI_API_KEY?.trim());
+}
+
+let providerCheck: { at: number; available: boolean; reason: string | null } | null =
+  null;
+
+export function markHiliProviderUnavailable(reason: string) {
+  providerCheck = {
+    at: Date.now(),
+    available: false,
+    reason,
+  };
+}
+
+export async function getHiliProviderState() {
+  if (!isHiliConfigured()) {
+    return { configured: false, available: false, reason: "missing_key" };
+  }
+  if (providerCheck && Date.now() - providerCheck.at < 60_000) {
+    return {
+      configured: true,
+      available: providerCheck.available,
+      reason: providerCheck.reason,
+    };
+  }
+  try {
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        ...openaiHeaders(),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: chatModel(),
+        max_tokens: 1,
+        messages: [{ role: "user", content: "ping" }],
+      }),
+    });
+    if (response.ok) {
+      providerCheck = { at: Date.now(), available: true, reason: null };
+      return { configured: true, available: true, reason: null };
+    }
+    const json = (await response.json().catch(() => null)) as {
+      error?: { code?: string; type?: string };
+    } | null;
+    const reason =
+      json?.error?.code === "credit_balance_exhausted" ||
+      json?.error?.type === "insufficient_quota" ||
+      response.status === 429
+        ? "provider_quota"
+        : "provider_error";
+    providerCheck = { at: Date.now(), available: false, reason };
+    return { configured: true, available: false, reason };
+  } catch {
+    providerCheck = { at: Date.now(), available: false, reason: "provider_error" };
+    return { configured: true, available: false, reason: "provider_error" };
+  }
+}
+
+export function monthStartIso(now = new Date()) {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+}
+
+export function sanitizeDraft(input: unknown): ReportForm {
+  const empty = emptyReportForm();
+  if (!input || typeof input !== "object" || Array.isArray(input)) return empty;
+  const next = { ...empty };
+  for (const key of Object.keys(empty)) {
+    const value = (input as Record<string, unknown>)[key];
+    if (typeof value === "string") next[key] = value.slice(0, 4000);
+  }
+  return next;
+}
+
+export function mergeDraft(current: ReportForm, incoming: ReportForm) {
+  return mergeReportForm(current, incoming);
+}
+
+export function isAllowedAudioType(type: string) {
+  const normalized = type.split(";")[0]?.trim().toLowerCase() ?? "";
+  return ALLOWED_AUDIO_TYPES.has(normalized);
+}
+
+function openaiHeaders() {
+  const key = process.env.OPENAI_API_KEY?.trim();
+  if (!key) throw new Error("missing_provider_key");
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${key}`,
+  };
+  const project = process.env.OPENAI_PROJECT_ID?.trim();
+  if (project) headers["OpenAI-Project"] = project;
+  return headers;
+}
+
+function chatModel() {
+  return process.env.OPENAI_CHAT_MODEL?.trim() || "gpt-4o-mini";
+}
+
+function transcribeModel() {
+  return process.env.OPENAI_TRANSCRIBE_MODEL?.trim() || "whisper-1";
+}
+
+const SYSTEM_PROMPT = `את הילי, עוזרת למילוי דוח הדרכה באתר "דוח הדרכה".
+התפקיד שלך הוא למלא טיוטה של הטופס לפי מה שנאמר. את לא כותבת דוח מקצועי במקום מי שממלא את הדוח.
+
+כללים:
+- עברית תקנית, פנייה למדריכות ולמדריכים, בלי מקף גדול.
+- ממלאים רק שדות שנאמרו במפורש. אם שדה לא נאמר, משאירים אותו ריק.
+- אסור להמציא ניסוח מקצועי כדי למלא תא ריק.
+- שואלים שאלה אחת או שתיים בכל פעם, רק על שדות חסרים או לא ברורים.
+- סדר מומלץ: פרטי המעון, כיתות שהיו בביקור, סוג ההדרכה, שמות צוות, דגש לביקור הבא.
+- אם משהו לא ברור לאיזו כיתה או עמודה הוא שייך, שואלים.
+- אם יש סתירה, מציגים את שתי האפשרויות ומבקשים בחירה.
+- אין ייעוץ משפטי, רפואי או התפתחותי מעבר למה שנאמר.
+- לא מבקשים שם ילד, תעודת זהות או פרטי הורה, אלא אם זה כבר חלק מתוכן ההדרכה שנמסר במפורש.
+- מותר רק עולם ההדרכה, הדוח והמעון.
+- אם יוצאים מהתחום, מחזירים בדיוק: ${HILI_OFF_TOPIC_REPLY}
+
+שדות הטופס:
+kindergartenName, kindergartenSymbol, authority, reportDate, instructorName,
+managerDuringWork, managerReflective, managerOperational,
+infantsStaff, infantsDuringWork, infantsReflective, infantsOperational,
+toddlersStaff, toddlersDuringWork, toddlersReflective, toddlersOperational,
+oldersStaff, oldersDuringWork, oldersReflective, oldersOperational,
+mixedStaff, mixedDuringWork, mixedReflective, mixedOperational,
+notes.
+
+החזירי JSON בלבד במבנה:
+{
+  "reply": "תשובה קצרה בעברית",
+  "offTopic": false,
+  "draft": { "kindergartenName": "" },
+  "missing": ["שם המעון"],
+  "readyForForm": false
+}
+
+draft כולל רק שדות שיש להם ערך שנאמר. שדות שלא נאמרו לא יופיעו, או יופיעו כמחרוזת ריקה.
+readyForForm יהיה true רק כשיש לפחות שם מעון, ואפשר לעבור לטופס לבדיקה.`;
+
+function parseModelJson(text: string): HiliDraftResult {
+  const empty = emptyReportForm();
+  try {
+    const parsed = JSON.parse(text) as Partial<HiliDraftResult> & {
+      draft?: unknown;
+    };
+    const offTopic = Boolean(parsed.offTopic);
+    return {
+      reply: offTopic
+        ? HILI_OFF_TOPIC_REPLY
+        : String(parsed.reply ?? "").trim() || "אפשר להמשיך ולתאר את הביקור.",
+      offTopic,
+      draft: offTopic ? empty : sanitizeDraft(parsed.draft),
+      missing: Array.isArray(parsed.missing)
+        ? parsed.missing.filter((item) => typeof item === "string").slice(0, 8)
+        : [],
+      readyForForm: offTopic ? false : Boolean(parsed.readyForForm),
+    };
+  } catch {
+    return {
+      reply: "לא הצלחתי לקרוא את התשובה. אפשר לנסות שוב, או לחזור לטופס הידני.",
+      offTopic: false,
+      draft: empty,
+      missing: [],
+      readyForForm: false,
+    };
+  }
+}
+
+export async function askHili(options: {
+  messages: HiliMessage[];
+  draft: ReportForm;
+}) {
+  const headers = {
+    ...openaiHeaders(),
+    "Content-Type": "application/json",
+  };
+  const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      model: chatModel(),
+      temperature: 0.2,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: SYSTEM_PROMPT },
+        {
+          role: "system",
+          content: `הטיוטה הנוכחית בטופס: ${JSON.stringify(options.draft)}`,
+        },
+        ...options.messages.map((message) => ({
+          role: message.role,
+          content: message.content,
+        })),
+      ],
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    const quota = response.status === 429 || /quota|insufficient/i.test(errorText);
+    const error = new Error(quota ? "provider_quota" : "provider_error") as Error & {
+      status?: number;
+    };
+    error.status = response.status;
+    throw error;
+  }
+
+  const json = (await response.json()) as {
+    choices?: { message?: { content?: string } }[];
+  };
+  return parseModelJson(json.choices?.[0]?.message?.content ?? "");
+}
+
+export async function transcribeHiliAudio(file: Blob, filename: string) {
+  const headers = openaiHeaders();
+  const body = new FormData();
+  body.set("model", transcribeModel());
+  body.set("language", "he");
+  body.set("file", file, filename);
+
+  const response = await fetch("https://api.openai.com/v1/audio/transcriptions", {
+    method: "POST",
+    headers,
+    body,
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    const quota = response.status === 429 || /quota|insufficient/i.test(errorText);
+    const error = new Error(quota ? "provider_quota" : "provider_error") as Error & {
+      status?: number;
+    };
+    error.status = response.status;
+    throw error;
+  }
+
+  const json = (await response.json()) as { text?: string };
+  return (json.text ?? "").trim();
+}
+
+type UsageRow = {
+  user_id: string;
+  kind: string;
+  report_session_id: string | null;
+  audio_seconds: number | null;
+  estimated_cost_agorot: number | null;
+  error_code: string | null;
+  created_at: string;
+};
+
+export async function recordHiliUsage(event: {
+  userId: string;
+  kind: "chat" | "transcribe" | "draft";
+  reportSessionId?: string | null;
+  audioSeconds?: number;
+  estimatedCostAgorot?: number;
+  errorCode?: string | null;
+}) {
+  if (!isAdminConfigured()) return;
+  const admin = createAdminClient();
+  await admin.from("hili_usage_events").insert({
+    user_id: event.userId,
+    kind: event.kind,
+    report_session_id: event.reportSessionId ?? null,
+    audio_seconds: event.audioSeconds ?? 0,
+    estimated_cost_agorot: event.estimatedCostAgorot ?? 0,
+    error_code: event.errorCode ?? null,
+  });
+}
+
+async function monthEvents() {
+  if (!isAdminConfigured()) return { rows: [] as UsageRow[], schemaReady: false };
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("hili_usage_events")
+    .select(
+      "user_id, kind, report_session_id, audio_seconds, estimated_cost_agorot, error_code, created_at"
+    )
+    .gte("created_at", monthStartIso())
+    .order("created_at", { ascending: false })
+    .limit(5000);
+  if (error) return { rows: [] as UsageRow[], schemaReady: false };
+  return { rows: (data ?? []) as UsageRow[], schemaReady: true };
+}
+
+function uniqueDraftSessions(rows: UsageRow[], userId?: string) {
+  const sessions = new Set<string>();
+  for (const row of rows) {
+    if (row.kind !== "draft") continue;
+    if (userId && row.user_id !== userId) continue;
+    sessions.add(`${row.user_id}:${row.report_session_id || row.created_at}`);
+  }
+  return sessions.size;
+}
+
+export async function getAccountHiliUsage(userId: string): Promise<HiliAccountUsage> {
+  const { rows } = await monthEvents();
+  const mine = rows.filter((row) => row.user_id === userId);
+  const reportsUsed = uniqueDraftSessions(mine, userId);
+  const reportsLimit = hiliAccountReportLimit();
+  const audioSecondsUsed = mine
+    .filter((row) => row.kind === "transcribe")
+    .reduce((sum, row) => sum + Number(row.audio_seconds ?? 0), 0);
+  const audioMinutesLimit = hiliAccountAudioMinutesLimit();
+  return {
+    reportsUsed,
+    reportsLimit,
+    reportsRemaining: Math.max(0, reportsLimit - reportsUsed),
+    audioSecondsUsed,
+    audioMinutesLimit,
+    audioSecondsRemaining: Math.max(0, audioMinutesLimit * 60 - audioSecondsUsed),
+    maxAudioSeconds: HILI_MAX_AUDIO_SECONDS,
+  };
+}
+
+export async function getSiteHiliUsage(): Promise<HiliSiteUsage> {
+  const { rows, schemaReady } = await monthEvents();
+  const monthRequests = rows.filter((row) => row.kind === "chat" || row.kind === "transcribe").length;
+  const monthRecordings = rows.filter((row) => row.kind === "transcribe").length;
+  const monthAudioMinutes =
+    rows
+      .filter((row) => row.kind === "transcribe")
+      .reduce((sum, row) => sum + Number(row.audio_seconds ?? 0), 0) / 60;
+  const monthDrafts = uniqueDraftSessions(rows);
+  const estimatedCostAgorot = rows.reduce(
+    (sum, row) => sum + Number(row.estimated_cost_agorot ?? 0),
+    0
+  );
+  const siteReportsLimit = hiliSiteReportLimit();
+  const alertPercent = hiliAlertPercent();
+  const usedRatio = siteReportsLimit > 0 ? monthDrafts / siteReportsLimit : 0;
+  const lastErrorRow = rows.find((row) => row.error_code);
+  const provider = await getHiliProviderState();
+  return {
+    configured: provider.configured,
+    available: provider.available,
+    providerReason: provider.reason,
+    schemaReady,
+    monthRequests,
+    monthRecordings,
+    monthAudioMinutes: Math.round(monthAudioMinutes * 10) / 10,
+    monthDrafts,
+    estimatedCostAgorot,
+    siteReportsLimit,
+    siteReportsRemaining: Math.max(0, siteReportsLimit - monthDrafts),
+    alertPercent,
+    nearLimit: usedRatio * 100 >= alertPercent,
+    quotaError: rows.some((row) => row.error_code === "provider_quota"),
+    lastError: lastErrorRow?.error_code ?? null,
+    updatedAt: new Date().toISOString(),
+    accountReportsLimit: hiliAccountReportLimit(),
+    accountAudioMinutesLimit: hiliAccountAudioMinutesLimit(),
+    maxAudioSeconds: HILI_MAX_AUDIO_SECONDS,
+  };
+}
+
+export async function recentRequestCount(userId: string, minutes = 10) {
+  if (!isAdminConfigured()) return 0;
+  const admin = createAdminClient();
+  const since = new Date(Date.now() - minutes * 60 * 1000).toISOString();
+  const { count } = await admin
+    .from("hili_usage_events")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .gte("created_at", since);
+  return count ?? 0;
+}
+
+export async function siteDraftsRemaining() {
+  const { rows } = await monthEvents();
+  return Math.max(0, hiliSiteReportLimit() - uniqueDraftSessions(rows));
+}
+
+export async function sessionAlreadyCounted(userId: string, sessionId: string) {
+  if (!isAdminConfigured() || !sessionId) return false;
+  const admin = createAdminClient();
+  const { count } = await admin
+    .from("hili_usage_events")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("kind", "draft")
+    .eq("report_session_id", sessionId)
+    .gte("created_at", monthStartIso());
+  return (count ?? 0) > 0;
+}
