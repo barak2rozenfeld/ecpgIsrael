@@ -1,36 +1,84 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# דוח הדרכה
 
-## Getting Started
+האתר הוא טופס תיעוד למדריכות ולמדריכים בגיל הרך.
 
-First, run the development server:
+אפשר למלא דוח הדרכה בעברית, להפיק PDF מעוצב, ולשתף אותו בוואטסאפ.
 
-```bash
+האתר החי: [https://ecpgisrael.space](https://ecpgisrael.space)
+
+שם התיקייה `retzef` נשאר משם העבודה הישן **רצף**. באתר עצמו השם הוא **דוח הדרכה**.
+
+## איך האתר עובד
+
+1. בדף הבית ובמחירון בוחרים מסלול.
+2. משלמים בקופה של Paddle.
+3. נרשמים עם אותו אימייל, או נכנסים אם כבר יש חשבון.
+4. ממלאים דוח, מפיקים PDF, ומשתפים.
+
+במסלול ארגוני אין הרשמה עצמית. הארגון יוצר קשר, ואחרי פתיחה בעמוד הניהול אפשר להזמין צוות.
+
+## המסלולים
+
+| מסלול | מחיר | מה אפשר לעשות |
+| --- | --- | --- |
+| בסיסי | ₪29 לחודש | מילוי דוח, PDF, שיתוף בוואטסאפ |
+| מקצועי | ₪39 לחודש | כל מה שבבסיסי, שמירה אוטומטית, הדוחות שלי, מיתוג אישי |
+| ארגוני | בהתאמה | כל מה שבמקצועי, לוח ארגוני והזמנת צוות |
+
+הפירוט המלא נמצא ב־[`PLANS.md`](PLANS.md).
+
+## הדפים העיקריים
+
+| כתובת | תפקיד |
+| --- | --- |
+| `/` | דף הבית |
+| `/prices` | מחירון ותשלום |
+| `/signup` | הרשמה |
+| `/login` | כניסה |
+| `/home` | האזור שלי |
+| `/report` | מילוי דוח |
+| `/history` | הדוחות שלי, במסלול מקצועי ובמסלול ארגוני |
+| `/account` | מפנה לאזור שלי |
+| `/org` | לוח ארגוני |
+| `/manage` | ניהול האתר. רק לאימייל שמופיע ב־`ADMIN_EMAIL` |
+| `/terms` `/privacy` `/refunds` `/accessibility` | דפי הסבר |
+
+## המערכות שמאחורי האתר
+
+- **Next.js**: הדפים, הטפסים וה־API.
+- **Supabase**: חשבונות, התחברות, שמירת דוחות, ארגונים וקופונים.
+- **Paddle**: מנוי חודשי, קופה, קופונים וביטול.
+- **Vercel**: הפרסום לאתר החי, אחרי העלאה ל־GitHub.
+
+מילוי דוח דורש מנוי פעיל, או הזמנה לארגון.
+
+## איפה הקוד
+
+- דפים ו־API: `src/app`
+- רכיבי מסך: `src/components`
+- לוגיקה: `src/lib`
+- שם האתר, יצירת קשר וגרסה: `src/lib/site.ts`
+
+המפה המלאה נמצאת ב־[`STRUCTURE.md`](STRUCTURE.md).
+
+## איך מריצים
+
+ההוראות המלאות נמצאות ב־[`SETUP.md`](SETUP.md).
+
+```powershell
+cd C:\CursorProjects\espgisrael\retzef
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+אחר כך פותחים [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## מסמכים נוספים
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [`SETUP.md`](SETUP.md): התקנה, מפתחות, מסד ופרסום
+- [`STRUCTURE.md`](STRUCTURE.md): מבנה הקוד
+- [`PLANS.md`](PLANS.md): מסלולים
+- [`ADMIN.md`](ADMIN.md): עמוד הניהול
+- [`LEGAL.md`](LEGAL.md): תנאים, פרטיות והחזרים
+- [`ACCESSIBILITY.md`](ACCESSIBILITY.md): נגישות
+- [`CHANGES.md`](CHANGES.md): מה השתנה מהאתר הישן

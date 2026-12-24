@@ -1,0 +1,93 @@
+# התקנה והרצה: דוח הדרכה
+
+המסמך הזה מסביר איך להרים את האתר במחשב, לחבר את השירותים, ולפרסם.
+
+## 1. התקנה
+
+צריך Node.js ו־npm.
+
+```powershell
+cd C:\CursorProjects\espgisrael\retzef
+npm install
+```
+
+## 2. מפתחות
+
+מעתיקים את `.env.local.example` לקובץ `.env.local`, וממלאים ערכים.
+
+הקובץ `.env.local` נשאר רק במחשב. מעלים ל־Git רק את קבצי התבנית, בלי מפתחות.
+
+המשתנים העיקריים:
+
+| משתנה | תפקיד |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | כתובת פרויקט Supabase |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | מפתח ציבורי של Supabase |
+| `SUPABASE_SERVICE_ROLE_KEY` | מפתח שרת של Supabase |
+| `ADMIN_EMAIL` | אימיילים שיכולים לפתוח את `/manage`, מופרדים בפסיק |
+| `NEXT_PUBLIC_PADDLE_ENV` | `sandbox` לבדיקה, `production` לאתר החי |
+| `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN` | אסימון קופה חי |
+| `NEXT_PUBLIC_PADDLE_SANDBOX_CLIENT_TOKEN` | אסימון קופה לבדיקה |
+| `PADDLE_API_KEY` | מפתח שרת חי של Paddle |
+| `PADDLE_SANDBOX_API_KEY` | מפתח שרת לבדיקה |
+| `PADDLE_WEBHOOK_SECRET` | סוד webhook חי |
+| `PADDLE_SANDBOX_WEBHOOK_SECRET` | סוד webhook לבדיקה |
+
+אם חסרים מפתחות Supabase, האתר עדיין עולה, אבל התחברות ושמירה לא יעבדו.
+
+## 3. מסד הנתונים
+
+ב־Supabase פותחים SQL Editor ומריצים לפי הצורך:
+
+1. `supabase/schema.sql`
+2. `supabase/paddle.sql`
+3. `supabase/admin.sql`
+4. קבצי `supabase/fixes-*.sql` אם הפרויקט כבר קיים וחסר עדכון
+
+אחרי שינוי במפתחות מפעילים מחדש את השרת המקומי.
+
+## 4. הרצה מקומית
+
+```powershell
+cd C:\CursorProjects\espgisrael\retzef
+npm run dev
+```
+
+פותחים [http://localhost:3000](http://localhost:3000).
+
+לבדיקת תשלום משאירים את `NEXT_PUBLIC_PADDLE_ENV=sandbox`. במצב הזה מופיע סימון שזו סביבת בדיקה, ואין חיוב אמיתי.
+
+## 5. בדיקה לפני פרסום
+
+```powershell
+npm run lint
+npm run build
+```
+
+כדאי לבדוק גם:
+
+- דף הבית והמחירון
+- הרשמה וכניסה
+- מילוי דוח והפקת PDF
+- האזור שלי
+- עמוד הניהול, עם אימייל מנהל
+
+## 6. פרסום
+
+האתר החי מתפרסם מ־GitHub אל Vercel.
+
+1. מעדכנים את הגרסה ב־`src/lib/site.ts` וב־`package.json`.
+2. שומרים ב־Git.
+3. מעלים ל־`origin/master`.
+4. מחכים לסיום הבנייה ב־Vercel.
+5. בודקים ב־[https://ecpgisrael.space](https://ecpgisrael.space) שהגרסה בפוטר עלתה.
+
+תיקון קטן מעלה את המספר האחרון, למשל `1.6.5` ל־`1.6.6`.
+יכולת חדשה באתר מעלה את המספר האמצעי, למשל `1.6.6` ל־`1.7.0`.
+
+## 7. כללי עבודה
+
+- שינוי באתר החי נעשה בתיקייה `retzef`.
+- הקובץ `.env.local` נשאר במחשב.
+- מזהי המוצר של סביבת הבדיקה נשארים נפרדים ממזהי החשבון החי.
+- ל־Git עולים רק קבצי קוד ותיעוד, בלי סיסמאות ובלי מפתחות.

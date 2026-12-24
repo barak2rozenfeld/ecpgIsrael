@@ -1,0 +1,118 @@
+# מבנה הקוד: דוח הדרכה
+
+האתר בנוי ב־Next.js עם תיקיית `src`. כל דף הוא תיקייה תחת `src/app`.
+
+## שורש הפרויקט
+
+```
+retzef/
+├── src/app/                  דפים וכתובות API
+├── src/components/           רכיבי מסך
+├── src/lib/                  לוגיקה משותפת
+├── public/                   קבצים סטטיים של Next.js
+├── supabase/                 סכמת מסד הנתונים
+├── middleware.ts             רענון התחברות וכותרות מטמון
+├── next.config.ts            הפניות וכותרות
+├── package.json              תלויות וגרסה
+├── .env.local.example        תבנית מפתחות
+├── README.md                 איך האתר עובד
+├── SETUP.md                  התקנה והרצה
+├── PLANS.md                  מסלולים
+├── ADMIN.md                  ניהול
+├── LEGAL.md                  דפי הסבר
+├── ACCESSIBILITY.md          נגישות
+└── CHANGES.md                יומן שינוי מהאתר הישן
+```
+
+## דפים: `src/app`
+
+| תיקייה | כתובת | תפקיד |
+| --- | --- | --- |
+| `page.tsx` | `/` | דף הבית |
+| `prices/` | `/prices` | מחירון |
+| `pay/` | `/pay` | המשך תשלום |
+| `checkout/success/` | `/checkout/success` | חזרה מהקופה |
+| `welcome/` | `/welcome` | אחרי תשלום |
+| `signup/` | `/signup` | הרשמה |
+| `login/` | `/login` | כניסה |
+| `forgot-password/` | `/forgot-password` | שחזור סיסמה |
+| `reset-password/` | `/reset-password` | סיסמה חדשה |
+| `home/` | `/home` | האזור שלי |
+| `report/` | `/report` | מילוי דוח |
+| `history/` | `/history` | רשימת דוחות שמורים |
+| `history/[id]/` | `/history/...` | צפייה בדוח שמור |
+| `account/` | `/account` | מפנה ל־`/home` |
+| `org/` | `/org` | לוח ארגוני |
+| `org/reports/[id]/` | `/org/reports/...` | דוח של חבר או חברת צוות |
+| `manage/` | `/manage` | ניהול האתר |
+| `terms/` `privacy/` `refunds/` `accessibility/` | דפי הסבר | |
+
+## API: `src/app/api`
+
+| נתיב | תפקיד |
+| --- | --- |
+| `auth/signup` | הרשמה |
+| `reports` | שמירה וקריאה של דוחות |
+| `kindergartens` | מעונות מתוך דוחות קודמים |
+| `account/plan` `account/plan-change` `account/cancel` `account/delete` `account/brand` | חשבון, מסלול, ביטול, מחיקה, לוגו |
+| `org` `org/members` `org/invites` `org/reports` | ארגון, צוות, הזמנות, דוחות |
+| `coupons/validate` | בדיקת קופון |
+| `admin/overview` `admin/coupons` `admin/orgs` | ניהול |
+| `webhook` | עדכוני מנוי מ־Paddle |
+| `version` | גרסת האתר שרצה עכשיו |
+
+יש גם נתיבים מחוץ ל־`api`:
+
+- `src/app/auth/callback`: חזרה ממייל אימות או משחזור סיסמה
+- `src/app/auth/signout`: יציאה
+- `src/app/account/portal`: מעבר לפורטל המנוי של Paddle
+
+## רכיבים: `src/components`
+
+| קובץ | תפקיד |
+| --- | --- |
+| `Navbar.tsx` `Footer.tsx` `Logo.tsx` `Background.tsx` | מעטפת האתר |
+| `AuthForm.tsx` `ForgotPasswordForm.tsx` `ResetPasswordForm.tsx` | התחברות וסיסמה |
+| `Pricing.tsx` `PricingSection.tsx` `PayCheckout.tsx` `PaddleCheckoutButton.tsx` `CouponBox.tsx` | מחירון וקופה |
+| `ReportDocument.tsx` `ReportPlanTools.tsx` | תצוגת הדוח וכלים לפי מסלול |
+| `HistoryReportList.tsx` `HistoryReportView.tsx` | הדוחות שלי |
+| `BrandLogoSettings.tsx` | לוגו אישי על הדוח |
+| `OrgDashboard.tsx` `OrgInviteBanner.tsx` | ארגון |
+| `AdminDashboard.tsx` `AdminOrgPanel.tsx` | ניהול |
+| `ChangePlanButtons.tsx` `CancelSubscriptionButton.tsx` `DeleteAccountButton.tsx` | שינוי מנוי ומחיקת חשבון |
+| `IdleSession.tsx` `DeploymentGuard.tsx` `SandboxBanner.tsx` | יציאה אחרי חוסר פעילות, רענון אחרי פרסום, סימון סביבת בדיקה |
+
+## לוגיקה: `src/lib`
+
+| קובץ או תיקייה | תפקיד |
+| --- | --- |
+| `site.ts` | שם האתר, יצירת קשר, גרסה |
+| `tiers.ts` | טקסט המסלולים והמחירים |
+| `plan-access.ts` `paid-access.ts` `require-app-access.ts` | מי רשאי להיכנס ומה פתוח בכל מסלול |
+| `session.ts` `after-login.ts` `password.ts` | התחברות וסיסמה |
+| `supabase/` | חיבור ל־Supabase בצד הלקוח, בשרת, ובניהול |
+| `reports.ts` `report-form.ts` `report-pdf.ts` `report-dates.ts` `share-report.ts` | שמירה, טופס, PDF ושיתוף |
+| `kindergartens.ts` | מעונות שמורים |
+| `brand-logo.ts` | לוגו על הדוח |
+| `paddle.ts` `paddle-*.ts` | קופה, מנוי, קופונים, webhook |
+| `org.ts` `org-invite.ts` | ארגון והזמנות |
+| `coupons.ts` | קופונים באתר |
+| `admin.ts` | בדיקת אימייל מנהל |
+| `account-delete.ts` | מחיקת חשבון |
+
+## מסד הנתונים: `supabase`
+
+| קובץ | תפקיד |
+| --- | --- |
+| `schema.sql` | טבלאות בסיס: פרופילים, דוחות, ארגונים |
+| `paddle.sql` | לקוחות ומנויים מ־Paddle |
+| `admin.sql` | ניהול, קופונים ויומן מחיקות |
+| `fixes-*.sql` | עדכונים לפי גרסה |
+
+את הקבצים מריצים ב־Supabase, ב־SQL Editor.
+
+## קבצים שלא עורכים ידנית
+
+- `node_modules/`: חבילות מותקנות
+- `.next/`: תוצר הבנייה
+- `.env.local`: מפתחות סודיים
