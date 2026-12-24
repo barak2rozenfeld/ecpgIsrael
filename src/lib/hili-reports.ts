@@ -47,6 +47,72 @@ function normalize(value: string) {
   return value.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
+export function normalizeReportText(value: string) {
+  return normalize(value).replace(/[״"'`׳]/g, "");
+}
+
+const SEARCH_STOP_WORDS = new Set([
+  "הילי",
+  "היי",
+  "הייה",
+  "בבקשה",
+  "תמצאי",
+  "תמצא",
+  "חפשי",
+  "חפש",
+  "תחפשי",
+  "תחפש",
+  "חיפוש",
+  "את",
+  "לי",
+  "שלי",
+  "של",
+  "דוח",
+  "הדוח",
+  "דח",
+  "הדח",
+  "דוחות",
+  "הדוחות",
+  "אחרון",
+  "האחרון",
+  "אחרונה",
+  "האחרונה",
+  "שעשיתי",
+  "שמילאתי",
+  "שכתבתי",
+  "אפשר",
+  "נא",
+  "תביאי",
+  "תביא",
+  "תציגי",
+  "תציג",
+  "תפתחי",
+  "תפתח",
+]);
+
+export function wantsRecentReportList(message: string) {
+  const text = normalizeReportText(message);
+  return /הדוחות האחרונ|כל הדוחות|רשימת דוחות|חיפוש דוח שמור|הציגי את הדוחות|הדוחות שלי/.test(
+    text
+  );
+}
+
+export function wantsLatestReport(message: string) {
+  const text = normalizeReportText(message);
+  if (!text || wantsRecentReportList(text)) return false;
+  return (
+    /(?:ה)?(?:דוח|דח)\s+ה?אחרונ/.test(text) ||
+    /האחרון שעשיתי|האחרון שמילאתי|האחרון שכתבתי/.test(text)
+  );
+}
+
+function meaningfulSearchTokens(query: string) {
+  return normalizeReportText(query)
+    .split(" ")
+    .map((token) => token.trim())
+    .filter((token) => token.length >= 2 && !SEARCH_STOP_WORDS.has(token));
+}
+
 export function inferReportAction(message: string): HiliReportAction | null {
   const text = message.trim();
   if (!text) return null;
@@ -55,6 +121,12 @@ export function inferReportAction(message: string): HiliReportAction | null {
   }
   if (/המשך מביקור|ביקור קודם|מהביקור האחרון|מעון קיים/.test(text)) {
     return "continue";
+  }
+  if (wantsLatestReport(text)) {
+    return "open";
+  }
+  if (wantsRecentReportList(text)) {
+    return "search";
   }
   if (/תפתח|לפתוח|תציג את הדוח|תביא את הדוח|תשחזר|דוח קיים|דוח קודם/.test(text)) {
     return "open";
@@ -88,21 +160,30 @@ export async function listOwnHiliReports(userId: string): Promise<HiliReportCard
 }
 
 export function searchOwnHiliReports(cards: HiliReportCard[], query: string) {
-  const q = normalize(query);
+  if (wantsRecentReportList(query)) return cards.slice(0, 8);
+  const q = normalizeReportText(query);
   if (!q) return cards.slice(0, 8);
+  const tokens = meaningfulSearchTokens(query);
+  if (wantsLatestReport(query) && !tokens.length) return cards.slice(0, 1);
+  if (!tokens.length) return cards.slice(0, 8);
   return cards
-    .filter((card) => {
-      const name = normalize(card.kindergartenName);
-      const instructor = normalize(card.instructorName);
-      const date = normalize(card.reportDate);
+    .map((card) => {
+      const name = normalizeReportText(card.kindergartenName);
+      const instructor = normalizeReportText(card.instructorName);
+      const date = normalizeReportText(card.reportDate);
       const hay = `${name} ${instructor} ${date}`.trim();
-      return (
+      const matchedTokens = tokens.filter((token) => hay.includes(token)).length;
+      const matched =
+        matchedTokens > 0 ||
         (name && (hay.includes(q) || q.includes(name))) ||
         (instructor && q.includes(instructor)) ||
         (date && q.includes(date)) ||
-        hay.includes(q)
-      );
+        hay.includes(q);
+      return { card, matched, matchedTokens };
     })
+    .filter((item) => item.matched)
+    .sort((a, b) => b.matchedTokens - a.matchedTokens)
+    .map((item) => item.card)
     .slice(0, 12);
 }
 

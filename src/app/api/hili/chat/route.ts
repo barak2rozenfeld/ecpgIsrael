@@ -8,6 +8,8 @@ import {
   loadOwnHiliReport,
   looksLikeVisitDescription,
   searchOwnHiliReports,
+  wantsLatestReport,
+  wantsRecentReportList,
   type HiliReportAction,
   type HiliReportCard,
 } from "@/lib/hili-reports";
@@ -115,7 +117,7 @@ export async function POST(request: Request) {
   try {
     const result = await askHili({ messages, draft: currentDraft, reports });
     const userMessage = lastUserMessage(messages);
-    const action = result.offTopic
+    let action = result.offTopic
       ? "fill"
       : resolveAction(result.action, userMessage);
     const searchQuery = result.searchQuery || userMessage;
@@ -125,11 +127,28 @@ export async function POST(request: Request) {
     let startNew = false;
     let reply = result.offTopic ? HILI_OFF_TOPIC_REPLY : result.reply;
 
-    if (!result.offTopic && action === "search") {
-      const listRecent =
-        /הדוחות האחרונ|כל הדוחות|רשימת דוחות|חיפוש דוח שמור|הציגי את הדוחות/.test(
-          userMessage
-        );
+    if (!result.offTopic && wantsLatestReport(userMessage)) {
+      const namedMatches = searchOwnHiliReports(reports, userMessage);
+      const latest = namedMatches[0];
+      if (latest) {
+        openedReport = await loadOwnHiliReport(auth.user.id, latest.id);
+        action = "open";
+        asCopy = false;
+        if (openedReport) {
+          reply = latest.kindergartenName
+            ? `נפתח הדוח האחרון שנשמר בחשבון, של ${latest.kindergartenName}. אפשר לבדוק ולערוך בטופס.`
+            : "נפתח הדוח האחרון שנשמר בחשבון. אפשר לבדוק ולערוך בטופס.";
+        } else {
+          matches = [latest];
+          reply = "נמצא הדוח האחרון שנשמר בחשבון. אפשר לפתוח אותו מהרשימה.";
+        }
+      } else {
+        reply = reports.length
+          ? "לא נמצא דוח שמור שמתאים לחיפוש. אפשר לנסות שם מעון, תאריך, או שם ממלא הדוח."
+          : "עדיין אין דוחות שמורים בחשבון. אפשר להתחיל דוח חדש.";
+      }
+    } else if (!result.offTopic && action === "search") {
+      const listRecent = wantsRecentReportList(userMessage);
       matches = listRecent
         ? reports.slice(0, 8)
         : searchOwnHiliReports(reports, searchQuery);
@@ -144,7 +163,11 @@ export async function POST(request: Request) {
       }
     }
 
-    if (!result.offTopic && (action === "open" || action === "continue")) {
+    if (
+      !result.offTopic &&
+      !wantsLatestReport(userMessage) &&
+      (action === "open" || action === "continue")
+    ) {
       const chosen =
         pickReportId(reports, result.reportId, searchQuery) ||
         (action === "continue"
