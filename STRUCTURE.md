@@ -106,7 +106,7 @@ espgisrael/
 | `session.ts` `after-login.ts` `password.ts` | התחברות וסיסמה |
 | `supabase/` | חיבור ל־Supabase בצד הלקוח, בשרת, ובניהול |
 | `reports.ts` `report-form.ts` `report-pdf.ts` `report-dates.ts` `share-report.ts` | שמירה, טופס, PDF ושיתוף |
-| `hili.ts` `hili-access.ts` | הילי: ספק, תקרה, טיוטה ובדיקת מסלול |
+| `hili.ts` `hili-access.ts` `hili-reports.ts` | הילי: ספק, תקרה, טיוטה, חיפוש דוחות שמורים, ובדיקת מסלול |
 | `kindergartens.ts` | מעונות שמורים |
 | `brand-logo.ts` | לוגו על הדוח |
 | `paddle.ts` `paddle-*.ts` | קופה, מנוי, קופונים, webhook |

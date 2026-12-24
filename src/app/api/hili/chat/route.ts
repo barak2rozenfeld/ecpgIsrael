@@ -1,6 +1,17 @@
 import { NextResponse } from "next/server";
 import { assertAccountQuota, assertHiliReady, requireHiliUser } from "@/lib/hili-access";
 import {
+  findOwnedReport,
+  inferReportAction,
+  latestKindergartenReport,
+  listOwnHiliReports,
+  loadOwnHiliReport,
+  looksLikeVisitDescription,
+  searchOwnHiliReports,
+  type HiliReportAction,
+  type HiliReportCard,
+} from "@/lib/hili-reports";
+import {
   HILI_MAX_MESSAGE_CHARS,
   HILI_MAX_MESSAGES,
   HILI_OFF_TOPIC_REPLY,
@@ -34,6 +45,34 @@ function readMessages(input: unknown): HiliMessage[] | null {
   return messages;
 }
 
+function lastUserMessage(messages: HiliMessage[]) {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    if (messages[index]?.role === "user") return messages[index].content;
+  }
+  return "";
+}
+
+function resolveAction(
+  modelAction: HiliReportAction,
+  userMessage: string
+): HiliReportAction {
+  const inferred = inferReportAction(userMessage);
+  if (inferred && !looksLikeVisitDescription(userMessage)) return inferred;
+  return modelAction;
+}
+
+function pickReportId(
+  cards: HiliReportCard[],
+  reportId: string,
+  query: string
+) {
+  const owned = findOwnedReport(cards, reportId);
+  if (owned) return owned;
+  if (!query.trim()) return null;
+  const matches = searchOwnHiliReports(cards, query);
+  return matches.length === 1 ? matches[0] : null;
+}
+
 export async function POST(request: Request) {
   const auth = await requireHiliUser();
   if (auth.error) return auth.error;
@@ -50,7 +89,7 @@ export async function POST(request: Request) {
 
   if (!body?.consent) {
     return NextResponse.json(
-      { error: "לפני שליחה להילי צריך לאשר שהתוכן ישמש למילוי טיוטת הדוח." },
+      { error: "לפני שליחה להילי צריך לאשר שהתוכן ישמש למילוי הדוח, לחיפוש, או לפתיחת דוח שמור." },
       { status: 400 }
     );
   }
@@ -69,14 +108,77 @@ export async function POST(request: Request) {
   if (quota instanceof NextResponse) return quota;
 
   const currentDraft = sanitizeDraft(body.draft);
+  const reports = auth.features.canAccessHistory
+    ? await listOwnHiliReports(auth.user.id)
+    : [];
 
   try {
-    const result = await askHili({ messages, draft: currentDraft });
-    const draft = result.offTopic
-      ? currentDraft
-      : mergeDraft(currentDraft, result.draft);
+    const result = await askHili({ messages, draft: currentDraft, reports });
+    const userMessage = lastUserMessage(messages);
+    const action = result.offTopic
+      ? "fill"
+      : resolveAction(result.action, userMessage);
+    const searchQuery = result.searchQuery || userMessage;
+    let matches: HiliReportCard[] = [];
+    let openedReport = null as Awaited<ReturnType<typeof loadOwnHiliReport>>;
+    let asCopy = action === "continue" || result.asCopy;
+    let startNew = false;
+    let reply = result.offTopic ? HILI_OFF_TOPIC_REPLY : result.reply;
+
+    if (!result.offTopic && action === "search") {
+      const listRecent =
+        /הדוחות האחרונ|כל הדוחות|רשימת דוחות|חיפוש דוח שמור|הציגי את הדוחות/.test(
+          userMessage
+        );
+      matches = listRecent
+        ? reports.slice(0, 8)
+        : searchOwnHiliReports(reports, searchQuery);
+      if (!matches.length) {
+        reply = reports.length
+          ? "לא נמצא דוח שמור שמתאים לחיפוש. אפשר לנסות שם מעון, תאריך, או שם ממלא הדוח."
+          : "עדיין אין דוחות שמורים בחשבון. אפשר להתחיל דוח חדש.";
+      } else if (listRecent) {
+        reply = "אלה הדוחות האחרונים שנשמרו בחשבון. אפשר לבחור דוח לפתיחה.";
+      } else if (!reply) {
+        reply = "נמצאו דוחות שמורים בחשבון. אפשר לבחור דוח לפתיחה.";
+      }
+    }
+
+    if (!result.offTopic && (action === "open" || action === "continue")) {
+      const chosen =
+        pickReportId(reports, result.reportId, searchQuery) ||
+        (action === "continue"
+          ? latestKindergartenReport(reports, searchQuery)
+          : null);
+      if (chosen) {
+        openedReport = await loadOwnHiliReport(auth.user.id, chosen.id);
+        asCopy = action === "continue" || result.asCopy;
+        if (openedReport) {
+          reply =
+            action === "continue"
+              ? `נפתח המשך מהביקור האחרון במעון ${chosen.kindergartenName || "השמור"}. אפשר לבדוק ולערוך בטופס.`
+              : `נפתח הדוח השמור של ${chosen.kindergartenName || "המעון"}. אפשר לבדוק ולערוך בטופס.`;
+        }
+      } else {
+        matches = searchOwnHiliReports(reports, searchQuery);
+        reply = matches.length
+          ? "נמצאו כמה דוחות. אפשר לבחור איזה דוח לפתוח."
+          : "לא נמצא דוח שמור לפתיחה. אפשר לחפש שוב, או להתחיל דוח חדש.";
+      }
+    }
+
+    if (!result.offTopic && action === "new") {
+      startNew = true;
+      if (!reply) reply = "אפשר להתחיל דוח חדש. אחר כך צריך לבדוק ולאשר בטופס.";
+    }
+
+    const draft =
+      result.offTopic || action === "open" || action === "continue"
+        ? currentDraft
+        : mergeDraft(currentDraft, result.draft);
     const readyForForm =
       !result.offTopic &&
+      action === "fill" &&
       Boolean(draft.kindergartenName.trim()) &&
       (result.readyForForm || Boolean(draft.instructorName.trim()));
 
@@ -96,11 +198,16 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({
-      reply: result.offTopic ? HILI_OFF_TOPIC_REPLY : result.reply,
+      reply,
       offTopic: result.offTopic,
       draft,
       missing: result.missing,
       readyForForm,
+      action,
+      matches,
+      openedReport,
+      asCopy,
+      startNew,
       usage: await getAccountHiliUsage(auth.user.id),
     });
   } catch (error) {

@@ -1,8 +1,13 @@
 import { emptyReportForm, mergeReportForm, type ReportForm } from "@/lib/report-form";
+import {
+  parseReportAction,
+  type HiliReportAction,
+  type HiliReportCard,
+} from "@/lib/hili-reports";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 
 export const HILI_OFF_TOPIC_REPLY =
-  "אפשר לעזור רק במילוי דוח ההדרכה. אפשר לתאר את הביקור, או לחזור לטופס הידני.";
+  "אפשר לעזור רק בדוח ההדרכה. אפשר לתאר ביקור, לחפש דוח שמור, או לחזור לטופס הידני.";
 
 export const HILI_MAX_AUDIO_SECONDS = 8 * 60;
 export const HILI_MAX_AUDIO_BYTES = 12 * 1024 * 1024;
@@ -31,6 +36,10 @@ export type HiliDraftResult = {
   draft: ReportForm;
   missing: string[];
   readyForForm: boolean;
+  action: HiliReportAction;
+  reportId: string;
+  searchQuery: string;
+  asCopy: boolean;
 };
 
 export type HiliAccountUsage = {
@@ -192,7 +201,7 @@ function transcribeModel() {
 }
 
 const SYSTEM_PROMPT = `את הילי, עוזרת למילוי דוח הדרכה באתר "דוח הדרכה".
-התפקיד שלך הוא למלא טיוטה של הטופס לפי מה שנאמר. את לא כותבת דוח מקצועי במקום מי שממלא את הדוח.
+התפקיד שלך הוא למלא טיוטה של הטופס לפי מה שנאמר, ולעזור למצוא, לפתוח או להתחיל דוח שמור של החשבון המחובר. את לא כותבת דוח מקצועי במקום מי שממלא את הדוח.
 
 כללים:
 - עברית תקנית, פנייה למדריכות ולמדריכים, בלי מקף גדול.
@@ -206,6 +215,13 @@ const SYSTEM_PROMPT = `את הילי, עוזרת למילוי דוח הדרכה 
 - לא מבקשים שם ילד, תעודת זהות או פרטי הורה, אלא אם זה כבר חלק מתוכן ההדרכה שנמסר במפורש.
 - מותר רק עולם ההדרכה, הדוח והמעון.
 - אם יוצאים מהתחום, מחזירים בדיוק: ${HILI_OFF_TOPIC_REPLY}
+- מותר לחפש, לפתוח או להמשיך רק דוח שמופיע ברשימת הדוחות השמורים של החשבון.
+- אסור להמציא מזהה דוח, שם מעון, או תוכן מדוח שלא נמסר ברשימה.
+- אם מבקשים דוח חדש, action הוא new.
+- אם מבקשים לחפש דוח, action הוא search, ו־searchQuery הוא שם המעון, התאריך או שם ממלא הדוח.
+- אם מבקשים לפתוח דוח קיים לעריכה, action הוא open, ו־reportId הוא מזהה מהרשימה.
+- אם מבקשים להמשיך מביקור קודם, action הוא continue, asCopy הוא true, ו־reportId הוא הדוח האחרון של אותו מעון.
+- אם רק ממלאים טיוטה ממה שנאמר עכשיו, action הוא fill.
 
 שדות הטופס:
 kindergartenName, kindergartenSymbol, authority, reportDate, instructorName,
@@ -222,11 +238,16 @@ notes.
   "offTopic": false,
   "draft": { "kindergartenName": "" },
   "missing": ["שם המעון"],
-  "readyForForm": false
+  "readyForForm": false,
+  "action": "fill",
+  "reportId": "",
+  "searchQuery": "",
+  "asCopy": false
 }
 
 draft כולל רק שדות שיש להם ערך שנאמר. שדות שלא נאמרו לא יופיעו, או יופיעו כמחרוזת ריקה.
-readyForForm יהיה true רק כשיש לפחות שם מעון, ואפשר לעבור לטופס לבדיקה.`;
+readyForForm יהיה true רק כשיש לפחות שם מעון, ואפשר לעבור לטופס לבדיקה.
+action הוא אחד מ: fill, search, open, new, continue.`;
 
 function parseModelJson(text: string): HiliDraftResult {
   const empty = emptyReportForm();
@@ -245,6 +266,12 @@ function parseModelJson(text: string): HiliDraftResult {
         ? parsed.missing.filter((item) => typeof item === "string").slice(0, 8)
         : [],
       readyForForm: offTopic ? false : Boolean(parsed.readyForForm),
+      action: offTopic ? "fill" : parseReportAction(parsed.action),
+      reportId: offTopic ? "" : String(parsed.reportId ?? "").trim().slice(0, 80),
+      searchQuery: offTopic
+        ? ""
+        : String(parsed.searchQuery ?? "").trim().slice(0, 200),
+      asCopy: offTopic ? false : Boolean(parsed.asCopy),
     };
   } catch {
     return {
@@ -253,6 +280,10 @@ function parseModelJson(text: string): HiliDraftResult {
       draft: empty,
       missing: [],
       readyForForm: false,
+      action: "fill",
+      reportId: "",
+      searchQuery: "",
+      asCopy: false,
     };
   }
 }
@@ -260,11 +291,18 @@ function parseModelJson(text: string): HiliDraftResult {
 export async function askHili(options: {
   messages: HiliMessage[];
   draft: ReportForm;
+  reports: HiliReportCard[];
 }) {
   const headers = {
     ...openaiHeaders(),
     "Content-Type": "application/json",
   };
+  const catalog = options.reports.map((report) => ({
+    id: report.id,
+    kindergartenName: report.kindergartenName,
+    instructorName: report.instructorName,
+    reportDate: report.reportDate,
+  }));
   const response = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers,
@@ -277,6 +315,10 @@ export async function askHili(options: {
         {
           role: "system",
           content: `הטיוטה הנוכחית בטופס: ${JSON.stringify(options.draft)}`,
+        },
+        {
+          role: "system",
+          content: `דוחות שמורים של החשבון המחובר בלבד, מהחדש לישן: ${JSON.stringify(catalog)}`,
         },
         ...options.messages.map((message) => ({
           role: message.role,

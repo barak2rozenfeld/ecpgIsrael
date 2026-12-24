@@ -157,7 +157,7 @@ function ReportForm({
   const [brandLogo, setBrandLogo] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(!isSupabaseConfigured);
   const [sourceError, setSourceError] = useState("");
-  const [startStep, setStartStep] = useState<"ask" | "pick" | "form">("form");
+  const [startStep, setStartStep] = useState<"hili" | "ask" | "pick" | "form">("form");
   const isNewReport = !openReportId && !copyFromId;
   const backHref = openReportId
     ? `/history/${encodeURIComponent(openReportId)}`
@@ -209,7 +209,9 @@ function ReportForm({
           const hasExistingKindergarten = loaded.some((report) =>
             report.kindergarten_name.trim()
           );
-          setStartStep(hasExistingKindergarten ? "ask" : "form");
+          setStartStep(
+            plan.canUseHili ? "hili" : hasExistingKindergarten ? "ask" : "form"
+          );
           setHydrated(true);
         }
         return;
@@ -452,6 +454,50 @@ function ReportForm({
     );
   }
 
+  if (isNewReport && startStep === "hili") {
+    return (
+      <div className="mx-auto max-w-5xl px-5 pb-24">
+        <p className="mb-4">
+          <Link
+            href={backHref}
+            className="inline-flex rounded-full border border-violet-200 bg-white/80 px-4 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50"
+          >
+            {backLabel}
+          </Link>
+        </p>
+        <div className="rounded-[2rem] border border-white/80 bg-white/85 p-6 shadow-2xl shadow-violet-900/10 backdrop-blur sm:p-8">
+          <h1 className="text-2xl font-extrabold text-slate-900">הילי העוזרת האישית</h1>
+          <p className="mt-2 text-sm text-slate-700">
+            אפשר לבקש דוח חדש, לחפש דוח שמור, או לפתוח דוח קודם. הטופס הידני נשאר זמין.
+          </p>
+          <HiliPanel
+            canUseHili
+            firstScreen
+            brandLogo={brandLogo}
+            currentForm={form}
+            onApplyDraft={(draft) => {
+              setForm((current) => mergeReportForm(current, draft));
+              setStartStep("form");
+            }}
+            onOpenSavedReport={(report, asCopy) => {
+              applyReport(report, asCopy);
+              setStartStep("form");
+            }}
+            onStartNew={() => {
+              startNewKindergarten();
+            }}
+            onStartManual={() => {
+              const hasExistingKindergarten = reports.some((report) =>
+                report.kindergarten_name.trim()
+              );
+              setStartStep(hasExistingKindergarten ? "ask" : "form");
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
+
   if (isNewReport && startStep !== "form") {
     return (
       <div className="mx-auto max-w-5xl px-5 pb-24">
@@ -575,6 +621,8 @@ function ReportForm({
             brandLogo={brandLogo}
             currentForm={form}
             onApplyDraft={(draft) => setForm((current) => mergeReportForm(current, draft))}
+            onOpenSavedReport={(report, asCopy) => applyReport(report, asCopy)}
+            onStartNew={() => startNewKindergarten()}
           />
         ) : null}
         {features ? (

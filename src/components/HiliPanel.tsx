@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { emptyReportForm, mergeReportForm, type ReportForm } from "@/lib/report-form";
+import type { SavedReport } from "@/components/ReportPlanTools";
 
 type HiliUsage = {
   reportsUsed: number;
@@ -18,6 +19,13 @@ type ChatMessage = {
   content: string;
 };
 
+type ReportMatch = {
+  id: string;
+  kindergartenName: string;
+  instructorName: string;
+  reportDate: string;
+};
+
 function newSessionId() {
   if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID();
   return `hili-${Date.now()}`;
@@ -27,14 +35,22 @@ export default function HiliPanel({
   canUseHili,
   brandLogo,
   currentForm,
+  firstScreen = false,
   onApplyDraft,
+  onOpenSavedReport,
+  onStartNew,
+  onStartManual,
 }: {
   canUseHili: boolean;
   brandLogo: string | null;
   currentForm: ReportForm;
+  firstScreen?: boolean;
   onApplyDraft: (draft: ReportForm) => void;
+  onOpenSavedReport?: (report: SavedReport, asCopy: boolean) => void;
+  onStartNew?: () => void;
+  onStartManual?: () => void;
 }) {
-  const [mode, setMode] = useState<"manual" | "hili">("manual");
+  const [mode, setMode] = useState<"manual" | "hili">("hili");
   const [available, setAvailable] = useState<boolean | null>(null);
   const [unavailableReason, setUnavailableReason] = useState<string | null>(null);
   const [usage, setUsage] = useState<HiliUsage | null>(null);
@@ -43,6 +59,7 @@ export default function HiliPanel({
   const [text, setText] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState<ReportForm>(emptyReportForm());
+  const [matches, setMatches] = useState<ReportMatch[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [readyForForm, setReadyForForm] = useState(false);
@@ -86,11 +103,25 @@ export default function HiliPanel({
     if (timerRef.current) window.clearInterval(timerRef.current);
   }
 
+  async function openSavedReport(reportId: string, asCopy: boolean) {
+    const res = await fetch(`/api/reports/${encodeURIComponent(reportId)}`);
+    const json = (await res.json().catch(() => null)) as {
+      report?: SavedReport;
+      error?: string;
+    } | null;
+    if (!res.ok || !json?.report) {
+      throw new Error(json?.error || "לא ניתן לפתוח את הדוח השמור.");
+    }
+    onOpenSavedReport?.(json.report, asCopy);
+    setMode("manual");
+  }
+
   async function sendChat(content: string) {
     const nextMessages = [...messages, { role: "user" as const, content }];
     setMessages(nextMessages);
     setBusy(true);
     setError("");
+    setMatches([]);
     try {
       const res = await fetch("/api/hili/chat", {
         method: "POST",
@@ -108,6 +139,18 @@ export default function HiliPanel({
       if (json.draft) setDraft(json.draft as ReportForm);
       setReadyForForm(Boolean(json.readyForForm));
       if (json.usage) setUsage(json.usage);
+      if (Array.isArray(json.matches)) setMatches(json.matches as ReportMatch[]);
+      if (json.startNew) {
+        onStartNew?.();
+        if (json.draft) onApplyDraft(json.draft as ReportForm);
+      }
+      const openedId =
+        json.openedReport && typeof json.openedReport.id === "string"
+          ? json.openedReport.id
+          : "";
+      if (openedId) {
+        await openSavedReport(openedId, Boolean(json.asCopy));
+      }
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -115,14 +158,14 @@ export default function HiliPanel({
     }
   }
 
-  async function handleSend() {
-    const content = text.trim();
+  async function handleSend(preset?: string) {
+    const content = (preset ?? text).trim();
     if (!content || busy) return;
     if (!consent) {
-      setError("לפני שליחה להילי צריך לאשר שהתוכן ישמש למילוי טיוטת הדוח.");
+      setError("לפני שליחה להילי צריך לאשר שהתוכן ישמש למילוי הדוח, לחיפוש, או לפתיחת דוח שמור.");
       return;
     }
-    setText("");
+    if (!preset) setText("");
     await sendChat(content);
   }
 
@@ -206,37 +249,55 @@ export default function HiliPanel({
     );
   }
 
+  const showChat = firstScreen || mode === "hili";
+
   return (
     <section className="mt-5 rounded-2xl border border-violet-100 bg-violet-50/70 p-4 sm:p-5">
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <button
-          type="button"
-          onClick={() => setMode("manual")}
-          className={`flex-1 rounded-xl px-4 py-3 text-sm font-bold ${
-            mode === "manual"
-              ? "bg-white text-violet-900 shadow"
-              : "bg-transparent text-violet-800"
-          }`}
-        >
-          מילוי ידני
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode("hili")}
-          className={`flex-1 rounded-xl px-4 py-3 text-sm font-bold ${
-            mode === "hili"
-              ? "bg-white text-violet-900 shadow"
-              : "bg-transparent text-violet-800"
-          }`}
-        >
-          מילוי עם הילי
-        </button>
-      </div>
+      {firstScreen ? (
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <p className="flex-1 rounded-xl bg-white px-4 py-3 text-sm font-bold text-violet-900 shadow">
+            הילי העוזרת האישית
+          </p>
+          <button
+            type="button"
+            onClick={() => onStartManual?.()}
+            className="flex-1 rounded-xl bg-transparent px-4 py-3 text-sm font-bold text-violet-800"
+          >
+            מילוי ידני
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <button
+            type="button"
+            onClick={() => setMode("hili")}
+            className={`flex-1 rounded-xl px-4 py-3 text-sm font-bold ${
+              mode === "hili"
+                ? "bg-white text-violet-900 shadow"
+                : "bg-transparent text-violet-800"
+            }`}
+          >
+            מילוי עם הילי
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("manual")}
+            className={`flex-1 rounded-xl px-4 py-3 text-sm font-bold ${
+              mode === "manual"
+                ? "bg-white text-violet-900 shadow"
+                : "bg-transparent text-violet-800"
+            }`}
+          >
+            מילוי ידני
+          </button>
+        </div>
+      )}
 
-      {mode === "hili" ? (
+      {showChat ? (
         <div className="mt-4 space-y-4">
           <p className="text-sm text-slate-700">
-            אפשר לכתוב או להקליט אחרי הביקור. הילי ממלאת רק מה שנאמר, ואחר כך צריך לבדוק ולאשר בטופס לפני PDF.
+            אפשר לבקש דוח חדש, לחפש דוח שמור, לפתוח דוח קודם, או לתאר ביקור בכתיבה או בהקלטה.
+            הילי ממלאת רק מה שנאמר, ואחר כך צריך לבדוק ולאשר בטופס לפני PDF.
           </p>
           {usage ? (
             <p className="rounded-xl bg-white px-4 py-3 text-sm text-slate-700">
@@ -264,7 +325,8 @@ export default function HiliPanel({
                   className="mt-1"
                 />
                 <span>
-                  מאשרים שההודעה או ההקלטה יישלחו לשרת ולספק הבינה המלאכותית רק כדי למלא טיוטה.
+                  מאשרים שההודעה, ההקלטה, ורשימת הדוחות השמורים של החשבון יישלחו לשרת
+                  ולספק הבינה המלאכותית רק כדי למלא טיוטה, לחפש דוח, או לפתוח דוח שמור.
                   ההקלטה נמחקת אחרי התמלול. האחריות לבדיקה ולאישור נשארת אצל מי שמפיק את הדוח.
                 </span>
               </label>
@@ -288,9 +350,29 @@ export default function HiliPanel({
                   הקלטה
                 </button>
               </div>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={() => void handleSend("אפשר להתחיל דוח חדש")}
+                  disabled={busy}
+                  className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-violet-800 disabled:opacity-60"
+                >
+                  דוח חדש
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSend("הציגי את הדוחות האחרונים")}
+                  disabled={busy}
+                  className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-violet-800 disabled:opacity-60"
+                >
+                  חיפוש דוח שמור
+                </button>
+              </div>
               <div className="max-h-64 space-y-2 overflow-y-auto rounded-xl bg-white p-3">
                 {messages.length === 0 ? (
-                  <p className="text-sm text-slate-600">אפשר לתאר את הביקור, והילי תשאל רק על מה שחסר.</p>
+                  <p className="text-sm text-slate-600">
+                    אפשר לבקש דוח חדש, לחפש דוח קודם, או לתאר את הביקור. הילי תשאל רק על מה שחסר.
+                  </p>
                 ) : (
                   messages.map((message, index) => (
                     <p
@@ -306,6 +388,32 @@ export default function HiliPanel({
                   ))
                 )}
               </div>
+              {matches.length ? (
+                <ul className="space-y-2">
+                  {matches.map((report) => (
+                    <li key={report.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBusy(true);
+                          setError("");
+                          void openSavedReport(report.id, false)
+                            .catch((err: Error) => setError(err.message))
+                            .finally(() => setBusy(false));
+                        }}
+                        className="flex w-full items-center justify-between rounded-xl bg-white px-4 py-3 text-right ring-1 ring-slate-200 hover:bg-violet-50"
+                      >
+                        <span className="text-sm font-semibold text-slate-900">
+                          {report.kindergartenName || "מעון בלי שם"}
+                        </span>
+                        <span className="text-sm text-slate-600">
+                          {report.reportDate || "בלי תאריך"}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               {inputMode === "type" ? (
                 <div className="space-y-2">
                   <label className="block text-sm font-semibold text-slate-800">
@@ -315,7 +423,7 @@ export default function HiliPanel({
                       onChange={(e) => setText(e.target.value)}
                       rows={3}
                       className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900"
-                      placeholder="אפשר לתאר את הביקור"
+                      placeholder="אפשר לבקש דוח חדש, לחפש דוח שמור, או לתאר את הביקור"
                     />
                   </label>
                   <button

@@ -24,7 +24,7 @@ Run this skill when work touches:
 1. Read `HILI.md`.
 2. Decide whether Hili is already live on the site.
 3. If Hili is not live, confirm there is no live Hili button, no open Hili API, no exposed provider key, and that the professional price is still ₪39. If Hili is live, confirm the professional price is ₪49 and the pricing page names Hili.
-4. If Hili is live, confirm plan access, typing and recording input, missing-field questions, draft review, branding when a logo exists, human approval before PDF, audio deletion, topic guardrails, admin-only usage monitoring, and that the manual form still works.
+4. If Hili is live, confirm plan access, that Hili appears first on `/report`, typing and recording input, missing-field questions, search and open of the signed-in account's saved reports only, draft review, branding when a logo exists, human approval before PDF, audio deletion, topic guardrails, admin-only usage monitoring, and that the manual form still works.
 5. Check forbidden roles: guest, signed in without a plan, basic plan, pending invite.
 6. A forbidden action that succeeds is blocking.
 7. Return the checklist to the test manager.
@@ -38,6 +38,7 @@ Run this skill when work touches:
 - Do not raise the professional price to ₪49 before Hili works.
 - Do not invent report content that was not said.
 - Hili stays inside guidance-report scope only.
+- Hili searches and opens only the signed-in account's saved reports.
 - Only site admin can view Hili API usage in `/manage`.
 
 ## Do not
