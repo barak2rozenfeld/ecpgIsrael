@@ -4,6 +4,7 @@ export const HILI_DRAFT_KEY = "hili-draft";
 export const HILI_START_NEW_KEY = "hili-start-new";
 export const HILI_FORM_KEY = "hili-current-form";
 export const HILI_CHAT_KEY = "hili-chat-state";
+export const HILI_OPEN_CHAT_KEY = "hili-chat-open";
 export const HILI_APPLY_EVENT = "hili:apply-draft";
 export const HILI_OPEN_EVENT = "hili:open-report";
 export const HILI_NEW_EVENT = "hili:new-report";
@@ -108,4 +109,14 @@ export function writeStoredChat(state: HiliStoredChat) {
 export function clearStoredChat() {
   if (!canUseSession()) return;
   sessionStorage.removeItem(HILI_CHAT_KEY);
+}
+
+export function readStoredChatOpen() {
+  if (!canUseSession()) return false;
+  return sessionStorage.getItem(HILI_OPEN_CHAT_KEY) === "1";
+}
+
+export function writeStoredChatOpen(open: boolean) {
+  if (!canUseSession()) return;
+  sessionStorage.setItem(HILI_OPEN_CHAT_KEY, open ? "1" : "0");
 }

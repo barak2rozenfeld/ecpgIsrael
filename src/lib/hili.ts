@@ -197,7 +197,11 @@ function chatModel() {
 }
 
 function transcribeModel() {
-  return process.env.OPENAI_TRANSCRIBE_MODEL?.trim() || "whisper-1";
+  return process.env.OPENAI_TRANSCRIBE_MODEL?.trim() || "gpt-transcribe";
+}
+
+function usesLanguagesField(model: string) {
+  return model === "gpt-transcribe" || model.startsWith("gpt-transcribe-");
 }
 
 const SYSTEM_PROMPT = `את הילי, עוזרת אישית למילוי דוח הדרכה באתר "דוח הדרכה".
@@ -399,11 +403,15 @@ export async function askHili(options: {
   return parseModelJson(json.choices?.[0]?.message?.content ?? "");
 }
 
-export async function transcribeHiliAudio(file: Blob, filename: string) {
+async function requestHiliTranscription(file: Blob, filename: string, model: string) {
   const headers = openaiHeaders();
   const body = new FormData();
-  body.set("model", transcribeModel());
-  body.set("language", "he");
+  body.set("model", model);
+  if (usesLanguagesField(model)) {
+    body.append("languages[]", "he");
+  } else {
+    body.set("language", "he");
+  }
   body.set("file", file, filename);
 
   const response = await fetch("https://api.openai.com/v1/audio/transcriptions", {
@@ -424,6 +432,17 @@ export async function transcribeHiliAudio(file: Blob, filename: string) {
 
   const json = (await response.json()) as { text?: string };
   return (json.text ?? "").trim();
+}
+
+export async function transcribeHiliAudio(file: Blob, filename: string) {
+  const model = transcribeModel();
+  try {
+    return await requestHiliTranscription(file, filename, model);
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "provider_error";
+    if (code === "provider_quota" || model === "whisper-1") throw error;
+    return requestHiliTranscription(file, filename, "whisper-1");
+  }
 }
 
 type UsageRow = {

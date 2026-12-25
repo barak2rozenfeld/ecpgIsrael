@@ -11,8 +11,10 @@ import {
   clearStoredDraft,
   markStartNewReport,
   readStoredChat,
+  readStoredChatOpen,
   readStoredForm,
   writeStoredChat,
+  writeStoredChatOpen,
   writeStoredDraft,
   type HiliChatMessage,
 } from "@/lib/hili-bridge";
@@ -40,6 +42,19 @@ type ReportMatch = {
 function newSessionId() {
   if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID();
   return `hili-${Date.now()}`;
+}
+
+function pickRecorderOptions(): MediaRecorderOptions {
+  const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+  const mimeType = types.find((type) => MediaRecorder.isTypeSupported(type));
+  return mimeType ? { mimeType, audioBitsPerSecond: 32000 } : { audioBitsPerSecond: 32000 };
+}
+
+function audioFileName(type: string) {
+  if (type.includes("mp4")) return "hili-audio.mp4";
+  if (type.includes("ogg")) return "hili-audio.ogg";
+  if (type.includes("wav")) return "hili-audio.wav";
+  return "hili-audio.webm";
 }
 
 function MicIcon({ recording }: { recording: boolean }) {
@@ -108,6 +123,10 @@ export default function HiliAssistant() {
   const startedAtRef = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const threadRef = useRef<HTMLDivElement | null>(null);
+  const messagesRef = useRef<HiliChatMessage[]>([]);
+  const onReport = pathname === "/report" || pathname.startsWith("/report/");
+
+  messagesRef.current = messages;
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -121,6 +140,7 @@ export default function HiliAssistant() {
       } else {
         setSessionId(newSessionId());
       }
+      setOpen(readStoredChatOpen());
       setHydrated(true);
     }, 0);
     return () => window.clearTimeout(timer);
@@ -136,6 +156,11 @@ export default function HiliAssistant() {
       missing,
     });
   }, [hydrated, sessionId, messages, draft, readyForForm, missing]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    writeStoredChatOpen(open);
+  }, [hydrated, open]);
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
@@ -219,7 +244,7 @@ export default function HiliAssistant() {
 
   useEffect(() => {
     threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight });
-  }, [messages, busy, matches, recording]);
+  }, [messages, busy, matches, recording, open]);
 
   useEffect(() => {
     return () => stopTracks();
@@ -230,7 +255,12 @@ export default function HiliAssistant() {
     if (timerRef.current) window.clearInterval(timerRef.current);
   }
 
+  function revealChat() {
+    setOpen(true);
+  }
+
   function goToReport(path: string) {
+    revealChat();
     if (pathname === "/report" || pathname.startsWith("/report?")) {
       return;
     }
@@ -239,6 +269,7 @@ export default function HiliAssistant() {
 
   function applyDraftToReport(nextDraft: ReportForm) {
     writeStoredDraft(nextDraft);
+    revealChat();
     if (pathname === "/report") {
       window.dispatchEvent(new CustomEvent(HILI_APPLY_EVENT, { detail: nextDraft }));
       return;
@@ -255,6 +286,7 @@ export default function HiliAssistant() {
     if (!res.ok || !json?.report) {
       throw new Error(json?.error || "לא ניתן לפתוח את הדוח השמור.");
     }
+    revealChat();
     if (pathname === "/report") {
       window.dispatchEvent(
         new CustomEvent(HILI_OPEN_EVENT, {
@@ -271,6 +303,7 @@ export default function HiliAssistant() {
   }
 
   function startNewReport() {
+    revealChat();
     if (pathname === "/report") {
       window.dispatchEvent(new Event(HILI_NEW_EVENT));
       return;
@@ -293,16 +326,19 @@ export default function HiliAssistant() {
     setMissing([]);
     setKindergartenStatus(null);
     setBusy(false);
+    setBusyLabel("חשיבה");
+    revealChat();
     inputRef.current?.focus();
   }
 
-  async function sendChat(content: string) {
-    const nextMessages = [...messages, { role: "user" as const, content }];
-    setMessages(nextMessages);
+  async function sendChat(content: string, existing?: HiliChatMessage[]) {
+    const nextMessages = existing ?? [...messagesRef.current, { role: "user" as const, content }];
+    if (!existing) setMessages(nextMessages);
     setBusy(true);
     setBusyLabel("חשיבה");
     setError("");
     setMatches([]);
+    revealChat();
     try {
       const res = await fetch("/api/hili/chat", {
         method: "POST",
@@ -365,17 +401,25 @@ export default function HiliAssistant() {
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          channelCount: 1,
+        },
+      });
+      const recorder = new MediaRecorder(stream, pickRecorderOptions());
       chunksRef.current = [];
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) chunksRef.current.push(event.data);
       };
-      recorder.start();
+      recorder.start(250);
       mediaRef.current = recorder;
       startedAtRef.current = Date.now();
       setSeconds(0);
       setRecording(true);
+      revealChat();
       timerRef.current = window.setInterval(() => {
         const elapsed = Math.floor((Date.now() - startedAtRef.current) / 1000);
         setSeconds(elapsed);
@@ -405,20 +449,23 @@ export default function HiliAssistant() {
     mediaRef.current = null;
     if (cancelled) return;
 
+    revealChat();
     setBusy(true);
     setBusyLabel("תמלול");
     try {
       const payload = new FormData();
       payload.set("sessionId", sessionId);
       payload.set("durationSeconds", String(durationSeconds));
-      payload.set("audio", blob, "hili-audio.webm");
+      payload.set("audio", blob, audioFileName(blob.type || "audio/webm"));
       const res = await fetch("/api/hili/transcribe", { method: "POST", body: payload });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "התמלול נכשל.");
       if (json.usage) setUsage(json.usage);
       const transcript = String(json.text ?? "").trim();
       if (!transcript) throw new Error("לא זוהה דיבור בהקלטה. אפשר לנסות שוב או לכתוב.");
-      await sendChat(transcript);
+      const nextMessages = [...messagesRef.current, { role: "user" as const, content: transcript }];
+      setMessages(nextMessages);
+      await sendChat(transcript, nextMessages);
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -431,11 +478,16 @@ export default function HiliAssistant() {
   }
 
   const panelId = useMemo(() => "hili-assistant-panel", []);
+  const statusLabel = recording
+    ? `הקלטה פעילה: ${seconds} שניות`
+    : busy
+      ? busyLabel
+      : "אפשר לכתוב או להקליט, כמו בכל עוזר אישי";
 
   if (!visible) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex justify-start p-3 sm:p-5">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[90] flex justify-start p-3 sm:p-5">
       <div className="pointer-events-auto flex w-full max-w-[24.5rem] flex-col items-start gap-3">
         {open ? (
           <section
@@ -443,28 +495,28 @@ export default function HiliAssistant() {
             role="dialog"
             aria-modal="false"
             aria-labelledby="hili-assistant-title"
-            className="flex h-[min(40rem,calc(100vh-6.5rem))] w-full flex-col overflow-hidden rounded-[1.75rem] border border-violet-100 bg-white shadow-2xl shadow-violet-900/20"
+            className={`flex w-full flex-col overflow-hidden rounded-[1.75rem] border border-violet-100 bg-white shadow-2xl shadow-violet-900/20 ${
+              onReport
+                ? "h-[min(32rem,calc(100vh-8rem))]"
+                : "h-[min(40rem,calc(100vh-6.5rem))]"
+            }`}
           >
-            <header className="flex items-center gap-3 border-b border-violet-100 bg-gradient-to-l from-violet-50 to-white px-4 py-3">
+            <header className="flex flex-wrap items-center gap-2 border-b border-violet-100 bg-gradient-to-l from-violet-50 to-white px-4 py-3">
               <HiliAvatar size={44} />
               <div className="min-w-0 flex-1">
                 <h2 id="hili-assistant-title" className="text-base font-extrabold text-slate-900">
                   הילי
                 </h2>
-                <p className="truncate text-xs text-slate-600">
-                  {recording
-                    ? `הקלטה פעילה: ${seconds} שניות`
-                    : busy
-                      ? busyLabel
-                      : "אפשר לכתוב או להקליט, כמו בכל עוזר אישי"}
+                <p className="truncate text-xs text-slate-600" role="status">
+                  {statusLabel}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={startFreshSession}
-                className="rounded-full px-2.5 py-1 text-xs font-semibold text-violet-800 hover:bg-violet-50"
+                className="rounded-full bg-violet-50 px-3 py-1.5 text-xs font-bold text-violet-900 ring-1 ring-violet-200 hover:bg-violet-100"
               >
-                שיחה חדשה
+                ניקוי שיחה
               </button>
               <button
                 type="button"
@@ -545,7 +597,7 @@ export default function HiliAssistant() {
                     <div className="flex items-end gap-2" role="status" aria-live="polite">
                       <HiliAvatar size={28} />
                       <div className="rounded-2xl rounded-es-md bg-white px-3 py-2 shadow-sm">
-                        <span className="sr-only">{busyLabel}</span>
+                        <p className="mb-1 text-xs font-semibold text-violet-900">{busyLabel}</p>
                         <span className="flex items-center gap-1.5" aria-hidden="true">
                           <span className="hili-thinking-dot" />
                           <span className="hili-thinking-dot" />
@@ -565,6 +617,7 @@ export default function HiliAssistant() {
                               setBusy(true);
                               setBusyLabel("פתיחה");
                               setError("");
+                              revealChat();
                               void openSavedReport(report.id, false)
                                 .catch((err: Error) => setError(err.message))
                                 .finally(() => setBusy(false));
@@ -661,6 +714,10 @@ export default function HiliAssistant() {
                       ביטול
                     </button>
                   </div>
+                ) : busy ? (
+                  <p role="status" className="mb-2 text-sm font-semibold text-violet-900">
+                    {busyLabel}
+                  </p>
                 ) : (
                   <p className="mb-2 text-[11px] text-slate-500">
                     מקליטים אחרי הביקור, בלי ילדים ברקע. השימוש בהילי כפוף לתנאי השימוש.
@@ -724,7 +781,9 @@ export default function HiliAssistant() {
           className="flex items-center gap-2 rounded-full bg-white p-1.5 shadow-xl shadow-violet-900/20 ring-2 ring-violet-200"
         >
           <HiliAvatar size={56} />
-          <span className="pe-3 text-sm font-extrabold text-violet-900">הילי</span>
+          <span className="pe-3 text-sm font-extrabold text-violet-900">
+            {busy || recording ? statusLabel : "הילי"}
+          </span>
         </button>
       </div>
     </div>

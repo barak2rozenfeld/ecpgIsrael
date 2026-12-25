@@ -498,7 +498,7 @@ function ReportForm({
 
   if (!hydrated) {
     return (
-      <div className="mx-auto max-w-5xl px-5 pb-24">
+      <div className="mx-auto max-w-5xl px-5 pb-32">
         <p className="mb-4">
           <Link
             href={backHref}
@@ -516,7 +516,7 @@ function ReportForm({
 
   if (isNewReport && startStep !== "form") {
     return (
-      <div className="mx-auto max-w-5xl px-5 pb-24">
+      <div className="mx-auto max-w-5xl px-5 pb-32">
         <p className="mb-4">
           <Link
             href={backHref}
@@ -594,7 +594,7 @@ function ReportForm({
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-5 pb-24">
+    <div className="mx-auto max-w-5xl px-5 pb-32">
       <p className="mb-4">
         <Link
           href={backHref}
