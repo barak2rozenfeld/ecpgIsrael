@@ -288,7 +288,8 @@ export async function POST(request: Request) {
 
     if (!result.offTopic && wantsLatestReport(userMessage)) {
       const namedMatches = searchOwnHiliReports(reports, userMessage);
-      const latest = namedMatches[0];
+      // גיבוי: אם החיפוש לא מצא לפי שם, נחזיר את הדוח האחרון ברשימה (ממוינת מהחדש לישן)
+      const latest = namedMatches[0] ?? (reports.length ? reports[0] : undefined);
       if (latest) {
         openedReport = await loadOwnHiliReport(auth.user.id, latest.id);
         action = "open";
@@ -397,8 +398,14 @@ export async function POST(request: Request) {
         changes.push({ field: "reportDate", mode: "fill", text: today });
       }
     }
-    if (startNew && !reply) {
-      reply = "אפשר להתחיל דוח חדש. אחר כך צריך לבדוק ולאשר בטופס.";
+    if (action === "new") {
+      // כשנפתח דוח חדש, ה-reply חייב לשקף זאת – לא להשאיר תשובה מבלבלת מה-LLM
+      const kgName = applyChanges(currentDraft, changes).kindergartenName.trim();
+      if (!reply || /לא נמצא|אין דוח|לא מצאתי|אין מידע/.test(reply)) {
+        reply = kgName
+          ? `נפתח דוח חדש עבור מעון ${kgName}. אפשר לתאר את הביקור ולאשר בטופס.`
+          : "נפתח דוח חדש וריק. אפשר לתאר את הביקור, ואני אשייך כל חלק לשדה המתאים.";
+      }
     }
 
     const readyForForm =

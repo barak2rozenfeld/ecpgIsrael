@@ -93,6 +93,22 @@ const SEARCH_STOP_WORDS = new Set([
   "תציג",
   "תפתחי",
   "תפתח",
+  // מילות הקשר כלליות שאינן שם מעון, תאריך, או שם ממלא
+  "במערכת",
+  "במחשב",
+  "שלנו",
+  "שלכם",
+  "שלהם",
+  "שמילאתי",
+  "שרשמתי",
+  "שיצרתי",
+  "שפתחתי",
+  "שנשמר",
+  "שנשמרה",
+  "הכי",
+  "ביותר",
+  "בחשבון",
+  "שלהם",
 ]);
 
 export function wantsRecentReportList(message: string) {
@@ -180,25 +196,28 @@ export function searchOwnHiliReports(cards: HiliReportCard[], query: string) {
   const tokens = meaningfulSearchTokens(query);
   if (wantsLatestReport(query) && !tokens.length) return cards.slice(0, 1);
   if (!tokens.length) return cards.slice(0, 8);
-  return cards
+  const matched = cards
     .map((card) => {
       const name = normalizeReportText(card.kindergartenName);
       const instructor = normalizeReportText(card.instructorName);
       const date = normalizeReportText(card.reportDate);
       const hay = `${name} ${instructor} ${date}`.trim();
       const matchedTokens = tokens.filter((token) => hay.includes(token)).length;
-      const matched =
+      const isMatch =
         matchedTokens > 0 ||
         (name && (hay.includes(q) || q.includes(name))) ||
         (instructor && q.includes(instructor)) ||
         (date && q.includes(date)) ||
         hay.includes(q);
-      return { card, matched, matchedTokens };
+      return { card, isMatch, matchedTokens };
     })
-    .filter((item) => item.matched)
+    .filter((item) => item.isMatch)
     .sort((a, b) => b.matchedTokens - a.matchedTokens)
     .map((item) => item.card)
     .slice(0, 12);
+  // כשמבקשים "הדוח האחרון" ואין התאמה לפי שם – מחזירים את הדוח האחרון ברשימה
+  if (!matched.length && wantsLatestReport(query)) return cards.slice(0, 1);
+  return matched;
 }
 
 export function findOwnedReport(cards: HiliReportCard[], reportId: string) {

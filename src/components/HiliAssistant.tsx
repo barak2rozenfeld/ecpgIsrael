@@ -787,13 +787,6 @@ export default function HiliAssistant() {
               </div>
               <button
                 type="button"
-                onClick={startFreshSession}
-                className="rounded-full bg-violet-50 px-3 py-1.5 text-xs font-bold text-violet-900 ring-1 ring-violet-200 hover:bg-violet-100"
-              >
-                ניקוי שיחה
-              </button>
-              <button
-                type="button"
                 onClick={() => {
                   setOpen(false);
                   toggleRef.current?.focus();
@@ -1049,9 +1042,18 @@ export default function HiliAssistant() {
                     {busyLabel}
                   </p>
                 ) : (
-                  <p className="mb-2 text-[11px] text-slate-500">
-                    מקליטים אחרי הביקור, בלי ילדים ברקע. השימוש בהילי כפוף לתנאי השימוש.
-                  </p>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <p className="text-[11px] text-slate-500">
+                      מקליטים אחרי הביקור, בלי ילדים ברקע. השימוש בהילי כפוף לתנאי השימוש.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={startFreshSession}
+                      className="shrink-0 text-[11px] font-bold text-violet-700 underline-offset-2 hover:underline"
+                    >
+                      ניקוי שיחה
+                    </button>
+                  </div>
                 )}
                 {pendingAudio && !busy ? (
                   <div className="mb-2 rounded-2xl bg-amber-50 px-3 py-2">
