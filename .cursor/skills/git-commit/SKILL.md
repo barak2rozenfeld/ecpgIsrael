@@ -9,7 +9,7 @@ This skill owns every git save and every GitHub update in the project root `espg
 
 ## Job
 
-Keep GitHub current. After every local update, run release checks, bump the site version, commit locally, and push to `origin/master` so Vercel can deploy the same code.
+Keep GitHub current. After every local update, run release checks, bump the site version, write the version notes in `CHANGELOG.md`, commit locally, tag the version, and push to `origin/master` so Vercel can deploy the same code.
 
 ## When to run
 
@@ -32,10 +32,14 @@ If a secret would be staged, stop and leave it unstaged. Do not push.
 2. Run `git status`, `git diff`, and `git log -5 --oneline`.
 3. Review staged and unstaged files. Keep secrets out.
 4. Bump `site.version` in `src/lib/site.ts` and the version in `package.json`, unless this commit is only publishing a version bump that is already in those files.
-5. Stage only the relevant files.
-6. Commit with a 1-2 sentence message that says why the change exists.
-7. Push `master` to `origin`.
-8. Run `git status` again and confirm the branch matches `origin/master`.
+5. Add the new version at the top of `CHANGELOG.md`, with the date and what changed. Keep older entries.
+6. Stage only the relevant files.
+7. Commit with a 1-2 sentence message that says why the change exists.
+8. Push `master` to `origin`.
+9. Create an annotated tag `v` plus the site version, for example `v1.11.1`, on that commit. Do not move or delete a tag that was already published.
+10. Push the tag to `origin`.
+11. Create a GitHub Release for that tag, with the same notes as the `CHANGELOG.md` entry.
+12. Run `git status` again and confirm the branch matches `origin/master`. Confirm the tag is on GitHub.
 
 On Windows PowerShell, pass the message with a here-string:
 
@@ -45,6 +49,8 @@ Save the finished site work and publish it to GitHub.
 
 "@
 git push origin master
+git tag -a v1.11.1 -m "Release 1.11.1"
+git push origin v1.11.1
 ```
 
 ## Safety

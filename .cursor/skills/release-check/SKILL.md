@@ -26,9 +26,10 @@ Run this before every GitHub publish.
 6. Check guest redirects even when the change looks small. Fill `qa/testers/15-release.md`. Fill `qa/testers/18-marketing.md`. Fill `qa/testers/19-legal.md`.
 7. If a blocking check fails, fix and run the checks again. Do not publish.
 8. Bump `site.version` and `package.json` together.
-9. Publish with `.cursor/skills/git-commit/SKILL.md`.
-10. After deploy, open `https://ecpgisrael.space` and confirm the footer version.
-11. End the session with the agent work table and the test report table from `TESTING.md`.
+9. Add the new version notes at the top of `CHANGELOG.md`.
+10. Publish with `.cursor/skills/git-commit/SKILL.md`, including the version tag and GitHub Release.
+11. After deploy, open `https://ecpgisrael.space` and confirm the footer version.
+12. End the session with the agent work table and the test report table from `TESTING.md`.
 
 ## Blocking failures
 

@@ -26,6 +26,7 @@ espgisrael/
 ├── LEGAL.md                  דפי הסבר, נבדקים על ידי סוכן המשפטן
 ├── ACCESSIBILITY.md          נגישות
 ├── CHANGES.md                יומן שינוי מהאתר הישן
+├── CHANGELOG.md              מה השתנה בכל גרסה
 ├── AGENTS.md                 חוקת עבודה לכל מודל
 ├── CLAUDE.md                 כניסה ל־Claude ולמודלים אחרים
 ├── TESTING.md                בודקים, הרשאות, דוח סוכנים ודוח בדיקות

@@ -82,10 +82,13 @@ npm run build
 
 1. מריצים את הבדיקות ב־[`TESTING.md`](TESTING.md) ואת ה־checklist של כל בודק ב־[`qa/`](qa/README.md).
 2. מעדכנים את הגרסה ב־`src/lib/site.ts` וב־`package.json`.
-3. שומרים ב־Git.
-4. מעלים ל־`origin/master`.
-5. מחכים לסיום הבנייה ב־Vercel.
-6. בודקים ב־[https://ecpgisrael.space](https://ecpgisrael.space) שהגרסה בפוטר עלתה.
+3. מוסיפים את הגרסה בראש [`CHANGELOG.md`](CHANGELOG.md).
+4. שומרים ב־Git.
+5. מתייגים את הגרסה, למשל `v1.11.1`, ומעלים ל־`origin/master`.
+6. מחכים לסיום הבנייה ב־Vercel.
+7. בודקים ב־[https://ecpgisrael.space](https://ecpgisrael.space) שהגרסה בפוטר עלתה.
+
+את רשימת הגרסאות רואים ב־GitHub: [Releases](https://github.com/barak2rozenfeld/ecpgIsrael/releases). חזרה לאתר חי קודם נעשית מפריסה קודמת ב־Vercel. חזרה לקוד של גרסה נעשית מתווית Git, בלי למחוק היסטוריה.
 
 תיקון קטן מעלה את המספר האחרון, למשל `1.6.5` ל־`1.6.6`.
 יכולת חדשה באתר מעלה את המספר האמצעי, למשל `1.6.6` ל־`1.7.0`.
