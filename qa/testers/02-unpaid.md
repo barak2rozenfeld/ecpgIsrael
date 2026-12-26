@@ -56,7 +56,7 @@
 
 - [ ] `/org` מפנה ל־`/home` כשאין שיוך לארגון
 - [ ] `/manage` מפנה ל־`/home` אם האימייל אינו ב־`ADMIN_EMAIL`
-- [ ] `/api/admin/overview` מחזיר 403
+- [x] `/api/admin/overview` מחזיר 403
 
 ## כשל חוסם
 

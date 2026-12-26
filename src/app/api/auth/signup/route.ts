@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { deletedAccountBlocksSignup } from "@/lib/account-delete";
+import { saveSignupConsent } from "@/lib/legal-consent";
 import { emailCanSignUp, normalizeEmail } from "@/lib/paid-access";
 import { passwordIssue } from "@/lib/password";
-import { isAdminConfigured } from "@/lib/supabase/admin";
+import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,16 +19,37 @@ export async function POST(request: Request) {
     email?: string;
     password?: string;
     fullName?: string;
+    acceptedLegal?: boolean;
+    marketingOptIn?: boolean;
   } | null;
 
   const email = normalizeEmail(body?.email ?? "");
   const password = body?.password ?? "";
   const fullName = (body?.fullName ?? "").trim();
+  const acceptedLegal = body?.acceptedLegal === true;
+  const marketingOptIn = body?.marketingOptIn === true;
 
   if (!email || !password) {
     return NextResponse.json(
       { ok: false, error: "נא למלא אימייל וסיסמה" },
       { status: 400 }
+    );
+  }
+
+  if (!acceptedLegal) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "כדי להירשם צריך לאשר את תנאי השימוש ואת מדיניות הפרטיות.",
+      },
+      { status: 400 }
+    );
+  }
+
+  if (!isAdminConfigured()) {
+    return NextResponse.json(
+      { ok: false, error: "ההרשמה עדיין לא הופעלה. נפתח אותה בקרוב." },
+      { status: 503 }
     );
   }
 
@@ -61,12 +83,16 @@ export async function POST(request: Request) {
 
   const origin = new URL(request.url).origin;
   const supabase = await createClient();
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
       emailRedirectTo: `${origin}/auth/callback`,
-      data: { full_name: fullName },
+      data: {
+        full_name: fullName,
+        accepted_legal: true,
+        marketing_opt_in: marketingOptIn,
+      },
     },
   });
 
@@ -81,6 +107,32 @@ export async function POST(request: Request) {
       },
       { status: blocked ? 403 : 400 }
     );
+  }
+
+  const userId = data.user?.id;
+  const identities = data.user?.identities ?? [];
+  if (userId && identities.length > 0) {
+    try {
+      await saveSignupConsent({
+        userId,
+        email,
+        marketingOptIn,
+      });
+    } catch (consentError) {
+      console.error("Signup consent save failed:", consentError);
+      try {
+        await createAdminClient().auth.admin.deleteUser(userId);
+      } catch (deleteError) {
+        console.error("Signup rollback failed:", deleteError);
+      }
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "לא הצלחנו לשמור את אישור התקנון. אפשר לנסות להירשם שוב.",
+        },
+        { status: 500 }
+      );
+    }
   }
 
   return NextResponse.json({

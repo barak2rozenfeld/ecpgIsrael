@@ -102,6 +102,7 @@ espgisrael/
 | קובץ או תיקייה | תפקיד |
 | --- | --- |
 | `site.ts` | שם האתר, יצירת קשר, גרסה |
+| `legal.ts` `legal-consent.ts` | גרסת התקנון ושמירת אישורי הרשמה |
 | `tiers.ts` | טקסט המסלולים והמחירים |
 | `plan-access.ts` `paid-access.ts` `require-app-access.ts` | מי רשאי להיכנס ומה פתוח בכל מסלול |
 | `session.ts` `after-login.ts` `password.ts` | התחברות וסיסמה |
@@ -123,7 +124,7 @@ espgisrael/
 | `schema.sql` | טבלאות בסיס: פרופילים, דוחות, ארגונים |
 | `paddle.sql` | לקוחות ומנויים מ־Paddle |
 | `admin.sql` | ניהול, קופונים ויומן מחיקות |
-| `fixes-*.sql` | עדכונים לפי גרסה |
+| `fixes-*.sql` | עדכונים לפי גרסה, כולל אישורי הרשמה ב־`fixes-1-11-0.sql` |
 
 את הקבצים מריצים ב־Supabase, ב־SQL Editor.
 

@@ -25,6 +25,8 @@ export default function AuthForm({
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [acceptedLegal, setAcceptedLegal] = useState(false);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -35,6 +37,8 @@ export default function AuthForm({
   const emailId = `${formId}-email`;
   const passwordId = `${formId}-password`;
   const passwordHintId = `${formId}-password-hint`;
+  const legalId = `${formId}-legal`;
+  const marketingId = `${formId}-marketing`;
   const errorId = `${formId}-error`;
   const infoId = `${formId}-info`;
 
@@ -54,6 +58,10 @@ export default function AuthForm({
         setError(passwordError);
         return;
       }
+      if (!acceptedLegal) {
+        setError("כדי להירשם צריך לאשר את תנאי השימוש ואת מדיניות הפרטיות.");
+        return;
+      }
     }
 
     setBusy(true);
@@ -68,6 +76,8 @@ export default function AuthForm({
             email: email.trim(),
             password,
             fullName: fullName.trim(),
+            acceptedLegal,
+            marketingOptIn,
           }),
         });
         const data = (await response.json()) as {
@@ -234,7 +244,56 @@ export default function AuthForm({
                 שכחתי סיסמה
               </Link>
             </p>
-          ) : null}
+          ) : (
+            <div className="space-y-3">
+              <div className="flex items-start gap-3">
+                <input
+                  id={legalId}
+                  type="checkbox"
+                  checked={acceptedLegal}
+                  onChange={(e) => setAcceptedLegal(e.target.checked)}
+                  required
+                  aria-required="true"
+                  className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-violet-700 focus:ring-violet-200"
+                />
+                <div className="text-sm leading-6 text-slate-700">
+                  <label htmlFor={legalId} className="font-semibold text-slate-800">
+                    קראתי את תנאי השימוש ואת מדיניות הפרטיות, ויש אישור להם
+                    <span aria-hidden="true"> *</span>
+                    <span className="sr-only"> (חובה)</span>
+                  </label>
+                  <p className="mt-1">
+                    <Link
+                      href="/terms"
+                      className="font-semibold text-violet-800 underline-offset-2 hover:underline"
+                    >
+                      תנאי שימוש
+                    </Link>
+                    {" · "}
+                    <Link
+                      href="/privacy"
+                      className="font-semibold text-violet-800 underline-offset-2 hover:underline"
+                    >
+                      מדיניות פרטיות
+                    </Link>
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <input
+                  id={marketingId}
+                  type="checkbox"
+                  checked={marketingOptIn}
+                  onChange={(e) => setMarketingOptIn(e.target.checked)}
+                  className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-violet-700 focus:ring-violet-200"
+                />
+                <label htmlFor={marketingId} className="text-sm leading-6 text-slate-700">
+                  אפשר לשלוח לאימייל עדכונים, הטבות ודיוור שיווקי. אין חובה לאשר,
+                  ואפשר לבטל בכל עת.
+                </label>
+              </div>
+            </div>
+          )}
 
           {error && (
             <p id={errorId} role="alert" className="rounded-xl bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-800">

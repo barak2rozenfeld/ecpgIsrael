@@ -39,31 +39,33 @@
 
 ### דפים ציבוריים
 
-- [ ] `/` נטען ומציג את דוח הדרכה
-- [ ] `/prices` נטען
-- [ ] במחירון מופיעים בסיסי ₪29, מקצועי ₪49, וארגוני בהתאמה
-- [ ] במסלול ארגוני יש יצירת קשר, בלי הרשמה עצמית
-- [ ] `/terms`, `/privacy`, `/refunds`, `/accessibility` נטענים
-- [ ] `/login`, `/signup`, `/forgot-password` נטענים
-- [ ] הפוטר מציג ניווט, יצירת קשר, וגרסה
+- [x] `/` נטען ומציג את דוח הדרכה
+- [x] `/prices` נטען
+- [x] במחירון מופיעים בסיסי ₪29, מקצועי ₪49, וארגוני בהתאמה
+- [x] במסלול ארגוני יש יצירת קשר, בלי הרשמה עצמית
+- [x] `/terms`, `/privacy`, `/refunds`, `/accessibility` נטענים
+- [x] `/login`, `/signup`, `/forgot-password` נטענים
+- [x] בהרשמה יש אישור חובה לתקנון ולפרטיות, ותיבה נפרדת לדיוור שיווקי
+- [x] `POST` אל `/api/auth/signup` בלי אישור תקנון מחזיר 400
+- [x] הפוטר מציג ניווט, יצירת קשר, וגרסה
 
 ### חסימת דפים פרטיים
 
-- [ ] `/report` לא מציג טופס דוח לאורח, ומעביר להתחברות
-- [ ] `/home` מעביר ל־`/login?next=/home`
-- [ ] `/history` מעביר ל־`/login?next=/history`
-- [ ] `/org` מעביר ל־`/login?next=/org`
-- [ ] `/manage` מעביר ל־`/login?next=/manage`
-- [ ] אחרי ההפניה לא מופיעים דוחות, משתמשים, קופונים או צוות
+- [x] `/report` לא מציג טופס דוח לאורח, ומעביר להתחברות
+- [x] `/home` מעביר ל־`/login?next=/home`
+- [x] `/history` מעביר ל־`/login?next=/history`
+- [x] `/org` מעביר ל־`/login?next=/org`
+- [x] `/manage` מעביר ל־`/login?next=/manage`
+- [x] אחרי ההפניה לא מופיעים דוחות, משתמשים, קופונים או צוות
 
 ### חסימת API
 
-- [ ] `/api/reports` מחזיר 401
-- [ ] `/api/kindergartens` מחזיר 401
-- [ ] `/api/org` מחזיר 401
-- [ ] `/api/admin/overview` מחזיר 403
-- [ ] `POST` ו־`PATCH` אל `/api/admin/coupons` מחזירים 403, ו־`GET` לא מחזיר נתוני קופון
-- [ ] `/api/admin/orgs` מחזיר 403
+- [x] `/api/reports` מחזיר 401
+- [x] `/api/kindergartens` מחזיר 401
+- [x] `/api/org` מחזיר 401
+- [x] `/api/admin/overview` מחזיר 403
+- [x] `POST` ו־`PATCH` אל `/api/admin/coupons` מחזירים 403, ו־`GET` לא מחזיר נתוני קופון
+- [x] `/api/admin/orgs` מחזיר 403
 
 ## כשל חוסם
 

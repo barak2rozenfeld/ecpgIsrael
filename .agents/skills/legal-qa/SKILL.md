@@ -15,7 +15,7 @@ Fill the functional checklist in `qa/testers/19-legal.md`.
 
 Run this skill on **every version** that goes out, and whenever work touches:
 
-- `/terms`, `/privacy`, `/refunds`, `/accessibility`, footer legal links, or `LEGAL.md`
+- `/terms`, `/privacy`, `/refunds`, `/accessibility`, footer legal links, `LEGAL.md`, or signup consent
 - plans, prices, coupons, checkout, cancel, refund, or plan change
 - account deletion, saved reports, org report visibility, or invite mail
 - Hili, transcription, AI provider, audio deletion, or child and staff data in reports
@@ -25,13 +25,14 @@ Run this skill on **every version** that goes out, and whenever work touches:
 
 1. Read `LEGAL.md`, `qa/testers/19-legal.md`, `PLANS.md`, `HILI.md`, `ACCESSIBILITY.md`, and `src/lib/site.ts`.
 2. Open `/terms`, `/privacy`, `/refunds`, and `/accessibility`. Confirm footer links and sitemap entries.
-3. Confirm each page matches the live product: plans, storage, org admin access, Hili, Paddle as Merchant of Record, cancel from `/home`, 30-day refund, and consumer rights.
-4. Confirm privacy lists collected data, purposes, processors, Hili send and audio deletion, and access, correction, and deletion rights.
-5. Confirm contact details match `site.ts`, and the legal billing name stays `Barak Rozenfeld Yechiel`.
-6. Confirm Hebrew address includes women and men, legal meaning stays intact, and there is no em dash.
-7. If a finding belongs to another agent, send it with the page, the problem, and the expected fix. Do not silently rewrite another agent's area.
-8. After the other agent fixes, check the same finding again.
-9. Return the legal report and checklist to the test manager.
+3. Confirm each page matches the live product: plans, storage, org admin access, Hili, Paddle as Merchant of Record, cancel from `/home`, 30-day refund, consumer rights, and signup consent.
+4. Confirm signup requires terms and privacy approval, keeps marketing mail optional and unchecked, and stores the consent record.
+5. Confirm privacy lists collected data, purposes, processors, Hili send and audio deletion, and access, correction, and deletion rights.
+6. Confirm contact details match `site.ts`, and the legal billing name stays `Barak Rozenfeld Yechiel`.
+7. Confirm Hebrew address includes women and men, legal meaning stays intact, and there is no em dash.
+8. If a finding belongs to another agent, send it with the page, the problem, and the expected fix. Do not silently rewrite another agent's area.
+9. After the other agent fixes, check the same finding again.
+10. Return the legal report and checklist to the test manager.
 
 ## Send fixes to
 

@@ -4,6 +4,7 @@ import {
   couponFromPaddleDiscount,
   listPaddleDiscounts,
 } from "@/lib/paddle-coupons";
+import { latestConsentsByUserIds } from "@/lib/legal-consent";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 
 const BASIC_PRICE_IDS = new Set([
@@ -65,6 +66,15 @@ export async function GET() {
     .select("id, full_name, tier, org_id, created_at");
 
   const profileById = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
+  let consentByUser = new Map<
+    string,
+    { terms_accepted: boolean; marketing_opt_in: boolean; accepted_at: string }
+  >();
+  try {
+    consentByUser = await latestConsentsByUserIds(users.map((user) => user.id));
+  } catch (consentError) {
+    console.error("Legal consent lookup failed:", consentError);
+  }
 
   const { data: customers } = await admin.from("customers").select("customer_id, email");
   const { data: subscriptions } = await admin
@@ -122,6 +132,7 @@ export async function GET() {
         const subscription = customerId
           ? subscriptionByCustomer.get(customerId)
           : undefined;
+        const consent = consentByUser.get(user.id);
         return {
           ...user,
           full_name: profileById.get(user.id)?.full_name ?? "",
@@ -132,6 +143,9 @@ export async function GET() {
                 subscription?.price_id ?? null,
                 subscription?.status ?? null
               ),
+          terms_accepted: consent?.terms_accepted ?? false,
+          marketing_opt_in: consent?.marketing_opt_in ?? false,
+          consent_at: consent?.accepted_at ?? null,
         };
       }),
     coupons: syncedCoupons,

@@ -43,7 +43,7 @@ npm install
 1. `supabase/schema.sql`
 2. `supabase/paddle.sql`
 3. `supabase/admin.sql`
-4. קבצי `supabase/fixes-*.sql` אם הפרויקט כבר קיים וחסר עדכון, כולל `fixes-1-7-0.sql` לשימוש הילי
+4. קבצי `supabase/fixes-*.sql` אם הפרויקט כבר קיים וחסר עדכון, כולל `fixes-1-7-0.sql` לשימוש הילי ו־`fixes-1-11-0.sql` לאישורי הרשמה
 
 אחרי שינוי במפתחות מפעילים מחדש את השרת המקומי.
 

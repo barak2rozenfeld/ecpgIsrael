@@ -263,3 +263,20 @@ create index if not exists hili_usage_events_session_idx
 alter table public.hili_usage_events enable row level security;
 
 revoke all on public.hili_usage_events from anon, authenticated;
+
+-- Signup consent records. Full script also lives in fixes-1-11-0.sql.
+create table if not exists public.legal_consents (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users(id) on delete set null,
+  email text not null,
+  terms_accepted boolean not null default false,
+  privacy_accepted boolean not null default false,
+  marketing_opt_in boolean not null default false,
+  terms_version text not null,
+  privacy_version text not null,
+  source text not null default 'signup',
+  accepted_at timestamptz not null default now()
+);
+
+alter table public.legal_consents enable row level security;
+revoke all on public.legal_consents from anon, authenticated;

@@ -9,6 +9,9 @@ type AdminUser = {
   tier: string;
   created_at: string;
   last_sign_in_at: string | null;
+  terms_accepted?: boolean;
+  marketing_opt_in?: boolean;
+  consent_at?: string | null;
 };
 
 type AdminCoupon = {
@@ -363,6 +366,8 @@ export default function AdminDashboard() {
                 <th className="px-3 py-2">אימייל</th>
                 <th className="px-3 py-2">מסלול</th>
                 <th className="px-3 py-2">תאריך הרשמה</th>
+                <th className="px-3 py-2">אישור תקנון</th>
+                <th className="px-3 py-2">דיוור שיווקי</th>
                 <th className="px-3 py-2">כניסה אחרונה</th>
               </tr>
             </thead>
@@ -373,6 +378,18 @@ export default function AdminDashboard() {
                   <td className="px-3 py-3" dir="ltr">{user.email}</td>
                   <td className="px-3 py-3">{user.tier || "אין מנוי"}</td>
                   <td className="px-3 py-3">{formatDate(user.created_at)}</td>
+                  <td className="px-3 py-3">
+                    {user.terms_accepted
+                      ? formatDate(user.consent_at ?? user.created_at)
+                      : "אין רשומה"}
+                  </td>
+                  <td className="px-3 py-3">
+                    {user.consent_at
+                      ? user.marketing_opt_in
+                        ? "יש הסכמה"
+                        : "אין הסכמה"
+                      : "אין רשומה"}
+                  </td>
                   <td className="px-3 py-3">{formatDate(user.last_sign_in_at)}</td>
                 </tr>
               ))}
