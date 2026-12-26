@@ -8,6 +8,8 @@ import {
   IDLE_WARNING_MS,
   LAST_ACTIVITY_KEY,
 } from "@/lib/session";
+import { SIGNED_OUT_KEY } from "@/lib/local-drafts";
+import { discardUnsavedWork, flushUnsavedWork } from "@/lib/unsaved-work";
 
 function readLastActivity() {
   try {
@@ -27,7 +29,13 @@ function writeLastActivity() {
   }
 }
 
+let loggingOut = false;
+
 async function logoutIdle() {
+  if (loggingOut) return;
+  loggingOut = true;
+  // Save first. What could not be saved waits in this browser for the same user.
+  await flushUnsavedWork(8000);
   try {
     await fetch("/auth/signout?reason=idle", { method: "POST" });
   } catch {
@@ -53,6 +61,17 @@ export default function IdleSession() {
       if (!next) setWarning(false);
     });
     return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    // Someone signed out in another tab, so this tab closes its report too.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== SIGNED_OUT_KEY || !event.newValue) return;
+      discardUnsavedWork();
+      window.location.href = "/login";
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
   useEffect(() => {

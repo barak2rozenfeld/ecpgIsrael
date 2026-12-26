@@ -30,6 +30,13 @@ export function loadPaddle(paddleCustomerId?: string | null) {
         if (event.name !== "checkout.completed") return;
         const transactionId = event.data?.transaction_id;
         if (!transactionId) return;
+        try {
+          // The signup form opens with the email that paid.
+          const paidEmail = event.data?.customer?.email;
+          if (paidEmail) sessionStorage.setItem("dh-paid-email", paidEmail);
+        } catch {
+          /* storage is blocked */
+        }
         const url = new URL("/welcome", window.location.origin);
         url.searchParams.set("paid", "1");
         url.searchParams.set("_ptxn", transactionId);

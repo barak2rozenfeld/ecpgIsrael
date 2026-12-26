@@ -14,7 +14,15 @@ export async function GET(request: NextRequest) {
     if (!error) {
       return NextResponse.redirect(new URL(safeNextPath(next), origin));
     }
+    // A PKCE link works only in the browser that asked for it. The click may
+    // still have confirmed the email, so signing in can succeed from here.
+    const login = new URL("/login", origin);
+    login.searchParams.set(
+      "error",
+      error.name === "AuthPKCECodeVerifierMissingError" ? "other_browser" : "link"
+    );
+    return NextResponse.redirect(login);
   }
 
-  return NextResponse.redirect(`${origin}/login?error=auth`);
+  return NextResponse.redirect(`${origin}/login?error=link`);
 }

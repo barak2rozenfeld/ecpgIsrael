@@ -90,11 +90,14 @@ function couponCardPrice(planPrice: string, coupon: PublicCoupon | null, applies
 export default function Pricing({
   customerEmail,
   paddleCustomerId,
+  signedInPlan = "none",
   showCoupon = true,
 }: {
   countryCode?: string;
   customerEmail?: string;
   paddleCustomerId?: string;
+  /** A subscriber changes the plan in the account, and never buys a second one. */
+  signedInPlan?: "basic" | "guide" | "org" | "admin" | "none";
   showCoupon?: boolean;
 }) {
   const [coupon, setCoupon] = useState<PublicCoupon | null>(null);
@@ -143,6 +146,9 @@ export default function Pricing({
                 : t.cta.href;
             const introPrice = couponCardPrice(t.price, coupon, showIntro);
             const priceId = tierPriceId(t, "month");
+            const hasPlan = signedInPlan === "basic" || signedInPlan === "guide";
+            const isCurrentPlan = hasPlan && t.id === signedInPlan;
+            const manageHref = signedInPlan === "org" ? "/org" : "/home#subscription";
 
             return (
               <Reveal key={t.id} delay={i * 0.08}>
@@ -222,7 +228,22 @@ export default function Pricing({
                     ))}
                   </ul>
 
-                  {priceId ? (
+                  {signedInPlan !== "none" && t.id !== "org" ? (
+                    <PlanLink
+                      href={manageHref}
+                      className={`mt-8 rounded-full px-6 py-3.5 text-center text-base font-bold ${
+                        t.highlighted
+                          ? "bg-white text-violet-700 shadow-xl"
+                          : "gradient-bg text-white shadow-lg shadow-violet-500/30"
+                      }`}
+                    >
+                      {isCurrentPlan
+                        ? "המסלול הנוכחי"
+                        : hasPlan
+                          ? "לשינוי המסלול באזור שלי"
+                          : "לאזור שלי"}
+                    </PlanLink>
+                  ) : priceId ? (
                     <div className="mt-8">
                       <PaddleCheckoutButton
                         priceId={priceId}

@@ -98,10 +98,16 @@ export function pickAccessSubscription(
 ): MirroredSubscription | null {
   if (subscriptions.length === 0) return null;
 
-  const granting = subscriptions.find((row) =>
+  // When an account somehow holds two subscriptions, the wider plan wins,
+  // so paying for the professional plan is never hidden by the basic one.
+  const granting = subscriptions.filter((row) =>
     subscriptionGrantsPaidAccess(row)
   );
-  if (granting) return granting;
+  if (granting.length) {
+    return (
+      granting.find((row) => isGuidePriceId(row.price_id)) ?? granting[0]
+    );
+  }
   const catalog = subscriptions.find((row) => isCatalogPriceId(row.price_id));
   if (catalog) return catalog;
   return subscriptions[0] ?? null;

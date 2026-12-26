@@ -1,6 +1,6 @@
-﻿"use client";
+"use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import Background from "@/components/Background";
@@ -12,14 +12,27 @@ import ReportPlanTools, {
   type PlanFeatures,
   type SavedReport,
 } from "@/components/ReportPlanTools";
+import { ReportSaveStatus, UnsavedDrafts } from "@/components/ReportSaveStatus";
 import {
   REPORT_ROWS,
   emptyReportForm,
-  mergeReportForm,
+  fillEmptyFields,
+  kindergartenKey,
   reportFileName,
   reportToForm,
+  sameReportForm,
   type ReportForm,
 } from "@/lib/report-form";
+import { ReportDoc, settleSaves, type SaveStatus } from "@/lib/report-doc";
+import { sendReport } from "@/lib/report-save-client";
+import {
+  listLocalDrafts,
+  purgeLocalDrafts,
+  removeLocalDraft,
+  writeLocalDraft,
+  type LocalDraft,
+} from "@/lib/local-drafts";
+import { registerUnsavedWork } from "@/lib/unsaved-work";
 import { buildReportPdf } from "@/lib/report-pdf";
 import {
   SHARE_FALLBACK_NOTE,
@@ -28,15 +41,13 @@ import {
   reportShareText,
   sharePreparedPdf,
 } from "@/lib/share-report";
+import { applyChanges, isBlankReport } from "@/lib/hili-changes";
 import {
-  HILI_APPLY_EVENT,
-  HILI_NEW_EVENT,
-  HILI_OPEN_EVENT,
-  clearStoredDraft,
-  consumeStartNewReport,
-  readStoredDraft,
-  writeStoredForm,
-  type HiliOpenDetail,
+  HILI_HANDOFF_EVENT,
+  publishLiveReport,
+  storeHandoff,
+  takeHandoff,
+  type HiliHandoff,
 } from "@/lib/hili-bridge";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
@@ -49,6 +60,24 @@ function emptyForm(): FormState {
     ...emptyReportForm(),
     reportDate: new Date().toLocaleDateString("he-IL"),
   };
+}
+
+function newSource() {
+  return { id: crypto.randomUUID(), isNew: true, updatedAt: null };
+}
+
+async function fetchReport(id: string): Promise<SavedReport | "missing" | "error"> {
+  try {
+    const res = await fetch(`/api/reports/${encodeURIComponent(id)}`, {
+      cache: "no-store",
+    });
+    if (res.status === 404) return "missing";
+    if (!res.ok) return "error";
+    const json = (await res.json()) as { report?: SavedReport };
+    return json.report ?? "error";
+  } catch {
+    return "error";
+  }
 }
 
 export default function ReportPage() {
@@ -73,31 +102,38 @@ function ReportPageInner() {
   const searchParams = useSearchParams();
   const openReportId = searchParams.get("id");
   const copyFromId = searchParams.get("from");
-  const [authed, setAuthed] = useState(false);
-  const [checking, setChecking] = useState(true);
+  const restoreId = searchParams.get("restore");
+  const [userId, setUserId] = useState<string | null>(null);
+  const [checking, setChecking] = useState(isSupabaseConfigured);
 
   useEffect(() => {
+    if (!isSupabaseConfigured) return;
     let cancelled = false;
+    const supabase = createClient();
 
-    async function check() {
-      if (isSupabaseConfigured) {
-        const supabase = createClient();
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-        if (!cancelled) {
-          setAuthed(Boolean(user));
-          setChecking(false);
-        }
-        return;
+    async function check(first: boolean) {
+      const {
+        data: { user },
+        error,
+      } = await supabase.auth.getUser();
+      if (cancelled) return;
+      // A lost connection is not a sign-out, so the open report stays.
+      if (first || user || error?.name === "AuthSessionMissingError") {
+        setUserId(user?.id ?? null);
       }
-
-      if (!cancelled) setChecking(false);
+      setChecking(false);
     }
 
-    check();
+    check(true).catch(() => {
+      if (!cancelled) setChecking(false);
+    });
+    const onVisible = () => {
+      if (document.visibilityState === "visible") check(false).catch(() => {});
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
 
@@ -119,8 +155,15 @@ function ReportPageInner() {
           <p role="status" className="mx-auto max-w-md px-5 py-20 text-center text-sm text-slate-700">
             טעינת אזור הדוח…
           </p>
-        ) : authed ? (
-          <ReportForm openReportId={openReportId} copyFromId={copyFromId} />
+        ) : userId ? (
+          // Another user or another report always starts from a clean form.
+          <ReportForm
+            key={[userId, openReportId, copyFromId, restoreId].join("|")}
+            userId={userId}
+            openReportId={openReportId}
+            copyFromId={copyFromId}
+            restoreId={restoreId}
+          />
         ) : isSupabaseConfigured ? (
           <RedirectToLogin />
         ) : (
@@ -146,26 +189,38 @@ function RedirectToLogin() {
   );
 }
 
+type SaveView = { status: SaveStatus; message: string; missing: boolean };
+const IDLE_SAVE: SaveView = { status: "idle", message: "", missing: false };
+
 function ReportForm({
+  userId,
   openReportId,
   copyFromId,
+  restoreId,
 }: {
+  userId: string;
   openReportId: string | null;
   copyFromId: string | null;
+  restoreId: string | null;
 }) {
+  const router = useRouter();
   const [form, setForm] = useState<FormState>(emptyForm);
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [delivered, setDelivered] = useState(false);
+  const [save, setSave] = useState<SaveView>(IDLE_SAVE);
   const [formError, setFormError] = useState("");
   const [shareNote, setShareNote] = useState("");
   const [showPreview, setShowPreview] = useState(false);
   const [features, setFeatures] = useState<PlanFeatures | null>(null);
+  const [planFailed, setPlanFailed] = useState(false);
   const [reports, setReports] = useState<SavedReport[]>([]);
   const [currentReportId, setCurrentReportId] = useState<string | null>(null);
   const [brandLogo, setBrandLogo] = useState<string | null>(null);
-  const [hydrated, setHydrated] = useState(!isSupabaseConfigured);
+  const [hydrated, setHydrated] = useState(false);
   const [sourceError, setSourceError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [undoForm, setUndoForm] = useState<FormState | null>(null);
+  const [drafts, setDrafts] = useState<LocalDraft[]>([]);
   const [startStep, setStartStep] = useState<"ask" | "pick" | "form">("form");
   const isNewReport = !openReportId && !copyFromId;
   const backHref = openReportId
@@ -176,8 +231,9 @@ function ReportForm({
   const backLabel = openReportId || copyFromId ? "חזרה לדוח" : "חזרה לאזור שלי";
   const reportRef = useRef<HTMLDivElement>(null);
   const formRef = useRef(form);
-  const currentReportIdRef = useRef(currentReportId);
-  const saveTimer = useRef<number | null>(null);
+  /** The open report. It owns the id, the version, and the save queue. */
+  const docRef = useRef<ReportDoc | null>(null);
+  const canSaveRef = useRef(false);
   const pdfTimer = useRef<number | null>(null);
   const preparedShareRef = useRef<{
     key: string;
@@ -185,205 +241,416 @@ function ReportForm({
     pdf: Awaited<ReturnType<typeof buildReportPdf>>;
   } | null>(null);
   const [shareNeedsTap, setShareNeedsTap] = useState(false);
-  formRef.current = form;
-  currentReportIdRef.current = currentReportId;
 
-  useEffect(() => {
-    if (!isSupabaseConfigured) return;
-    let cancelled = false;
+  /* ---------- Opening a report ---------- */
 
-    async function loadPlan() {
-      const planRes = await fetch("/api/account/plan");
-      if (!planRes.ok) {
-        if (!cancelled) setHydrated(true);
-        return;
-      }
-      const plan = (await planRes.json()) as PlanFeatures;
-      if (cancelled) return;
-      setFeatures(plan);
-      setBrandLogo(plan.brandLogo);
-      if (!plan.canSaveHistory) {
-        setHydrated(true);
-        return;
-      }
-      const reportsRes = await fetch("/api/reports");
-      const loaded = reportsRes.ok
-        ? (((await reportsRes.json()) as { reports?: SavedReport[] }).reports ?? [])
-        : [];
-      if (cancelled) return;
-      setReports(loaded);
-      const sourceId = openReportId || copyFromId;
-      if (!sourceId) {
-        if (!cancelled) {
-          const hasExistingKindergarten = loaded.some((report) =>
-            report.kindergarten_name.trim()
-          );
-          setStartStep(hasExistingKindergarten ? "ask" : "form");
-          if (consumeStartNewReport()) {
-            setForm({
-              ...emptyForm(),
-              reportDate: new Date().toLocaleDateString("he-IL"),
-            });
-            setCurrentReportId(null);
-            setStartStep("form");
-          }
-          const storedDraft = readStoredDraft();
-          if (storedDraft) {
-            setForm((current) => mergeReportForm(current, storedDraft));
-            setStartStep("form");
-            clearStoredDraft();
-          }
-          setHydrated(true);
+  function refreshDrafts() {
+    setDrafts(
+      listLocalDrafts(userId).filter(
+        (draft) => draft.docId !== docRef.current?.id && !isBlankReport(draft.form)
+      )
+    );
+  }
+
+  /**
+   * Show another report. The previous one keeps its own save queue, so its
+   * last text is still saved to its own id and never to this one.
+   */
+  function openDoc(
+    next: FormState,
+    source: { id: string; isNew: boolean; updatedAt: string | null },
+    edited = false
+  ) {
+    const previous = docRef.current;
+    const doc = new ReportDoc({
+      ...source,
+      canSave: canSaveRef.current,
+      send: (payload) => sendReport(payload, userId),
+      storeDraft: (owner, text) => {
+        if (!text) {
+          removeLocalDraft(userId, owner.id);
+          return;
         }
-        return;
-      }
-      const oneRes = await fetch(`/api/reports/${sourceId}`);
-      if (!oneRes.ok) {
-        if (!cancelled) {
-          setSourceError("לא ניתן לטעון את הדוח הקודם.");
-          setHydrated(true);
-        }
-        return;
-      }
-      const oneJson = (await oneRes.json()) as { report?: SavedReport };
-      if (!cancelled && oneJson.report) {
-        applyReport(oneJson.report, Boolean(copyFromId) && !openReportId);
-      } else if (!cancelled) {
-        setSourceError("לא ניתן לטעון את הדוח הקודם.");
-      }
-      if (!cancelled) setHydrated(true);
-    }
-
-    loadPlan().catch(() => {
-      /* keep the form usable even if history fails to load */
-      if (!cancelled) setHydrated(true);
+        writeLocalDraft({
+          userId,
+          docId: owner.id,
+          isNew: owner.isNew,
+          updatedAt: owner.updatedAt,
+          form: text,
+        });
+      },
+      onStatus: (owner) => {
+        if (docRef.current !== owner) return;
+        setSave({
+          status: owner.status,
+          message: owner.message,
+          missing: owner.missing,
+        });
+      },
+      onSaved: (owner, saved) => {
+        rememberSaved(owner, saved);
+        // After the first save, a refresh reopens this report instead of copying
+        // the previous one again or opening another blank report.
+        if (docRef.current !== owner) return;
+        const openId = new URLSearchParams(window.location.search).get("id");
+        if (openId === owner.id) return;
+        const url = `/report?id=${encodeURIComponent(owner.id)}`;
+        window.history.replaceState(window.history.state, "", url);
+      },
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [openReportId, copyFromId]);
-
-  useEffect(() => {
-    writeStoredForm(form);
-  }, [form]);
-
-  useEffect(() => {
-    function onApply(event: Event) {
-      const draft = (event as CustomEvent<ReportForm>).detail;
-      if (!draft) return;
-      setForm((current) => mergeReportForm(current, draft));
-      setStartStep("form");
-      clearStoredDraft();
-    }
-    function onNew() {
-      startNewKindergarten();
-    }
-    async function onOpen(event: Event) {
-      const detail = (event as CustomEvent<HiliOpenDetail>).detail;
-      if (!detail?.id) return;
-      const oneRes = await fetch(`/api/reports/${encodeURIComponent(detail.id)}`);
-      const oneJson = (await oneRes.json().catch(() => null)) as {
-        report?: SavedReport;
-      } | null;
-      if (!oneRes.ok || !oneJson?.report) {
-        setSourceError("לא ניתן לטעון את הדוח הקודם.");
-        return;
-      }
-      applyReport(oneJson.report, Boolean(detail.asCopy));
-      setStartStep("form");
-    }
-    window.addEventListener(HILI_APPLY_EVENT, onApply);
-    window.addEventListener(HILI_NEW_EVENT, onNew);
-    window.addEventListener(HILI_OPEN_EVENT, onOpen);
-    return () => {
-      window.removeEventListener(HILI_APPLY_EVENT, onApply);
-      window.removeEventListener(HILI_NEW_EVENT, onNew);
-      window.removeEventListener(HILI_OPEN_EVENT, onOpen);
-    };
-  }, []);
-
-  function set(name: string, value: string) {
-    setForm((f) => ({ ...f, [name]: value }));
+    docRef.current = doc;
+    formRef.current = next;
+    preparedShareRef.current = null;
+    setForm(next);
+    setCurrentReportId(doc.id);
+    setSave(IDLE_SAVE);
+    setStartStep("form");
+    setDelivered(false);
+    setShareNeedsTap(false);
+    setShareNote("");
+    setFormError("");
+    setSourceError("");
+    setNotice("");
+    setUndoForm(null);
+    if (edited) doc.edit(next);
+    (previous?.flush() ?? Promise.resolve())
+      .catch(() => {
+        /* the text stays in this browser and is offered below */
+      })
+      .finally(refreshDrafts);
   }
 
   function applyReport(report: SavedReport, asCopy = false) {
     const next = reportToForm(report);
     if (asCopy) next.reportDate = new Date().toLocaleDateString("he-IL");
+    openDoc(
+      next,
+      asCopy
+        ? newSource()
+        : { id: report.id, isNew: false, updatedAt: report.updated_at }
+    );
+  }
+
+  function restoreDraft(draft: LocalDraft) {
+    openDoc(
+      { ...emptyReportForm(), ...draft.form },
+      { id: draft.docId, isNew: draft.isNew, updatedAt: draft.updatedAt },
+      true
+    );
+    setNotice("שוחזר הטקסט האחרון שנכתב בדפדפן הזה.");
+  }
+
+  function deleteDraft(draft: LocalDraft) {
+    removeLocalDraft(userId, draft.docId);
+    refreshDrafts();
+  }
+
+  /** Keep the list on this screen current, without loading every report again. */
+  function rememberSaved(doc: ReportDoc, saved: FormState) {
+    const savedAt = doc.updatedAt ?? new Date().toISOString();
+    setReports((current) => {
+      const existing = current.find((report) => report.id === doc.id);
+      const item: SavedReport = {
+        id: doc.id,
+        kindergarten_name: saved.kindergartenName,
+        instructor_name: saved.instructorName,
+        report_date: saved.reportDate,
+        created_at: existing?.created_at ?? savedAt,
+        updated_at: savedAt,
+        data: saved,
+      };
+      return existing
+        ? current.map((report) => (report.id === doc.id ? item : report))
+        : [item, ...current];
+    });
+  }
+
+  async function runHandoff(handoff: HiliHandoff) {
+    if (handoff.kind === "new") {
+      openDoc(emptyForm(), newSource());
+      return;
+    }
+    if (handoff.kind === "open") {
+      const report = await fetchReport(handoff.id);
+      if (typeof report !== "string") {
+        applyReport(report, handoff.asCopy);
+        return;
+      }
+      if (!docRef.current) openDoc(emptyForm(), newSource());
+      setSourceError("לא ניתן לטעון את הדוח הקודם.");
+      return;
+    }
+    // Hili's changes go only to the report they were written for.
+    if (docRef.current?.id !== handoff.docId) {
+      const draft = listLocalDrafts(userId).find((item) => item.docId === handoff.docId);
+      const report =
+        draft || handoff.isNew || !canSaveRef.current
+          ? "missing"
+          : await fetchReport(handoff.docId);
+      if (draft) restoreDraft(draft);
+      else if (typeof report !== "string") applyReport(report);
+      else if (report === "missing") {
+        openDoc(emptyForm(), { id: handoff.docId, isNew: true, updatedAt: null });
+      } else {
+        storeHandoff(userId, handoff);
+        if (!docRef.current) openDoc(emptyForm(), newSource());
+        setSourceError("לא ניתן לטעון את הדוח שהטיוטה של הילי שייכת אליו. אפשר לרענן את העמוד ולנסות שוב.");
+        return;
+      }
+    }
+    updateForm(applyChanges(formRef.current, handoff.changes));
+    setStartStep("form");
+  }
+
+  /** Open the report from the address, together with text that was not saved. */
+  function openFromAddress(report: SavedReport) {
+    const draft = listLocalDrafts(userId).find((item) => item.docId === report.id);
+    if (draft && draft.updatedAt === report.updated_at) {
+      restoreDraft(draft);
+      return;
+    }
+    if (draft) {
+      // A newer version is stored. Offer the local text as a separate report.
+      writeLocalDraft({ ...draft, docId: crypto.randomUUID(), isNew: true, updatedAt: null });
+      removeLocalDraft(userId, draft.docId);
+    }
+    applyReport(report);
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      await settleSaves();
+      purgeLocalDrafts(userId);
+      const planRes = await fetch("/api/account/plan").catch(() => null);
+      if (cancelled) return;
+      if (!planRes?.ok) {
+        setPlanFailed(true);
+        openDoc(emptyForm(), newSource());
+        return;
+      }
+      const plan = (await planRes.json()) as PlanFeatures;
+      if (cancelled) return;
+      canSaveRef.current = plan.canSaveHistory;
+      setFeatures(plan);
+      setBrandLogo(plan.brandLogo);
+
+      let loaded: SavedReport[] = [];
+      if (plan.canSaveHistory) {
+        const reportsRes = await fetch("/api/reports", { cache: "no-store" }).catch(() => null);
+        if (reportsRes?.ok) {
+          loaded = ((await reportsRes.json()) as { reports?: SavedReport[] }).reports ?? [];
+        }
+        if (cancelled) return;
+        setReports(loaded);
+        // The last save of a closed page may have arrived without an answer.
+        for (const draft of listLocalDrafts(userId)) {
+          const stored = loaded.find((report) => report.id === draft.docId);
+          if (stored && sameReportForm(reportToForm(stored), draft.form)) {
+            removeLocalDraft(userId, draft.docId);
+          }
+        }
+      }
+
+      if (restoreId) {
+        const draft = listLocalDrafts(userId).find((item) => item.docId === restoreId);
+        const stored = loaded.find((report) => report.id === restoreId);
+        if (draft) return restoreDraft(draft);
+        if (stored) return applyReport(stored);
+      }
+
+      const handoff = takeHandoff(userId);
+      if (handoff) return runHandoff(handoff);
+
+      const sourceId = plan.canSaveHistory ? openReportId || copyFromId : null;
+      if (sourceId) {
+        const report = await fetchReport(sourceId);
+        if (cancelled) return;
+        if (typeof report === "string") {
+          openDoc(emptyForm(), newSource());
+          setSourceError("לא ניתן לטעון את הדוח הקודם. נפתח כאן דוח חדש וריק.");
+        } else if (openReportId) openFromAddress(report);
+        else applyReport(report, true);
+        return;
+      }
+
+      refreshDrafts();
+      if (loaded.some((report) => report.kindergarten_name.trim())) setStartStep("ask");
+      else openDoc(emptyForm(), newSource());
+    }
+
+    load()
+      .catch(() => {
+        // Keep the form usable even if something failed to load.
+        if (!cancelled && !docRef.current) openDoc(emptyForm(), newSource());
+      })
+      .finally(() => {
+        if (!cancelled) setHydrated(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // The component is mounted again for every user and every address.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* ---------- Links with the rest of the site ---------- */
+
+  useEffect(() => {
+    publishLiveReport(
+      hydrated && startStep === "form" && currentReportId
+        ? { docId: currentReportId, form }
+        : null
+    );
+  }, [form, hydrated, startStep, currentReportId]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const onHandoff = () => {
+      const handoff = takeHandoff(userId);
+      if (handoff) void runHandoff(handoff);
+    };
+    window.addEventListener(HILI_HANDOFF_EVENT, onHandoff);
+    // Hili may have answered while the screen was still loading.
+    onHandoff();
+    return () => window.removeEventListener(HILI_HANDOFF_EVENT, onHandoff);
+    // runHandoff reads refs, so it always works on the open report.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, userId]);
+
+  useEffect(() => {
+    const flushQuietly = () => {
+      docRef.current?.flush().catch(() => {
+        /* the status already shows the problem */
+      });
+    };
+    const onHidden = () => {
+      if (document.visibilityState === "hidden") flushQuietly();
+    };
+    window.addEventListener("pagehide", flushQuietly);
+    window.addEventListener("online", flushQuietly);
+    document.addEventListener("visibilitychange", onHidden);
+    const unregister = registerUnsavedWork({
+      isActive: () => docRef.current !== null,
+      flush: async () => {
+        await docRef.current?.flush();
+        return !docRef.current?.dirty;
+      },
+      survivesReload: () => {
+        const doc = docRef.current;
+        return (
+          !doc?.dirty || listLocalDrafts(userId).some((draft) => draft.docId === doc.id)
+        );
+      },
+      discard: () => docRef.current?.discard(),
+      resumeUrl: () => {
+        const doc = docRef.current;
+        if (!doc) return null;
+        if (doc.dirty) return `/report?restore=${encodeURIComponent(doc.id)}`;
+        return doc.isNew ? "/report" : `/report?id=${encodeURIComponent(doc.id)}`;
+      },
+    });
+    return () => {
+      window.removeEventListener("pagehide", flushQuietly);
+      window.removeEventListener("online", flushQuietly);
+      document.removeEventListener("visibilitychange", onHidden);
+      unregister();
+      publishLiveReport(null);
+      const doc = docRef.current;
+      if (doc?.canSave && doc.dirty) {
+        doc
+          .flush()
+          .then(() => router.refresh())
+          .catch(() => {
+            /* the text stays in this browser */
+          });
+      }
+    };
+  }, [router, userId]);
+
+  /* ---------- Editing ---------- */
+
+  function updateForm(next: FormState) {
+    formRef.current = next;
     setForm(next);
-    setCurrentReportId(asCopy ? null : report.id);
+    setUndoForm(null);
+    setDelivered(false);
+    docRef.current?.edit(next);
+  }
+
+  function set(name: string, value: string) {
+    updateForm({ ...formRef.current, [name]: value });
   }
 
   const existingKindergartens = (() => {
     const seen = new Map<string, SavedReport>();
     for (const report of reports) {
-      const name = report.kindergarten_name.trim();
-      if (!name) continue;
-      const key = name.toLowerCase();
-      if (!seen.has(key)) seen.set(key, report);
+      const key = kindergartenKey(report.kindergarten_name);
+      if (key && !seen.has(key)) seen.set(key, report);
     }
     return [...seen.values()];
   })();
 
   function startNewKindergarten() {
-    setForm({
-      ...emptyForm(),
-      reportDate: new Date().toLocaleDateString("he-IL"),
-    });
-    setCurrentReportId(null);
-    setStartStep("form");
+    openDoc(emptyForm(), newSource());
   }
 
   function startExistingKindergarten(report: SavedReport) {
     applyReport(report, true);
-    setStartStep("form");
   }
 
-  async function refreshReports() {
-    const reportsRes = await fetch("/api/reports");
-    if (!reportsRes.ok) return;
-    const json = (await reportsRes.json()) as { reports?: SavedReport[] };
-    setReports(json.reports ?? []);
+  function continueLastVisit(report: SavedReport) {
+    const before = formRef.current;
+    updateForm(fillEmptyFields(before, reportToForm(report)));
+    setUndoForm(before);
+    setNotice(
+      `השדות הריקים מולאו מהביקור הקודם במעון${report.report_date ? `, ${report.report_date}` : ""}. מה שכבר נכתב לא השתנה.`
+    );
   }
 
-  async function saveReport() {
-    if (!features?.canSaveHistory) return;
-    const data = formRef.current;
-    if (!data.kindergartenName.trim()) return;
-    setSaving(true);
-    try {
-      const res = await fetch("/api/reports", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: currentReportIdRef.current, data }),
-      });
-      const json = (await res.json()) as { id?: string; error?: string };
-      if (!res.ok) throw new Error(json.error || "שמירת הדוח נכשלה");
-      if (json.id) {
-        currentReportIdRef.current = json.id;
-        setCurrentReportId(json.id);
-      }
-      setSaved(true);
-      await refreshReports();
-    } finally {
-      setSaving(false);
+  /* ---------- Two versions of the same report ---------- */
+
+  async function loadLatestVersion() {
+    const doc = docRef.current;
+    if (!doc) return;
+    const report = await fetchReport(doc.id);
+    if (typeof report === "string") {
+      setSourceError("לא ניתן לטעון את הגרסה העדכנית כרגע. אפשר לנסות שוב.");
+      return;
     }
+    doc.discard();
+    applyReport(report);
   }
 
-  useEffect(() => {
-    if (!features?.canSaveHistory || !hydrated) return;
-    if (!form.kindergartenName.trim()) return;
-    if (saveTimer.current) window.clearTimeout(saveTimer.current);
-    saveTimer.current = window.setTimeout(() => {
-      saveReport().catch((error: Error) => {
-        setFormError(error.message || "שמירת הדוח נכשלה");
-      });
-    }, 1200);
-    return () => {
-      if (saveTimer.current) window.clearTimeout(saveTimer.current);
-    };
-    // saveReport uses refs so the latest form is stored.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form, features?.canSaveHistory, hydrated]);
+  function saveAsSeparateReport() {
+    docRef.current?.discard();
+    openDoc(formRef.current, newSource(), true);
+    setNotice("הטקסט נשמר כדוח נפרד.");
+  }
+
+  async function leave(event: MouseEvent<HTMLAnchorElement>) {
+    const doc = docRef.current;
+    if (!doc?.canSave || !doc.dirty) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault();
+    await saveBeforeExport();
+    router.push(backHref);
+  }
+
+  /* ---------- PDF, sharing, and printing ---------- */
+
+  /** Try to save first. A failed save never blocks the PDF itself. */
+  async function saveBeforeExport() {
+    const doc = docRef.current;
+    if (!doc?.canSave) return;
+    await Promise.race([
+      doc.save(formRef.current).catch(() => {
+        /* the status line shows that the report was not saved */
+      }),
+      new Promise((resolve) => setTimeout(resolve, 6000)),
+    ]);
+  }
 
   useEffect(() => {
     if (!hydrated || startStep !== "form") return;
@@ -438,10 +705,9 @@ function ReportForm({
     }
     setShareNeedsTap(false);
     if (result === "fallback") setShareNote(SHARE_FALLBACK_NOTE);
-    if (result === "shared" && features?.canSaveHistory) {
-      saveReport().catch((error: Error) => {
-        setFormError(error.message || "שמירת הדוח נכשלה");
-      });
+    if (result === "shared" || result === "fallback") {
+      docRef.current?.markDelivered();
+      void saveBeforeExport();
     }
   }
 
@@ -462,15 +728,24 @@ function ReportForm({
     if (missingRequired(true)) return;
     setBusy(true);
     try {
-      if (features?.canSaveHistory) await saveReport();
+      await saveBeforeExport();
       const pdf = await buildPdf();
       pdf.save(fileName());
-      if (!features?.canSaveHistory) setSaved(true);
+      docRef.current?.markDelivered();
+      setDelivered(true);
     } catch (e) {
       setFormError("אירעה שגיאה ביצירת ה‑PDF: " + (e as Error).message);
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handlePrint() {
+    if (missingRequired(true)) return;
+    setBusy(true);
+    await saveBeforeExport();
+    setBusy(false);
+    window.print();
   }
 
   function handleShare() {
@@ -502,6 +777,7 @@ function ReportForm({
         <p className="mb-4">
           <Link
             href={backHref}
+            onClick={leave}
             className="inline-flex rounded-full border border-violet-200 bg-white/80 px-4 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50"
           >
             {backLabel}
@@ -520,11 +796,13 @@ function ReportForm({
         <p className="mb-4">
           <Link
             href={backHref}
+            onClick={leave}
             className="inline-flex rounded-full border border-violet-200 bg-white/80 px-4 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50"
           >
             {backLabel}
           </Link>
         </p>
+        <UnsavedDrafts drafts={drafts} onRestore={restoreDraft} onDelete={deleteDraft} />
         <div className="rounded-[2rem] border border-white/80 bg-white/85 p-6 shadow-2xl shadow-violet-900/10 backdrop-blur sm:p-8">
           {startStep === "ask" ? (
             <>
@@ -598,11 +876,13 @@ function ReportForm({
       <p className="mb-4">
         <Link
           href={backHref}
+          onClick={leave}
           className="inline-flex rounded-full border border-violet-200 bg-white/80 px-4 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50"
         >
           {backLabel}
         </Link>
       </p>
+      <UnsavedDrafts drafts={drafts} onRestore={restoreDraft} onDelete={deleteDraft} />
       <div className="rounded-[2rem] border border-white/80 bg-white/85 p-6 shadow-2xl shadow-violet-900/10 backdrop-blur sm:p-8">
         <h1 className="text-2xl font-extrabold text-slate-900">
           דוח הדרכה במעון
@@ -616,14 +896,36 @@ function ReportForm({
             נפתח דוח שמור לעריכה. השינויים נשמרים אוטומטית, ואחר כך אפשר להוריד PDF או להדפיס.
           </p>
         ) : null}
-        {copyFromId && !openReportId ? (
+        {copyFromId && !openReportId && !sourceError ? (
           <p className="mt-4 rounded-xl bg-violet-50 px-4 py-3 text-sm font-semibold text-violet-950">
-            הטופס מולא לפי הדוח הקודם, כולל הפרטים, שמות הצוות וההערות לביקור הבא. אפשר לערוך את מה שהשתנה, וההעתק נשמר כדוח חדש.
+            הטופס מולא לפי הדוח הקודם, כולל הפרטים, שמות הצוות וההערות לביקור הבא. אפשר לערוך את מה שהשתנה, וההעתק נשמר כדוח חדש אחרי השינוי הראשון.
           </p>
         ) : null}
         {sourceError ? (
           <p role="alert" className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">
             {sourceError}
+          </p>
+        ) : null}
+        {planFailed ? (
+          <p role="alert" className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">
+            לא הצלחנו לטעון את פרטי המסלול, ולכן הדוח לא נשמר כרגע באתר. אפשר להמשיך לכתוב. הטקסט נשמר בדפדפן הזה, ואחרי רענון העמוד אפשר לשחזר אותו.
+          </p>
+        ) : null}
+        {notice ? (
+          <p role="status" className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">
+            {notice}{" "}
+            {undoForm ? (
+              <button
+                type="button"
+                onClick={() => {
+                  updateForm(undoForm);
+                  setNotice("המילוי בוטל.");
+                }}
+                className="font-bold underline underline-offset-2"
+              >
+                ביטול המילוי
+              </button>
+            ) : null}
           </p>
         ) : null}
         {features?.canSaveHistory ? (
@@ -639,9 +941,7 @@ function ReportForm({
               brandLogo={brandLogo}
               kindergartenName={form.kindergartenName}
               currentReportId={currentReportId}
-              onContinueLastVisit={() => {
-                if (reports[0]) applyReport(reports[0], true);
-              }}
+              onContinueLastVisit={continueLastVisit}
             />
           </div>
         ) : null}
@@ -787,18 +1087,7 @@ function ReportForm({
           </button>
           <button
             type="button"
-            onClick={async () => {
-              if (missingRequired(true)) return;
-              setBusy(true);
-              try {
-                if (features?.canSaveHistory) await saveReport();
-                window.print();
-              } catch (e) {
-                setFormError((e as Error).message);
-              } finally {
-                setBusy(false);
-              }
-            }}
+            onClick={handlePrint}
             disabled={busy}
             className="flex-1 rounded-xl border border-violet-300 bg-white px-5 py-3.5 text-base font-bold text-violet-800 transition-colors hover:bg-violet-50 disabled:opacity-60"
           >
@@ -823,14 +1112,20 @@ function ReportForm({
           </p>
         )}
         {features?.canSaveHistory ? (
-          <p role="status" className="mt-4 text-center text-sm font-semibold text-slate-700">
-            {saving
-              ? "שמירה"
-              : saved
-                ? "הדוח נשמר באתר, ואפשר לחזור אליו בעמוד הדוחות שלי"
-                : "אחרי מילוי שם המעון הדוח נשמר אוטומטית באתר"}
-          </p>
-        ) : saved ? (
+          <ReportSaveStatus
+            status={save.status}
+            message={save.message}
+            missing={save.missing}
+            hasName={Boolean(form.kindergartenName.trim())}
+            onRetry={() => {
+              docRef.current?.flush().catch(() => {
+                /* the status shows the result */
+              });
+            }}
+            onLoadLatest={() => void loadLatestVersion()}
+            onSaveSeparately={saveAsSeparateReport}
+          />
+        ) : delivered ? (
           <p role="status" className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-center text-sm font-semibold text-emerald-800">
             הדוח הופק והורד בהצלחה
           </p>
@@ -838,6 +1133,7 @@ function ReportForm({
         <p className="mt-8">
           <Link
             href={backHref}
+            onClick={leave}
             className="text-sm font-semibold text-violet-800 underline-offset-2 hover:underline"
           >
             {backLabel}

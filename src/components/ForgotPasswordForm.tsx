@@ -32,9 +32,16 @@ export default function ForgotPasswordForm() {
         redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
       });
       if (error) throw error;
-      setInfo("אם החשבון קיים, יישלח קישור לאיפוס הסיסמה לכתובת האימייל.");
+      setInfo(
+        "אם החשבון קיים, יישלח לאימייל קישור לבחירת סיסמה חדשה. הקישור עובד פעם אחת בלבד."
+      );
     } catch (err) {
-      setError((err as Error).message || "אירעה שגיאה. אפשר לנסות שוב.");
+      const message = ((err as Error).message || "").toLowerCase();
+      setError(
+        message.includes("rate limit") || message.includes("for security")
+          ? "נשלחו יותר מדי בקשות. אפשר לנסות שוב בעוד כמה דקות."
+          : "לא הצלחנו לשלוח את הקישור כרגע. אפשר לנסות שוב."
+      );
     } finally {
       setBusy(false);
     }

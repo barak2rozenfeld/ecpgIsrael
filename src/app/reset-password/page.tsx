@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "סיסמה חדשה" };
 
 export default async function ResetPasswordPage() {
   const user = await getUser();
-  if (!user) redirect("/forgot-password");
+  if (!user) redirect("/forgot-password?reason=expired");
 
   return (
     <>

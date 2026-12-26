@@ -11,6 +11,8 @@ export type AccountBilling = {
   email: string;
   customerId: string | null;
   subscription: MirroredSubscription | null;
+  /** Every subscription that still gives access. Usually there is one. */
+  activeSubscriptions: MirroredSubscription[];
   hasPaidAccess: boolean;
 };
 
@@ -53,6 +55,7 @@ export async function getAccountBilling(): Promise<AccountBilling | null> {
       email: user.email,
       customerId,
       subscription: null,
+      activeSubscriptions: [],
       hasPaidAccess: false,
     };
   }
@@ -73,6 +76,9 @@ export async function getAccountBilling(): Promise<AccountBilling | null> {
     email: user.email,
     customerId,
     subscription,
+    activeSubscriptions: subscriptions.filter((row) =>
+      subscriptionGrantsPaidAccess(row)
+    ),
     hasPaidAccess: subscriptionGrantsPaidAccess(subscription),
   };
 }

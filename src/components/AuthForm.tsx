@@ -1,24 +1,37 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { safeNextPath } from "@/lib/after-login";
 import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, passwordIssue } from "@/lib/password";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import ResendConfirmation from "@/components/ResendConfirmation";
 
 type Mode = "login" | "signup";
 
 const inputCls =
   "w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition-colors focus:border-violet-700 focus:ring-4 focus:ring-violet-200";
 
+/** The email of the payment that was made in this browser, if any. */
+function readPaidEmail() {
+  try {
+    return sessionStorage.getItem("dh-paid-email") ?? "";
+  } catch {
+    return "";
+  }
+}
+
 export default function AuthForm({
   mode,
   notice,
+  linkProblem,
 }: {
   mode: Mode;
   notice?: string;
+  /** The email link failed, so a new confirmation may be needed. */
+  linkProblem?: string | null;
 }) {
   const router = useRouter();
   const formId = useId();
@@ -32,6 +45,7 @@ export default function AuthForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
+  const [unconfirmed, setUnconfirmed] = useState(false);
 
   const isSignup = mode === "signup";
   const nameId = `${formId}-name`;
@@ -43,6 +57,15 @@ export default function AuthForm({
   const marketingId = `${formId}-marketing`;
   const errorId = `${formId}-error`;
   const infoId = `${formId}-info`;
+
+  useEffect(() => {
+    // Prefill the email that paid. It is removed when the tab closes.
+    const timer = window.setTimeout(() => {
+      const paidEmail = readPaidEmail();
+      if (paidEmail) setEmail((current) => current || paidEmail);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -104,7 +127,11 @@ export default function AuthForm({
           email: email.trim(),
           password,
         });
-        if (error) throw error;
+        if (error) {
+          setUnconfirmed(error.message.toLowerCase().includes("not confirmed"));
+          throw error;
+        }
+        setUnconfirmed(false);
         const next = new URLSearchParams(window.location.search).get("next");
         router.push(safeNextPath(next));
         router.refresh();
@@ -333,6 +360,7 @@ export default function AuthForm({
               {info}
             </p>
           )}
+          {unconfirmed || linkProblem ? <ResendConfirmation email={email} /> : null}
 
           <button
             type="submit"

@@ -10,6 +10,7 @@ import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
 import OrgInviteBanner from "@/components/OrgInviteBanner";
 import SandboxBanner from "@/components/SandboxBanner";
+import SignOutButton from "@/components/SignOutButton";
 import { getAdminUser } from "@/lib/admin";
 import { pendingInviteForEmail } from "@/lib/org";
 import { getAccountBilling } from "@/lib/paddle-portal";
@@ -179,12 +180,21 @@ export default async function SignedInHomePage({
                 <p className="mt-2 text-sm text-slate-700">
                   שמירה אוטומטית והדוחות שלי כלולים במסלול מקצועי ובמסלול ארגוני.
                 </p>
-                <Link
-                  href="/prices"
-                  className="mt-4 inline-flex text-sm font-semibold text-violet-800 underline-offset-2 hover:underline"
-                >
-                  למעבר למסלול מקצועי
-                </Link>
+                {canChangePlan && features.plan === "basic" ? (
+                  <div className="mt-4">
+                    <ChangePlanButtons currentPlan="basic" />
+                    <p className="mt-2 text-sm text-slate-600">
+                      השדרוג מחליף את המנוי הקיים. לא נפתח מנוי נוסף.
+                    </p>
+                  </div>
+                ) : (
+                  <Link
+                    href="#subscription"
+                    className="mt-4 inline-flex text-sm font-semibold text-violet-800 underline-offset-2 hover:underline"
+                  >
+                    לפרטי המנוי
+                  </Link>
+                )}
               </div>
             )}
           </div>
@@ -198,7 +208,7 @@ export default async function SignedInHomePage({
             initialPhone={profile?.phone?.trim() ?? ""}
           />
 
-          <section className="mt-10 border-t border-violet-100 pt-8">
+          <section id="subscription" className="mt-10 scroll-mt-24 border-t border-violet-100 pt-8">
             <h2 className="text-2xl font-extrabold text-slate-900">מנוי ותשלום</h2>
             <dl className="mt-6 grid gap-4 sm:grid-cols-3">
               <div className="rounded-2xl bg-violet-50 px-4 py-3">
@@ -314,14 +324,7 @@ export default async function SignedInHomePage({
                   ניהול האתר
                 </Link>
               ) : null}
-              <form action="/auth/signout" method="post">
-                <button
-                  type="submit"
-                  className="rounded-full border border-violet-200 bg-white px-6 py-3 text-base font-semibold text-violet-800"
-                >
-                  יציאה
-                </button>
-              </form>
+              <SignOutButton className="rounded-full border border-violet-200 bg-white px-6 py-3 text-base font-semibold text-violet-800" />
               {!admin ? <DeleteAccountButton /> : null}
             </div>
             <p className="mt-6 text-sm text-slate-600">

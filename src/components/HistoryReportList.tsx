@@ -78,6 +78,8 @@ export default function HistoryReportList({
   }, [reports, query, kindergarten, instructor, dateFrom, dateTo]);
 
   async function downloadPdf(report: SavedReport) {
+    // All rows share one hidden document, so only one file is prepared at a time.
+    if (pdfBusyId) return;
     setError("");
     setPdfBusyId(report.id);
     const form = reportToForm(report);
@@ -251,7 +253,7 @@ export default function HistoryReportList({
                 <button
                   type="button"
                   onClick={() => downloadPdf(report)}
-                  disabled={pdfBusyId === report.id}
+                  disabled={pdfBusyId !== null}
                   className="rounded-full border border-violet-200 bg-white px-4 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50 disabled:opacity-60"
                 >
                   {pdfBusyId === report.id ? "הכנה" : "הורדת PDF"}

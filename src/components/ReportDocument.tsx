@@ -9,7 +9,9 @@ const ReportDocument = forwardRef<
     border: "1px solid #cbd5e1",
     padding: "10px",
     whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
     fontSize: "12px",
+    lineHeight: 1.6,
     color: "#1f2937",
     verticalAlign: "top",
   };
@@ -78,10 +80,17 @@ const ReportDocument = forwardRef<
       <table
         style={{
           width: "100%",
+          tableLayout: "fixed",
           borderCollapse: "collapse",
           marginTop: "10px",
         }}
       >
+        <colgroup>
+          <col style={{ width: "19%" }} />
+          <col style={{ width: "27%" }} />
+          <col style={{ width: "27%" }} />
+          <col style={{ width: "27%" }} />
+        </colgroup>
         <thead>
           <tr style={{ background: "#6d28d9" }}>
             <th style={th}>כיתות / סוג ההדרכה</th>
@@ -143,6 +152,7 @@ const ReportDocument = forwardRef<
               fontSize: "13px",
               lineHeight: 1.8,
               whiteSpace: "pre-wrap",
+              overflowWrap: "anywhere",
               color: "#451a03",
             }}
           >
@@ -169,7 +179,7 @@ const ReportDocument = forwardRef<
 
 function LineItem({ label, value }: { label: string; value: string }) {
   return (
-    <div style={{ margin: "8px 0" }}>
+    <div style={{ margin: "8px 0", overflowWrap: "anywhere" }}>
       <strong style={{ color: "#5b21b6" }}>{label}:</strong> {value}
     </div>
   );

@@ -156,6 +156,12 @@ body {
   animation-delay: 0.3s;
 }
 
+/* html2canvas measures the text baseline with this 1px image. Tailwind makes
+   images block-level, which pushes all the text in the PDF down. */
+body > div > img[src^="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"] {
+  display: inline;
+}
+
 /* Thin, friendly scrollbar */
 ::-webkit-scrollbar {
   width: 10px;

@@ -67,6 +67,36 @@ export function mergeReportForm(current: ReportForm, incoming: ReportForm): Repo
   return next;
 }
 
+/** Same text in every field. Missing and empty fields are equal. */
+export function sameReportForm(a: ReportForm, b: ReportForm) {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...keys].every((key) => (a[key] ?? "") === (b[key] ?? ""));
+}
+
+/** Copy previous values into empty fields only. Text that was typed stays. */
+export function fillEmptyFields(form: ReportForm, previous: ReportForm): ReportForm {
+  const next = { ...form };
+  for (const [key, value] of Object.entries(previous)) {
+    if (key === "reportDate") continue;
+    if (!next[key]?.trim() && value.trim()) next[key] = value;
+  }
+  return next;
+}
+
+export function kindergartenKey(name: string) {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[״"'`׳]/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/^מעון /, "");
+}
+
+export function sameKindergarten(a: string, b: string) {
+  const key = kindergartenKey(a);
+  return Boolean(key) && key === kindergartenKey(b);
+}
+
 export function reportToForm(report: {
   kindergarten_name?: string | null;
   instructor_name?: string | null;

@@ -1,4 +1,10 @@
-import { emptyReportForm, mergeReportForm, type ReportForm } from "@/lib/report-form";
+import {
+  HILI_MAX_MESSAGE_CHARS,
+  changesFromDraft,
+  readChanges,
+  type HiliChange,
+} from "@/lib/hili-changes";
+import { emptyReportForm, type ReportForm } from "@/lib/report-form";
 import {
   parseReportAction,
   type HiliReportAction,
@@ -11,8 +17,10 @@ export const HILI_OFF_TOPIC_REPLY =
 
 export const HILI_MAX_AUDIO_SECONDS = 8 * 60;
 export const HILI_MAX_AUDIO_BYTES = 12 * 1024 * 1024;
-export const HILI_MAX_MESSAGE_CHARS = 4000;
-export const HILI_MAX_MESSAGES = 24;
+export { HILI_MAX_MESSAGE_CHARS };
+/** Older messages are left out of the request, and never block the chat. */
+export const HILI_MAX_CONTEXT_MESSAGES = 16;
+export const HILI_MAX_CONTEXT_CHARS = 24000;
 
 const ALLOWED_AUDIO_TYPES = new Set([
   "audio/webm",
@@ -33,7 +41,7 @@ export type HiliMessage = {
 export type HiliDraftResult = {
   reply: string;
   offTopic: boolean;
-  draft: ReportForm;
+  changes: HiliChange[];
   missing: string[];
   readyForForm: boolean;
   action: HiliReportAction;
@@ -167,13 +175,9 @@ export function sanitizeDraft(input: unknown): ReportForm {
   const next = { ...empty };
   for (const key of Object.keys(empty)) {
     const value = (input as Record<string, unknown>)[key];
-    if (typeof value === "string") next[key] = value.slice(0, 4000);
+    if (typeof value === "string") next[key] = value.slice(0, 8000);
   }
   return next;
-}
-
-export function mergeDraft(current: ReportForm, incoming: ReportForm) {
-  return mergeReportForm(current, incoming);
 }
 
 export function isAllowedAudioType(type: string) {
@@ -211,7 +215,7 @@ const SYSTEM_PROMPT = `את הילי, עוזרת אישית למילוי דוח 
 כללים:
 - עברית תקנית, פנייה למדריכות ולמדריכים, בלי מקף גדול.
 - מסיקים שיוך לשדות מתוך דיבור טבעי. לא מחכים לניסוח רשמי של שם השדה.
-- ממלאים בבת אחת את כל השדות שאפשר להסיק מההודעה ומהשיחה עד עכשיו.
+- ממלאים בבת אחת את כל השדות שאפשר להסיק מההודעה האחרונה. מה שכבר נמצא בטופס לא מחזירים שוב.
 - אם נאמר תוכן בלי שם השדה, משייכים אותו לפי ההקשר: כיתה, סוג הדרכה, צוות, או הערות.
 - "תוך כדי", "בזמן העבודה", "ליד הצוות" שייכים להדרכה תוך כדי עבודה.
 - "שיחה", "רפלקציה", "ישבנו לדבר", "סיכום" שייכים להדרכה רפלקטיבית.
@@ -226,6 +230,7 @@ const SYSTEM_PROMPT = `את הילי, עוזרת אישית למילוי דוח 
 - מסיקים את כל המלל של ההודעה, גם אם הוא נאמר ברצף חופשי, ומשייכים כל חלק לשדה המתאים.
 - אם נאמר שם מעון, בודקים ברשימת המעונות השמורים אם זה מעון קיים בחשבון או מעון חדש.
 - אם המעון קיים, מציינים זאת בתשובה, וממלאים סמל, רשות ושמות צוות מהביקור הקודם רק אם הם נמסרו ברשימה או בטיוטה, ורק אם לא נאמר אחרת.
+- מעון נחשב קיים רק אם השם זהה. שם דומה, כמו "הדקל" ו"הדקל 2", הוא מעון אחר.
 - אם המעון לא מופיע ברשימה, מציינים שזה מעון חדש בחשבון, ומשאירים סמל, רשות וצוות ריקים אלא אם נאמרו.
 - לא פותחים דוח שמור רק כי שם המעון כבר קיים. פותחים דוח רק אם ביקשו לפתוח, לחפש, או להמשיך מביקור קודם.
 - אין ייעוץ משפטי, רפואי או התפתחותי מעבר למה שנאמר.
@@ -254,7 +259,10 @@ notes.
 {
   "reply": "תשובה קצרה בעברית",
   "offTopic": false,
-  "draft": { "kindergartenName": "" },
+  "changes": [
+    { "field": "kindergartenName", "mode": "append", "text": "הדקל" },
+    { "field": "infantsReflective", "mode": "append", "text": "נערכה שיחה על זמן הארוחה." }
+  ],
   "missing": ["שם המעון"],
   "readyForForm": false,
   "action": "fill",
@@ -263,14 +271,23 @@ notes.
   "asCopy": false
 }
 
-draft כולל את כל השדות שאפשר למלא עכשיו, כולל שדות שכבר היו בטיוטה.
+changes כולל רק את מה שצריך להוסיף או לשנות עכשיו, לפי ההודעה האחרונה. לא מחזירים שדה שלא השתנה.
+הטופס הנוכחי הוא מקור האמת. אם הטקסט בטופס שונה ממה שנכתב קודם בשיחה, הוא תוקן ידנית, ואסור להחזיר את הנוסח הישן.
+mode הוא אחד מ:
+append: הוספת הטקסט החדש לשדה, בלי לחזור על מה שכבר כתוב בו. זו ברירת המחדל.
+replace: החלפת כל השדה, רק אם ביקשו במפורש לתקן או לשנות. text כולל את כל הנוסח המלא אחרי התיקון.
+clear: ריקון השדה, רק אם ביקשו במפורש למחוק.
 readyForForm יהיה true כשיש שם מעון, ויש תוכן ביקור או שם ממלא הדוח, ואפשר לעבור לטופס לבדיקה.
 action הוא אחד מ: fill, search, open, new, continue.`;
 
-function parseModelJson(text: string): HiliDraftResult {
-  const empty = emptyReportForm();
+function parseModelJson(
+  text: string,
+  draft: ReportForm,
+  userMessage: string
+): HiliDraftResult {
   try {
-    const parsed = JSON.parse(text) as Partial<HiliDraftResult> & {
+    const parsed = JSON.parse(text) as Partial<Omit<HiliDraftResult, "changes">> & {
+      changes?: unknown;
       draft?: unknown;
     };
     const offTopic = Boolean(parsed.offTopic);
@@ -279,7 +296,11 @@ function parseModelJson(text: string): HiliDraftResult {
         ? HILI_OFF_TOPIC_REPLY
         : String(parsed.reply ?? "").trim() || "אפשר להמשיך ולתאר את הביקור.",
       offTopic,
-      draft: offTopic ? empty : sanitizeDraft(parsed.draft),
+      changes: offTopic
+        ? []
+        : Array.isArray(parsed.changes)
+          ? readChanges(draft, parsed.changes, userMessage)
+          : changesFromDraft(draft, parsed.draft, userMessage),
       missing: Array.isArray(parsed.missing)
         ? parsed.missing.filter((item) => typeof item === "string").slice(0, 8)
         : [],
@@ -295,7 +316,7 @@ function parseModelJson(text: string): HiliDraftResult {
     return {
       reply: "לא הצלחתי לקרוא את התשובה. אפשר לנסות שוב, או לחזור לטופס הידני.",
       offTopic: false,
-      draft: empty,
+      changes: [],
       missing: [],
       readyForForm: false,
       action: "fill",
@@ -310,36 +331,13 @@ export function israelToday(now = new Date()) {
   return now.toLocaleDateString("he-IL", { timeZone: "Asia/Jerusalem" });
 }
 
-export function draftHasVisitContent(draft: ReportForm) {
-  return Object.entries(draft).some(
-    ([key, value]) =>
-      key !== "kindergartenName" &&
-      key !== "instructorName" &&
-      typeof value === "string" &&
-      value.trim()
-  );
-}
-
-export function applyHiliDraftDefaults(
-  draft: ReportForm,
-  defaults: { instructorName?: string; today?: string; fillToday?: boolean }
-) {
-  const next = { ...draft };
-  if (!next.instructorName.trim() && defaults.instructorName?.trim()) {
-    next.instructorName = defaults.instructorName.trim();
-  }
-  if (defaults.fillToday && !next.reportDate.trim() && defaults.today?.trim()) {
-    next.reportDate = defaults.today.trim();
-  }
-  return next;
-}
-
 export async function askHili(options: {
   messages: HiliMessage[];
   draft: ReportForm;
   reports: HiliReportCard[];
   instructorName?: string;
   today?: string;
+  timeoutMs?: number;
 }) {
   const headers = {
     ...openaiHeaders(),
@@ -357,13 +355,15 @@ export async function askHili(options: {
     body: JSON.stringify({
       model: chatModel(),
       temperature: 0.3,
-      max_tokens: 2200,
+      max_tokens: 8000,
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
         {
           role: "system",
-          content: `הטיוטה הנוכחית בטופס: ${JSON.stringify(options.draft)}`,
+          content: `הטופס הנוכחי, שדות מלאים בלבד: ${JSON.stringify(
+            Object.fromEntries(Object.entries(options.draft).filter(([, value]) => value.trim()))
+          )}`,
         },
         {
           role: "system",
@@ -385,6 +385,9 @@ export async function askHili(options: {
         })),
       ],
     }),
+    signal: AbortSignal.timeout(options.timeoutMs ?? 50_000),
+  }).catch((error: Error) => {
+    throw new Error(error.name === "TimeoutError" ? "reply_timeout" : "provider_error");
   });
 
   if (!response.ok) {
@@ -398,9 +401,13 @@ export async function askHili(options: {
   }
 
   const json = (await response.json()) as {
-    choices?: { message?: { content?: string } }[];
+    choices?: { finish_reason?: string; message?: { content?: string } }[];
   };
-  return parseModelJson(json.choices?.[0]?.message?.content ?? "");
+  const choice = json.choices?.[0];
+  // A reply that was cut in the middle would silently lose part of the visit.
+  if (choice?.finish_reason === "length") throw new Error("reply_too_long");
+  const last = options.messages[options.messages.length - 1]?.content ?? "";
+  return parseModelJson(choice?.message?.content ?? "", options.draft, last);
 }
 
 async function requestHiliTranscription(file: Blob, filename: string, model: string) {

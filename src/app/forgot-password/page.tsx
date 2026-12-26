@@ -7,7 +7,12 @@ import Logo from "@/components/Logo";
 
 export const metadata: Metadata = { title: "שחזור סיסמה" };
 
-export default function ForgotPasswordPage() {
+export default async function ForgotPasswordPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ reason?: string }>;
+}) {
+  const params = await searchParams;
   return (
     <>
       <Background />
@@ -25,6 +30,11 @@ export default function ForgotPasswordPage() {
             <p className="mt-2 text-center text-sm text-slate-700">
               אפשר להזין את האימייל של החשבון, ואז יישלח קישור לבחירת סיסמה חדשה.
             </p>
+            {params.reason === "expired" ? (
+              <p role="alert" className="mt-3 rounded-xl bg-amber-50 px-4 py-2.5 text-center text-sm font-semibold text-amber-950">
+                הקישור לאיפוס הסיסמה כבר לא תקף. אפשר לבקש כאן קישור חדש, ולפתוח אותו באותו דפדפן שבו מבקשים אותו.
+              </p>
+            ) : null}
             <ForgotPasswordForm />
             <p className="mt-6 text-center text-sm text-slate-700">
               <Link

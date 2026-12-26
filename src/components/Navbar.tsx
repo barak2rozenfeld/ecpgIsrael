@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import Logo from "./Logo";
+import SignOutButton from "./SignOutButton";
 
 const publicLinks = [
   { href: "/#features", label: "יתרונות" },
@@ -154,14 +155,7 @@ export default function Navbar() {
                   החיבור פעיל
                   {displayName ? ` · ${displayName}` : ""}
                 </span>
-                <form action="/auth/signout" method="post">
-                  <button
-                    type="submit"
-                    className="rounded-full border border-violet-200 bg-white px-5 py-2.5 text-sm font-bold text-violet-800"
-                  >
-                    יציאה
-                  </button>
-                </form>
+                <SignOutButton className="rounded-full border border-violet-200 bg-white px-5 py-2.5 text-sm font-bold text-violet-800" />
               </>
             ) : null}
             {authReady && !signedIn ? (
@@ -224,14 +218,7 @@ export default function Navbar() {
                     החיבור פעיל
                     {displayName ? ` · ${displayName}` : ""}
                   </p>
-                  <form action="/auth/signout" method="post">
-                    <button
-                      type="submit"
-                      className="mt-2 w-full rounded-xl border border-violet-200 bg-white px-4 py-3 text-base font-bold text-violet-800"
-                    >
-                      יציאה
-                    </button>
-                  </form>
+                  <SignOutButton className="mt-2 w-full rounded-xl border border-violet-200 bg-white px-4 py-3 text-base font-bold text-violet-800" />
                 </>
               ) : null}
               {authReady && !signedIn ? (

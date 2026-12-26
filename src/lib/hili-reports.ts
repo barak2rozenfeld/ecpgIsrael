@@ -1,4 +1,9 @@
-import { reportToForm, type ReportForm } from "@/lib/report-form";
+import {
+  kindergartenKey,
+  reportToForm,
+  sameKindergarten,
+  type ReportForm,
+} from "@/lib/report-form";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 
 export const HILI_REPORT_CATALOG_LIMIT = 80;
@@ -113,10 +118,16 @@ function meaningfulSearchTokens(query: string) {
     .filter((token) => token.length >= 2 && !SEARCH_STOP_WORDS.has(token));
 }
 
+/** "דוח חדש" said directly. A new kindergarten alone does not mean a new report. */
+export function asksForNewReport(message: string) {
+  if (/(?:לא|בלי|אל)\s+(?:\S+\s+)?דוח חדש/.test(message)) return false;
+  return /דוח חדש|להתחיל דוח|ליצור דוח|תתחילי דוח|תפתחי דוח חדש/.test(message);
+}
+
 export function inferReportAction(message: string): HiliReportAction | null {
   const text = message.trim();
   if (!text) return null;
-  if (/דוח חדש|להתחיל דוח|ליצור דוח|תתחילי דוח|תפתחי דוח חדש|מעון חדש/.test(text)) {
+  if (asksForNewReport(text) || /מעון חדש/.test(text)) {
     return "new";
   }
   if (/המשך מביקור|ביקור קודם|מהביקור האחרון|מעון קיים/.test(text)) {
@@ -194,66 +205,66 @@ export function findOwnedReport(cards: HiliReportCard[], reportId: string) {
   return cards.find((card) => card.id === reportId) ?? null;
 }
 
-export function latestKindergartenReport(
-  cards: HiliReportCard[],
-  query: string
-) {
-  const matches = searchOwnHiliReports(cards, query);
-  return matches[0] ?? null;
+/** The latest report of exactly this kindergarten. The cards are newest first. */
+export function latestKindergartenReport(cards: HiliReportCard[], name: string) {
+  return cards.find((card) => sameKindergarten(card.kindergartenName, name)) ?? null;
 }
 
 export function uniqueKindergartenCards(cards: HiliReportCard[]) {
   const seen = new Map<string, HiliReportCard>();
   for (const card of cards) {
-    const name = card.kindergartenName.trim();
-    if (!name) continue;
-    const key = normalizeReportText(name);
-    if (!seen.has(key)) seen.set(key, card);
+    const key = kindergartenKey(card.kindergartenName);
+    if (key && !seen.has(key)) seen.set(key, card);
   }
   return [...seen.values()];
 }
 
+/**
+ * Only the same name is an existing kindergarten. "הדקל" and "הדקל 2" are two
+ * kindergartens, so a similar name is only mentioned and never filled from.
+ */
 export function matchKindergartenByName(cards: HiliReportCard[], name: string) {
-  const query = normalizeReportText(name);
+  const query = kindergartenKey(name);
   if (!query) {
     return { status: "none" as const, cards: [] as HiliReportCard[] };
   }
-  const unique = uniqueKindergartenCards(cards);
-  const exact = unique.filter(
-    (card) => normalizeReportText(card.kindergartenName) === query
-  );
-  const pool = exact.length
-    ? exact
-    : unique.filter((card) => {
-        const saved = normalizeReportText(card.kindergartenName);
-        return saved.includes(query) || query.includes(saved);
-      });
-  if (pool.length === 1) {
-    const key = normalizeReportText(pool[0].kindergartenName);
-    return {
-      status: "existing" as const,
-      cards: cards.filter(
-        (card) => normalizeReportText(card.kindergartenName) === key
-      ),
-    };
-  }
-  if (pool.length > 1) {
-    return { status: "ambiguous" as const, cards: pool };
-  }
-  return { status: "new" as const, cards: [] as HiliReportCard[] };
+  const exact = cards.filter((card) => sameKindergarten(card.kindergartenName, name));
+  if (exact.length) return { status: "existing" as const, cards: exact };
+  const similar = uniqueKindergartenCards(cards).filter((card) => {
+    const saved = kindergartenKey(card.kindergartenName);
+    return saved.includes(query) || query.includes(saved);
+  });
+  return similar.length
+    ? { status: "similar" as const, cards: similar }
+    : { status: "new" as const, cards: [] as HiliReportCard[] };
 }
 
-export function mentionedKindergarten(
-  cards: HiliReportCard[],
-  message: string
-) {
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * The saved kindergarten that the message names, as whole words. A number right
+ * after the name is part of another name. The longest name wins, so "הדקל הצפוני"
+ * is not read as "הדקל".
+ */
+export function mentionedKindergarten(cards: HiliReportCard[], message: string) {
   const text = normalizeReportText(message);
   if (!text) return null;
-  const hits = uniqueKindergartenCards(cards).filter((card) => {
-    const name = normalizeReportText(card.kindergartenName);
-    return name.length >= 2 && text.includes(name);
-  });
-  return hits.length === 1 ? hits[0] : null;
+  const hits = uniqueKindergartenCards(cards)
+    .map((card) => ({ card, name: kindergartenKey(card.kindergartenName) }))
+    .filter(({ name }) => {
+      if (name.length < 2) return false;
+      const pattern = new RegExp(
+        `(?<![\\p{L}\\p{N}])(?:(?:ב|ל|מ|של |ה)?מעון |ב|ל|מ)?${escapeRegExp(name)}(?![\\p{L}\\p{N}])(?!\\s*\\d)`,
+        "u"
+      );
+      return pattern.test(text);
+    });
+  const longest = hits.filter(
+    ({ name }) => !hits.some((other) => other.name !== name && other.name.includes(name))
+  );
+  return longest.length === 1 ? longest[0].card : null;
 }
 
 export async function loadOwnHiliReport(

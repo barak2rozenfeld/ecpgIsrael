@@ -1,6 +1,14 @@
 import { NextResponse } from "next/server";
 import { assertAccountQuota, assertHiliReady, requireHiliUser } from "@/lib/hili-access";
 import {
+  applyChanges,
+  hasGuidanceContent,
+  isBlankReport,
+  wantsCorrection,
+  type HiliChange,
+} from "@/lib/hili-changes";
+import {
+  asksForNewReport,
   findOwnedReport,
   inferReportAction,
   latestKindergartenReport,
@@ -15,17 +23,20 @@ import {
   type HiliReportAction,
   type HiliReportCard,
 } from "@/lib/hili-reports";
-import { reportToForm, type ReportForm } from "@/lib/report-form";
 import {
+  emptyReportForm,
+  reportToForm,
+  sameKindergarten,
+  type ReportForm,
+} from "@/lib/report-form";
+import {
+  HILI_MAX_CONTEXT_CHARS,
+  HILI_MAX_CONTEXT_MESSAGES,
   HILI_MAX_MESSAGE_CHARS,
-  HILI_MAX_MESSAGES,
   HILI_OFF_TOPIC_REPLY,
-  applyHiliDraftDefaults,
   askHili,
-  draftHasVisitContent,
   getAccountHiliUsage,
   israelToday,
-  mergeDraft,
   markHiliProviderUnavailable,
   recordHiliUsage,
   sanitizeDraft,
@@ -35,21 +46,26 @@ import { getProfile } from "@/lib/supabase/user";
 
 export const maxDuration = 60;
 
+/**
+ * The latest message is always kept whole. Older messages are left out when the
+ * conversation is long, because the form itself already holds what was filled.
+ */
 function readMessages(input: unknown): HiliMessage[] | null {
-  if (!Array.isArray(input) || input.length === 0 || input.length > HILI_MAX_MESSAGES) {
-    return null;
-  }
+  if (!Array.isArray(input) || input.length === 0) return null;
   const messages: HiliMessage[] = [];
-  for (const item of input) {
+  let chars = 0;
+  for (const item of input.slice(-HILI_MAX_CONTEXT_MESSAGES).reverse()) {
     if (!item || typeof item !== "object") return null;
-    const role = (item as { role?: unknown }).role;
-    const content = (item as { content?: unknown }).content;
+    const { role, content } = item as { role?: unknown; content?: unknown };
     if ((role !== "user" && role !== "assistant") || typeof content !== "string") {
       return null;
     }
     const trimmed = content.trim();
-    if (!trimmed || trimmed.length > HILI_MAX_MESSAGE_CHARS) return null;
-    messages.push({ role, content: trimmed });
+    if (messages.length === 0 && (role !== "user" || !trimmed)) return null;
+    if (messages.length > 0 && chars + trimmed.length > HILI_MAX_CONTEXT_CHARS) break;
+    if (!trimmed) continue;
+    chars += trimmed.length;
+    messages.unshift({ role, content: trimmed });
   }
   return messages;
 }
@@ -66,6 +82,7 @@ function resolveAction(
   userMessage: string
 ): HiliReportAction {
   const inferred = inferReportAction(userMessage);
+  if (inferred === "new" && asksForNewReport(userMessage)) return "new";
   if (inferred && !looksLikeVisitDescription(userMessage)) return inferred;
   return modelAction;
 }
@@ -92,80 +109,66 @@ const STABLE_KINDERGARTEN_FIELDS = [
   "mixedStaff",
 ] as const;
 
-function fillEmptyStableFields(draft: ReportForm, previous: ReportForm) {
-  const next = { ...draft };
-  for (const key of STABLE_KINDERGARTEN_FIELDS) {
-    if (!next[key]?.trim() && previous[key]?.trim()) {
-      next[key] = previous[key].trim();
-    }
-  }
-  return next;
-}
-
-async function enrichKindergartenDraft(options: {
+/** Details to add around what Hili understood. They only fill empty fields. */
+async function kindergartenDefaults(options: {
   userId: string;
   draft: ReportForm;
   reports: HiliReportCard[];
   userMessage: string;
 }) {
-  let draft = { ...options.draft };
-  if (!draft.kindergartenName.trim()) {
-    const mentioned = mentionedKindergarten(options.reports, options.userMessage);
-    if (mentioned?.kindergartenName) {
-      draft.kindergartenName = mentioned.kindergartenName;
-    }
-  }
-  const name = draft.kindergartenName.trim();
+  const changes: HiliChange[] = [];
+  let name = options.draft.kindergartenName.trim();
   if (!name) {
-    return {
-      draft,
-      kindergartenStatus: null as "existing" | "new" | "ambiguous" | null,
-      kindergartenMatches: [] as HiliReportCard[],
-    };
+    name = mentionedKindergarten(options.reports, options.userMessage)?.kindergartenName ?? "";
+    if (name) changes.push({ field: "kindergartenName", mode: "fill", text: name });
   }
   const matched = matchKindergartenByName(options.reports, name);
-  if (matched.status === "existing" && matched.cards[0]) {
+  if (matched.status === "existing") {
     const previous = await loadOwnHiliReport(options.userId, matched.cards[0].id);
-    if (previous) {
-      draft = fillEmptyStableFields(draft, reportToForm(previous));
-      draft.kindergartenName = previous.kindergarten_name.trim() || draft.kindergartenName;
+    const form = previous ? reportToForm(previous) : null;
+    for (const field of STABLE_KINDERGARTEN_FIELDS) {
+      const text = form?.[field]?.trim();
+      if (text && !options.draft[field]?.trim() && field !== "kindergartenName") {
+        changes.push({ field, mode: "fill", text });
+      }
     }
-    return {
-      draft,
-      kindergartenStatus: "existing" as const,
-      kindergartenMatches: matched.cards.slice(0, 8),
-    };
   }
-  if (matched.status === "ambiguous") {
-    return {
-      draft,
-      kindergartenStatus: "ambiguous" as const,
-      kindergartenMatches: matched.cards.slice(0, 8),
-    };
-  }
-  return {
-    draft,
-    kindergartenStatus: matched.status === "new" ? ("new" as const) : null,
-    kindergartenMatches: [] as HiliReportCard[],
-  };
+  return { changes, name, matched };
 }
 
 function withKindergartenReply(
   reply: string,
-  status: "existing" | "new" | "ambiguous" | null,
-  name: string
+  name: string,
+  matched: ReturnType<typeof matchKindergartenByName>
 ) {
-  if (!status || !name.trim()) return reply;
-  if (status === "existing" && !/קיים/.test(reply)) {
-    return `${reply} המעון ${name} כבר קיים בחשבון.`.trim();
+  if (matched.status === "none" || !name) return reply;
+  const label = `מעון ${name.replace(/^מעון\s+/, "")}`;
+  if (matched.status === "existing" && !/קיים/.test(reply)) {
+    return `${reply} ${label} כבר קיים בחשבון.`.trim();
   }
-  if (status === "new" && !/חדש/.test(reply)) {
-    return `${reply} המעון ${name} עדיין לא מופיע בדוחות השמורים, ולכן הוא מעון חדש.`.trim();
+  if (matched.status === "new" && !/חדש/.test(reply)) {
+    return `${reply} ${label} עדיין לא מופיע בדוחות השמורים, ולכן הוא מעון חדש.`.trim();
   }
-  if (status === "ambiguous" && !/כמה מעונות|איזה מעון/.test(reply)) {
-    return `${reply} נמצאו כמה מעונות דומים. אפשר לכתוב את שם המעון המדויק.`.trim();
+  if (matched.status === "similar") {
+    const names = matched.cards.slice(0, 4).map((card) => card.kindergartenName).join(", ");
+    return `${reply} ${label} נרשם כמעון חדש. בחשבון יש מעון בשם דומה: ${names}. אם זה אותו מעון, אפשר לכתוב את השם המדויק.`.trim();
   }
   return reply;
+}
+
+/** The message describes a visit to another kindergarten, not a corrected name. */
+function isOtherKindergarten(
+  draft: ReportForm,
+  changes: HiliChange[],
+  userMessage: string
+) {
+  const name = changes.find((change) => change.field === "kindergartenName")?.text;
+  return Boolean(
+    name &&
+      draft.kindergartenName.trim() &&
+      !sameKindergarten(name, draft.kindergartenName) &&
+      !wantsCorrection(userMessage)
+  );
 }
 
 export async function POST(request: Request) {
@@ -194,35 +197,71 @@ export async function POST(request: Request) {
   if (!messages) {
     return NextResponse.json({ error: "ההודעה אינה תקינה" }, { status: 400 });
   }
+  if (lastUserMessage(messages).length > HILI_MAX_MESSAGE_CHARS) {
+    return NextResponse.json(
+      { error: "ההודעה ארוכה מדי. אפשר לחלק אותה לשתי הודעות, למשל לפי כיתות." },
+      { status: 400 }
+    );
+  }
 
   const quota = await assertAccountQuota(auth.user.id, sessionId);
   if (quota instanceof NextResponse) return quota;
 
-  const currentDraft = sanitizeDraft(body.draft);
+  let currentDraft = sanitizeDraft(body.draft);
   const reports = auth.features.canAccessHistory
     ? await listOwnHiliReports(auth.user.id)
     : [];
   const profile = await getProfile();
   const instructorName = profile?.full_name?.trim() || "";
   const today = israelToday();
+  const userMessage = lastUserMessage(messages);
+  const deadline = Date.now() + 52_000;
 
-  try {
-    const result = await askHili({
-      messages,
+  /** A new report starts from an empty form and from this message only. */
+  const askAboutNewReport = () => {
+    currentDraft = emptyReportForm();
+    return askHili({
+      messages: messages.slice(-1),
       draft: currentDraft,
       reports,
       instructorName,
       today,
+      timeoutMs: Math.max(5_000, deadline - Date.now()),
     });
-    const userMessage = lastUserMessage(messages);
+  };
+
+  try {
+    let startNew = asksForNewReport(userMessage);
+    let result = startNew
+      ? await askAboutNewReport()
+      : await askHili({
+          messages,
+          draft: currentDraft,
+          reports,
+          instructorName,
+          today,
+          timeoutMs: deadline - Date.now(),
+        });
+    if (
+      !startNew &&
+      !result.offTopic &&
+      !isBlankReport(currentDraft) &&
+      (resolveAction(result.action, userMessage) === "new" ||
+        isOtherKindergarten(currentDraft, result.changes, userMessage))
+    ) {
+      startNew = true;
+      result = await askAboutNewReport();
+    }
     let action = result.offTopic
       ? "fill"
-      : resolveAction(result.action, userMessage);
+      : startNew
+        ? "new"
+        : resolveAction(result.action, userMessage);
+    if (action === "new") startNew = true;
     const searchQuery = result.searchQuery || userMessage;
     let matches: HiliReportCard[] = [];
     let openedReport = null as Awaited<ReturnType<typeof loadOwnHiliReport>>;
     let asCopy = action === "continue" || result.asCopy;
-    let startNew = false;
     let reply = result.offTopic ? HILI_OFF_TOPIC_REPLY : result.reply;
 
     if (!result.offTopic && wantsLatestReport(userMessage)) {
@@ -266,11 +305,14 @@ export async function POST(request: Request) {
       !wantsLatestReport(userMessage) &&
       (action === "open" || action === "continue")
     ) {
+      // Continuing copies a previous visit, so it needs the exact kindergarten.
+      const continued =
+        mentionedKindergarten(reports, userMessage)?.kindergartenName ||
+        currentDraft.kindergartenName;
       const chosen =
-        pickReportId(reports, result.reportId, searchQuery) ||
-        (action === "continue"
-          ? latestKindergartenReport(reports, searchQuery)
-          : null);
+        action === "continue"
+          ? latestKindergartenReport(reports, continued)
+          : pickReportId(reports, result.reportId, searchQuery);
       if (chosen) {
         openedReport = await loadOwnHiliReport(auth.user.id, chosen.id);
         asCopy = action === "continue" || result.asCopy;
@@ -283,52 +325,63 @@ export async function POST(request: Request) {
       } else {
         matches = searchOwnHiliReports(reports, searchQuery);
         reply = matches.length
-          ? "נמצאו כמה דוחות. אפשר לבחור איזה דוח לפתוח."
+          ? action === "continue"
+            ? "לא ברור מאיזה מעון להמשיך. אפשר לבחור ביקור מהרשימה, והוא ייפתח כדוח חדש."
+            : "נמצאו כמה דוחות. אפשר לבחור איזה דוח לפתוח."
           : "לא נמצא דוח שמור לפתיחה. אפשר לחפש שוב, או להתחיל דוח חדש.";
       }
     }
 
-    if (!result.offTopic && action === "new") {
-      startNew = true;
-      if (!reply) reply = "אפשר להתחיל דוח חדש. אחר כך צריך לבדוק ולאשר בטופס.";
-    }
+    let changes: HiliChange[] = [];
+    let kindergartenStatus: "existing" | "new" | "similar" | null = null;
+    if (!result.offTopic && (action === "fill" || action === "new")) {
+      changes = result.changes;
+      const dateChange = changes.find((change) => change.field === "reportDate");
+      if (
+        dateChange &&
+        currentDraft.reportDate.trim() &&
+        dateChange.text !== currentDraft.reportDate.trim() &&
+        hasGuidanceContent(currentDraft) &&
+        !wantsCorrection(userMessage)
+      ) {
+        // The form already describes a visit on another date.
+        changes = changes.filter((change) => change !== dateChange);
+        reply = `${reply} בטופס כבר רשום התאריך ${currentDraft.reportDate.trim()}, והוא לא השתנה. אם זה ביקור אחר, אפשר לבקש דוח חדש. אם צריך לתקן את התאריך, אפשר לכתוב זאת.`.trim();
+      }
 
-    const mergedDraft =
-      result.offTopic || action === "open" || action === "continue"
-        ? currentDraft
-        : mergeDraft(currentDraft, result.draft);
-    let draft =
-      result.offTopic || action === "open" || action === "continue"
-        ? mergedDraft
-        : applyHiliDraftDefaults(mergedDraft, {
-            instructorName,
-            today,
-            fillToday:
-              action === "fill" &&
-              (looksLikeVisitDescription(userMessage) || draftHasVisitContent(mergedDraft)),
-          });
-    let kindergartenStatus: "existing" | "new" | "ambiguous" | null = null;
-    if (!result.offTopic && action === "fill") {
-      const enriched = await enrichKindergartenDraft({
+      const defaults = await kindergartenDefaults({
         userId: auth.user.id,
-        draft,
+        draft: applyChanges(currentDraft, changes),
         reports,
         userMessage,
       });
-      draft = enriched.draft;
-      kindergartenStatus = enriched.kindergartenStatus;
-      if (enriched.kindergartenStatus === "ambiguous" && !matches.length) {
-        matches = enriched.kindergartenMatches;
+      const nameChanged = changes.some((change) => change.field === "kindergartenName");
+      changes = [...changes, ...defaults.changes];
+      kindergartenStatus =
+        defaults.matched.status === "none" ? null : defaults.matched.status;
+      if (nameChanged || defaults.changes.some((change) => change.field === "kindergartenName")) {
+        reply = withKindergartenReply(reply, defaults.name, defaults.matched);
       }
-      reply = withKindergartenReply(reply, kindergartenStatus, draft.kindergartenName);
+
+      const described = applyChanges(currentDraft, changes);
+      if (changes.length && instructorName && !described.instructorName.trim()) {
+        changes.push({ field: "instructorName", mode: "fill", text: instructorName });
+      }
+      if (
+        changes.length &&
+        !described.reportDate.trim() &&
+        (looksLikeVisitDescription(userMessage) || hasGuidanceContent(described))
+      ) {
+        changes.push({ field: "reportDate", mode: "fill", text: today });
+      }
     }
+    if (startNew && !reply) {
+      reply = "אפשר להתחיל דוח חדש. אחר כך צריך לבדוק ולאשר בטופס.";
+    }
+
     const readyForForm =
-      !result.offTopic &&
-      action === "fill" &&
-      Boolean(draft.kindergartenName.trim()) &&
-      (result.readyForForm ||
-        Boolean(draft.instructorName.trim()) ||
-        draftHasVisitContent(draft));
+      changes.length > 0 &&
+      Boolean(applyChanges(currentDraft, changes).kindergartenName.trim());
 
     await recordHiliUsage({
       userId: auth.user.id,
@@ -348,7 +401,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       reply,
       offTopic: result.offTopic,
-      draft,
+      changes,
       missing: result.missing,
       readyForForm,
       action,
@@ -356,6 +409,8 @@ export async function POST(request: Request) {
       openedReport,
       asCopy,
       startNew,
+      // The user asked for a new report, so it opens without another click.
+      openNow: startNew && asksForNewReport(userMessage),
       kindergartenStatus,
       usage: await getAccountHiliUsage(auth.user.id),
     });
@@ -375,6 +430,8 @@ export async function POST(request: Request) {
         error:
           code === "provider_quota"
             ? "הילי לא זמינה כרגע בגלל מכסת הספק. אפשר למלא את הדוח בטופס הידני."
+            : code === "reply_too_long" || code === "reply_timeout"
+              ? "התיאור ארוך מדי לתשובה אחת. אפשר לחלק אותו לשתי הודעות, למשל לפי כיתות. הטקסט נשאר בתיבת הכתיבה."
             : "הילי לא הצליחה לענות כרגע. אפשר לנסות שוב, או למלא בטופס הידני.",
       },
       { status: 502 }

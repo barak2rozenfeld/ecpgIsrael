@@ -36,7 +36,12 @@ export async function GET(
     .eq("user_id", user.id)
     .maybeSingle();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) {
+    return NextResponse.json(
+      { error: "לא ניתן לטעון את הדוח כרגע." },
+      { status: 500 }
+    );
+  }
   if (!data) return NextResponse.json({ error: "הדוח לא נמצא" }, { status: 404 });
   return NextResponse.json({
     report: {
@@ -72,7 +77,12 @@ export async function DELETE(
     .eq("id", id)
     .eq("user_id", user.id)
     .select("id");
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) {
+    return NextResponse.json(
+      { error: "לא ניתן למחוק את הדוח כרגע." },
+      { status: 500 }
+    );
+  }
   if (!data?.length) {
     return NextResponse.json({ error: "הדוח לא נמצא" }, { status: 404 });
   }

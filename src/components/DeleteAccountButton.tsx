@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { clearPrivateBrowserData } from "@/lib/local-drafts";
+import { discardUnsavedWork } from "@/lib/unsaved-work";
 import { createClient } from "@/lib/supabase/client";
 
 export default function DeleteAccountButton() {
@@ -23,6 +25,8 @@ export default function DeleteAccountButton() {
       if (!response.ok || !data.ok) {
         throw new Error(data.error || "delete failed");
       }
+      discardUnsavedWork();
+      clearPrivateBrowserData();
       const supabase = createClient();
       await supabase.auth.signOut();
       router.push("/");

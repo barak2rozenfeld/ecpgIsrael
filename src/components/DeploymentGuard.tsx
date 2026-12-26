@@ -1,10 +1,16 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   DEPLOY_RELOAD_KEY,
   DEPLOY_RELOAD_PARAM,
 } from "@/lib/deploy-recovery";
+import {
+  activeWorkResumeUrl,
+  flushUnsavedWork,
+  hasActiveWork,
+  workSurvivesReload,
+} from "@/lib/unsaved-work";
 
 type VersionPayload = {
   deploymentId?: string | null;
@@ -72,6 +78,7 @@ async function fetchVersion(): Promise<VersionPayload | null> {
   }
 }
 
+/** Returns true when a new version is waiting for the user to save first. */
 function reloadIfStale(payload: VersionPayload) {
   const localId = currentDeploymentId();
   const localVersion = currentAppVersion();
@@ -85,23 +92,44 @@ function reloadIfStale(payload: VersionPayload) {
   if (!deploymentMismatch && !versionMismatch) {
     clearReloadState();
     stripReloadParam();
-    return;
+    return false;
   }
+  // Never reload over an open report, a recording, or a message being written.
+  if (hasActiveWork()) return true;
   if (typeof window.__dhReloadFresh === "function") {
     window.__dhReloadFresh();
-    return;
+    return false;
   }
   window.location.reload();
+  return false;
 }
 
 export default function DeploymentGuard() {
+  const [updateReady, setUpdateReady] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function saveAndRefresh() {
+    setSaving(true);
+    setError("");
+    const saved = await flushUnsavedWork();
+    if (!saved && !workSurvivesReload()) {
+      setSaving(false);
+      setError("יש טקסט או הקלטה שעדיין לא נשמרו. אפשר לסיים, ואז לרענן.");
+      return;
+    }
+    const url = activeWorkResumeUrl();
+    if (url) window.location.assign(url);
+    else window.location.reload();
+  }
+
   useEffect(() => {
     let cancelled = false;
 
     const check = async () => {
       const payload = await fetchVersion();
       if (cancelled || !payload) return;
-      reloadIfStale(payload);
+      setUpdateReady(reloadIfStale(payload));
     };
 
     void clearLegacyCaches();
@@ -131,5 +159,23 @@ export default function DeploymentGuard() {
     };
   }, []);
 
-  return null;
+  if (!updateReady) return null;
+
+  return (
+    <div
+      role="status"
+      className="fixed inset-x-0 top-0 z-[80] border-b border-violet-200 bg-violet-50 px-5 py-3 text-center text-sm font-semibold text-violet-950 shadow-sm"
+    >
+      <p>יש גרסה חדשה של האתר. אפשר להמשיך לעבוד, ולרענן כשנוח.</p>
+      {error ? <p className="mt-1 text-rose-800">{error}</p> : null}
+      <button
+        type="button"
+        onClick={() => void saveAndRefresh()}
+        disabled={saving}
+        className="mt-2 rounded-full bg-violet-800 px-4 py-1.5 text-sm font-bold text-white disabled:opacity-60"
+      >
+        {saving ? "שמירה…" : "שמירה ורענון"}
+      </button>
+    </div>
+  );
 }

@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
+import { sameKindergarten } from "@/lib/report-form";
 
 export type PlanFeatures = {
   plan: "basic" | "guide" | "org" | "admin" | "none";
@@ -40,16 +41,23 @@ export default function ReportPlanTools({
   brandLogo: string | null;
   kindergartenName: string;
   currentReportId: string | null;
-  onContinueLastVisit: () => void;
+  onContinueLastVisit: (report: SavedReport) => void;
 }) {
-  const kindergartenReports = useMemo(() => {
-    const name = kindergartenName.trim().toLowerCase();
-    if (!name) return [];
-    return reports.filter((report) => {
-      if (currentReportId && report.id === currentReportId) return false;
-      return report.kindergarten_name.trim().toLowerCase() === name;
-    });
-  }, [reports, kindergartenName, currentReportId]);
+  const kindergartenReports = useMemo(
+    () =>
+      reports.filter(
+        (report) =>
+          report.id !== currentReportId &&
+          sameKindergarten(report.kindergarten_name, kindergartenName)
+      ),
+    [reports, kindergartenName, currentReportId]
+  );
+
+  // A saved report continues only from a visit that came before it.
+  const openedAt = reports.find((report) => report.id === currentReportId)?.created_at;
+  const previousVisit = kindergartenReports.find(
+    (report) => !openedAt || report.created_at < openedAt
+  );
 
   if (!features.canSaveHistory) {
     return (
@@ -63,13 +71,14 @@ export default function ReportPlanTools({
   return (
     <div className="mb-6 space-y-4">
       <div className="flex flex-wrap gap-3">
-        {features.canContinueLastVisit && reports[0] ? (
+        {features.canContinueLastVisit && previousVisit ? (
           <button
             type="button"
-            onClick={onContinueLastVisit}
+            onClick={() => onContinueLastVisit(previousVisit)}
             className="rounded-full border border-violet-200 bg-white px-4 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50"
           >
-            המשך מהביקור הקודם
+            המשך מהביקור הקודם במעון
+            {previousVisit.report_date ? `, ${previousVisit.report_date}` : ""}
           </button>
         ) : null}
         {features.isAdmin ? (

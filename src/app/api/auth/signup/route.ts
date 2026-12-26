@@ -112,13 +112,16 @@ export async function POST(request: Request) {
   });
 
   if (error) {
-    const blocked = error.message.toLowerCase().includes("signup_not_allowed");
+    const detail = error.message.toLowerCase();
+    const blocked =
+      detail.includes("signup_not_allowed") ||
+      detail.includes("database error saving new user");
     return NextResponse.json(
       {
         ok: false,
         error: blocked
           ? "אפשר להירשם אחרי תשלום, עם אותו אימייל שבו שולם, או אחרי הזמנה לארגון. אפשר לבחור מסלול במחירון ואז לחזור להרשמה."
-          : error.message,
+          : "ההרשמה לא הצליחה כרגע. אפשר לנסות שוב בעוד רגע.",
       },
       { status: blocked ? 403 : 400 }
     );
@@ -126,6 +129,15 @@ export async function POST(request: Request) {
 
   const userId = data.user?.id;
   const identities = data.user?.identities ?? [];
+  // Supabase hides an existing account behind a user with no identities.
+  if (userId && identities.length === 0) {
+    return NextResponse.json({
+      ok: true,
+      message:
+        "אם כתובת האימייל עוד לא רשומה, נשלח אליה מייל אימות. אם כבר יש חשבון עם האימייל הזה, אפשר להתחבר, או לבקש סיסמה חדשה דרך שכחתי סיסמה.",
+    });
+  }
+
   if (userId && identities.length > 0) {
     try {
       await saveSignupConsent({

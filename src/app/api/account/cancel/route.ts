@@ -26,7 +26,11 @@ export async function POST() {
     );
   }
 
-  if (subscription.scheduled_change_action === "cancel") {
+  // Every subscription that still bills is canceled, so none is left charging.
+  const toCancel = (billing?.activeSubscriptions ?? [subscription]).filter(
+    (row) => row.scheduled_change_action !== "cancel"
+  );
+  if (!toCancel.length) {
     return NextResponse.json({
       ok: true,
       alreadyScheduled: true,
@@ -35,13 +39,15 @@ export async function POST() {
 
   try {
     const paddle = getPaddleInstance();
-    await paddle.subscriptions.cancel(subscription.subscription_id, {
-      effectiveFrom: "next_billing_period",
-    });
-    await syncSubscriptionFromPaddle(
-      subscription.subscription_id,
-      new Date().toISOString()
-    );
+    for (const row of toCancel) {
+      await paddle.subscriptions.cancel(row.subscription_id, {
+        effectiveFrom: "next_billing_period",
+      });
+      await syncSubscriptionFromPaddle(
+        row.subscription_id,
+        new Date().toISOString()
+      );
+    }
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("Subscription cancel failed:", error);

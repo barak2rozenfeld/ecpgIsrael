@@ -7,6 +7,9 @@ import { getUser } from "@/lib/supabase/user";
 
 type ReportData = Record<string, string>;
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 function denormalize(data: ReportData) {
   const form = normalizeReportData(data);
   return {
@@ -15,6 +18,23 @@ function denormalize(data: ReportData) {
     report_date: form.reportDate ?? "",
     data: form,
   };
+}
+
+function saveFailed(message: string) {
+  console.error("report save failed", message);
+  return NextResponse.json(
+    { error: "שמירת הדוח נכשלה. אפשר לנסות שוב." },
+    { status: 500 }
+  );
+}
+
+/** The kindergarten list is a convenience, so it never fails a saved report. */
+async function rememberKindergarten(userId: string, data: ReportData) {
+  try {
+    await upsertSavedKindergarten(userId, normalizeReportData(data));
+  } catch (error) {
+    console.error("saved kindergarten update failed", (error as Error).message);
+  }
 }
 
 export async function GET() {
@@ -45,7 +65,12 @@ export async function GET() {
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) {
+    return NextResponse.json(
+      { error: "לא ניתן לטעון את הדוחות כרגע." },
+      { status: 500 }
+    );
+  }
   return NextResponse.json({
     reports: (data ?? []).map((report) => ({
       ...report,
@@ -54,6 +79,14 @@ export async function GET() {
   });
 }
 
+/**
+ * Save one report.
+ *
+ * The browser creates the id, so repeating a request whose response was lost
+ * never creates a second report. `baseUpdatedAt` is the version the text was
+ * edited from. When the stored report is newer, nothing is overwritten and the
+ * stored version is returned with status 409.
+ */
 export async function POST(request: Request) {
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "יש להתחבר" }, { status: 401 });
@@ -71,32 +104,68 @@ export async function POST(request: Request) {
     );
   }
 
-  const body = (await request.json().catch(() => null)) as
-    | { id?: string; data?: ReportData }
-    | null;
+  const body = (await request.json().catch(() => null)) as {
+    id?: unknown;
+    data?: ReportData;
+    isNew?: unknown;
+    baseUpdatedAt?: unknown;
+    userId?: unknown;
+  } | null;
   const data = body?.data;
-  if (!data || typeof data !== "object") {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
     return NextResponse.json({ error: "חסרים פרטי הדוח" }, { status: 400 });
   }
+  if (body?.userId && body.userId !== user.id) {
+    return NextResponse.json(
+      { error: "החשבון המחובר השתנה. צריך לרענן את העמוד לפני שממשיכים." },
+      { status: 403 }
+    );
+  }
+  const id = typeof body?.id === "string" && body.id ? body.id : null;
+  if (id && !UUID_RE.test(id)) {
+    return NextResponse.json({ error: "מזהה הדוח אינו תקין" }, { status: 400 });
+  }
+  const isNew = !id || body?.isNew === true;
+  const baseUpdatedAt =
+    typeof body?.baseUpdatedAt === "string" ? body.baseUpdatedAt : null;
 
   if (!isAdminConfigured()) {
     return NextResponse.json({ error: "השמירה עדיין לא הופעלה" }, { status: 500 });
   }
-
   const admin = createAdminClient();
-  if (body?.id) {
-    const { data: updated, error } = await admin
+
+  async function conflictOrMissing(reportId: string) {
+    const { data: stored, error } = await admin
       .from("reports")
-      .update(denormalize(data))
-      .eq("id", body.id)
-      .eq("user_id", user.id)
-      .select("id");
-    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-    if (!updated?.length) {
+      .select("kindergarten_name, instructor_name, report_date, updated_at, data")
+      .eq("id", reportId)
+      .eq("user_id", user!.id)
+      .maybeSingle();
+    if (error) return saveFailed(error.message);
+    if (!stored) {
       return NextResponse.json({ error: "הדוח לא נמצא" }, { status: 404 });
     }
-    await upsertSavedKindergarten(user.id, normalizeReportData(data));
-    return NextResponse.json({ id: body.id });
+    return NextResponse.json(
+      {
+        error: "הדוח נערך גם במקום אחר, ולכן לא נשמר מעליו.",
+        conflict: { updatedAt: stored.updated_at, data: reportToForm(stored) },
+      },
+      { status: 409 }
+    );
+  }
+
+  if (id && !isNew) {
+    let update = admin
+      .from("reports")
+      .update(denormalize(data))
+      .eq("id", id)
+      .eq("user_id", user.id);
+    if (baseUpdatedAt) update = update.eq("updated_at", baseUpdatedAt);
+    const { data: updated, error } = await update.select("id, updated_at");
+    if (error) return saveFailed(error.message);
+    if (!updated?.length) return conflictOrMissing(id);
+    await rememberKindergarten(user.id, data);
+    return NextResponse.json({ id, updatedAt: updated[0].updated_at });
   }
 
   const { getOrgMembership } = await import("@/lib/org");
@@ -104,14 +173,19 @@ export async function POST(request: Request) {
   const { data: row, error } = await admin
     .from("reports")
     .insert({
+      ...(id ? { id } : {}),
       user_id: user.id,
       org_id: membership?.orgId ?? null,
       ...denormalize(data),
     })
-    .select("id")
+    .select("id, updated_at")
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-  await upsertSavedKindergarten(user.id, normalizeReportData(data));
-  return NextResponse.json({ id: row.id });
+  if (error) {
+    // The same id is already stored, so an earlier request did arrive.
+    if (id && error.code === "23505") return conflictOrMissing(id);
+    return saveFailed(error.message);
+  }
+  await rememberKindergarten(user.id, data);
+  return NextResponse.json({ id: row.id, updatedAt: row.updated_at });
 }

@@ -49,6 +49,8 @@ export default function PaddleCheckoutButton({
         settings: {
           displayMode: "overlay",
           variant: "one-page",
+          // A signed-in buyer pays with the email of the account.
+          ...(customerEmail ? { allowLogout: false } : {}),
           ...(checkoutLocale() ? { locale: checkoutLocale() } : {}),
           successUrl: `${window.location.origin}/welcome`,
         },

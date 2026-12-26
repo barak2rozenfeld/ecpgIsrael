@@ -1,122 +1,131 @@
-import { emptyReportForm, type ReportForm } from "@/lib/report-form";
+import type { HiliChange } from "@/lib/hili-changes";
+import type { ReportForm } from "@/lib/report-form";
 
-export const HILI_DRAFT_KEY = "hili-draft";
-export const HILI_START_NEW_KEY = "hili-start-new";
-export const HILI_FORM_KEY = "hili-current-form";
-export const HILI_CHAT_KEY = "hili-chat-state";
-export const HILI_OPEN_CHAT_KEY = "hili-chat-open";
-export const HILI_APPLY_EVENT = "hili:apply-draft";
-export const HILI_OPEN_EVENT = "hili:open-report";
-export const HILI_NEW_EVENT = "hili:new-report";
+/**
+ * The link between Hili's chat and the report screen.
+ *
+ * The open report is shared in memory only, and disappears when the screen
+ * closes. What is kept in sessionStorage carries the user id, and is ignored
+ * and removed when another user is signed in.
+ */
 
 export type HiliChatMessage = {
   role: "user" | "assistant";
   content: string;
 };
 
-export type HiliOpenDetail = {
-  id: string;
-  asCopy: boolean;
-};
+/* ---------- The report that is open right now ---------- */
 
-function canUseSession() {
-  return typeof window !== "undefined";
+export type LiveReport = { docId: string; form: ReportForm };
+
+let liveReport: LiveReport | null = null;
+
+export function getLiveReport() {
+  return liveReport;
 }
 
-export function readStoredForm(): ReportForm {
-  if (!canUseSession()) return emptyReportForm();
+export function publishLiveReport(next: LiveReport | null) {
+  liveReport = next;
+}
+
+/* ---------- One action that waits for the report screen ---------- */
+
+export type HiliHandoff =
+  | { kind: "new" }
+  | { kind: "open"; id: string; asCopy: boolean }
+  | { kind: "apply"; docId: string; isNew: boolean; changes: HiliChange[] };
+
+export const HILI_HANDOFF_EVENT = "hili:handoff";
+const HANDOFF_KEY = "hili-handoff";
+const CHAT_KEY = "hili-chat";
+const OPEN_KEY = "hili-chat-open";
+
+function readOwned<T>(key: string, userId: string): T | null {
+  if (typeof window === "undefined") return null;
   try {
-    const raw = sessionStorage.getItem(HILI_FORM_KEY);
-    if (!raw) return emptyReportForm();
-    const parsed = JSON.parse(raw) as ReportForm;
-    return parsed && typeof parsed === "object" ? parsed : emptyReportForm();
-  } catch {
-    return emptyReportForm();
-  }
-}
-
-export function writeStoredForm(form: ReportForm) {
-  if (!canUseSession()) return;
-  sessionStorage.setItem(HILI_FORM_KEY, JSON.stringify(form));
-}
-
-export function readStoredDraft(): ReportForm | null {
-  if (!canUseSession()) return null;
-  try {
-    const raw = sessionStorage.getItem(HILI_DRAFT_KEY);
+    const raw = sessionStorage.getItem(key);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as ReportForm;
-    return parsed && typeof parsed === "object" ? parsed : null;
+    const parsed = JSON.parse(raw) as { userId?: string; value?: T } | null;
+    if (parsed?.userId === userId && parsed.value !== undefined) return parsed.value;
+    sessionStorage.removeItem(key);
+    return null;
   } catch {
     return null;
   }
 }
 
-export function writeStoredDraft(draft: ReportForm) {
-  if (!canUseSession()) return;
-  sessionStorage.setItem(HILI_DRAFT_KEY, JSON.stringify(draft));
+function writeOwned(key: string, userId: string, value: unknown) {
+  if (typeof window === "undefined" || !userId) return;
+  try {
+    sessionStorage.setItem(key, JSON.stringify({ userId, value }));
+  } catch {
+    /* storage is full or blocked */
+  }
 }
 
-export function clearStoredDraft() {
-  if (!canUseSession()) return;
-  sessionStorage.removeItem(HILI_DRAFT_KEY);
+/** Keep the action for the report screen, which may still have to open. */
+export function storeHandoff(userId: string, handoff: HiliHandoff) {
+  writeOwned(HANDOFF_KEY, userId, handoff);
 }
 
-export function markStartNewReport() {
-  if (!canUseSession()) return;
-  sessionStorage.setItem(HILI_START_NEW_KEY, "1");
+export function sendHandoff(userId: string, handoff: HiliHandoff) {
+  storeHandoff(userId, handoff);
+  window.dispatchEvent(new Event(HILI_HANDOFF_EVENT));
 }
 
-export function consumeStartNewReport() {
-  if (!canUseSession()) return false;
-  const flagged = sessionStorage.getItem(HILI_START_NEW_KEY) === "1";
-  sessionStorage.removeItem(HILI_START_NEW_KEY);
-  return flagged;
+export function takeHandoff(userId: string): HiliHandoff | null {
+  const handoff = readOwned<HiliHandoff>(HANDOFF_KEY, userId);
+  if (handoff) sessionStorage.removeItem(HANDOFF_KEY);
+  return handoff;
 }
+
+/* ---------- The conversation ---------- */
+
+/** Suggested text that was not moved to the form yet, and its own report. */
+export type HiliPending = {
+  docId: string;
+  isNew: boolean;
+  /** How the report looked before these changes. */
+  base: ReportForm;
+  changes: HiliChange[];
+};
 
 export type HiliStoredChat = {
   sessionId: string;
   messages: HiliChatMessage[];
-  draft?: ReportForm;
-  readyForForm?: boolean;
-  missing?: string[];
+  /** Messages before this index belong to an earlier report. */
+  contextStart: number;
+  current: HiliPending;
+  /** Pending text of other reports, waiting for the user to decide. */
+  parked: HiliPending[];
+  /** Field text that Hili wrote and the user moved to the form. */
+  suggested: Record<string, string>;
+  missing: string[];
 };
 
-export function readStoredChat(): HiliStoredChat | null {
-  if (!canUseSession()) return null;
-  try {
-    const raw = sessionStorage.getItem(HILI_CHAT_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as HiliStoredChat;
-    if (!parsed || typeof parsed.sessionId !== "string") return null;
-    return {
-      sessionId: parsed.sessionId,
-      messages: Array.isArray(parsed.messages) ? parsed.messages : [],
-      draft: parsed.draft,
-      readyForForm: Boolean(parsed.readyForForm),
-      missing: Array.isArray(parsed.missing) ? parsed.missing : [],
-    };
-  } catch {
+export function readStoredChat(userId: string): HiliStoredChat | null {
+  const chat = readOwned<HiliStoredChat>(CHAT_KEY, userId);
+  if (
+    !chat ||
+    typeof chat.sessionId !== "string" ||
+    !Array.isArray(chat.messages) ||
+    !chat.current?.docId ||
+    !Array.isArray(chat.current.changes) ||
+    !Array.isArray(chat.parked)
+  ) {
     return null;
   }
+  return chat;
 }
 
-export function writeStoredChat(state: HiliStoredChat) {
-  if (!canUseSession()) return;
-  sessionStorage.setItem(HILI_CHAT_KEY, JSON.stringify(state));
+export function writeStoredChat(userId: string, chat: HiliStoredChat) {
+  writeOwned(CHAT_KEY, userId, chat);
 }
 
-export function clearStoredChat() {
-  if (!canUseSession()) return;
-  sessionStorage.removeItem(HILI_CHAT_KEY);
+export function readStoredChatOpen(userId: string) {
+  return readOwned<boolean>(OPEN_KEY, userId) === true;
 }
 
-export function readStoredChatOpen() {
-  if (!canUseSession()) return false;
-  return sessionStorage.getItem(HILI_OPEN_CHAT_KEY) === "1";
-}
-
-export function writeStoredChatOpen(open: boolean) {
-  if (!canUseSession()) return;
-  sessionStorage.setItem(HILI_OPEN_CHAT_KEY, open ? "1" : "0");
+export function writeStoredChatOpen(userId: string, open: boolean) {
+  writeOwned(OPEN_KEY, userId, open);
 }

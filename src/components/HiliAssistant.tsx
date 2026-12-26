@@ -4,21 +4,28 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import HiliAvatar from "@/components/HiliAvatar";
 import {
-  HILI_APPLY_EVENT,
-  HILI_NEW_EVENT,
-  HILI_OPEN_EVENT,
-  clearStoredChat,
-  clearStoredDraft,
-  markStartNewReport,
+  getLiveReport,
   readStoredChat,
   readStoredChatOpen,
-  readStoredForm,
+  sendHandoff,
+  storeHandoff,
   writeStoredChat,
   writeStoredChatOpen,
-  writeStoredDraft,
   type HiliChatMessage,
+  type HiliHandoff,
+  type HiliPending,
+  type HiliStoredChat,
 } from "@/lib/hili-bridge";
-import { emptyReportForm, mergeReportForm, type ReportForm } from "@/lib/report-form";
+import {
+  HILI_MAX_MESSAGE_CHARS,
+  applyChanges,
+  dropEchoes,
+  isBlankReport,
+  type HiliChange,
+} from "@/lib/hili-changes";
+import { purgeLocalDrafts } from "@/lib/local-drafts";
+import { emptyReportForm } from "@/lib/report-form";
+import { registerUnsavedWork } from "@/lib/unsaved-work";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
@@ -39,9 +46,37 @@ type ReportMatch = {
   reportDate: string;
 };
 
-function newSessionId() {
-  if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID();
-  return `hili-${Date.now()}`;
+/** Suggestions for a report that does not exist yet. */
+function freshPending(): HiliPending {
+  return { docId: crypto.randomUUID(), isNew: true, base: emptyReportForm(), changes: [] };
+}
+
+function freshChat(): HiliStoredChat {
+  return {
+    sessionId: crypto.randomUUID(),
+    messages: [],
+    contextStart: 0,
+    current: freshPending(),
+    parked: [],
+    suggested: {},
+    missing: [],
+  };
+}
+
+/** The report as it will look after the suggestions. The open form comes first. */
+function draftOf(pending: HiliPending) {
+  const live = getLiveReport();
+  return applyChanges(
+    live?.docId === pending.docId ? live.form : pending.base,
+    pending.changes
+  );
+}
+
+/** Keep suggestions of another report aside, so they are never mixed or lost. */
+function park(chat: HiliStoredChat) {
+  return chat.current.changes.length
+    ? [...chat.parked, { ...chat.current, base: { ...chat.current.base } }].slice(-5)
+    : chat.parked;
 }
 
 function pickRecorderOptions(): MediaRecorderOptions {
@@ -102,82 +137,104 @@ export default function HiliAssistant() {
   const [unavailableReason, setUnavailableReason] = useState<string | null>(null);
   const [usage, setUsage] = useState<HiliUsage | null>(null);
   const [text, setText] = useState("");
-  const [messages, setMessages] = useState<HiliChatMessage[]>([]);
-  const [draft, setDraft] = useState<ReportForm>(emptyReportForm());
+  const [userId, setUserId] = useState<string | null>(null);
+  const [chat, setChat] = useState<HiliStoredChat>(freshChat);
   const [matches, setMatches] = useState<ReportMatch[]>([]);
+  const [matchesAsCopy, setMatchesAsCopy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [busyLabel, setBusyLabel] = useState("חשיבה");
   const [error, setError] = useState("");
-  const [readyForForm, setReadyForForm] = useState(false);
-  const [missing, setMissing] = useState<string[]>([]);
   const [kindergartenStatus, setKindergartenStatus] = useState<
-    "existing" | "new" | "ambiguous" | null
+    "existing" | "new" | "similar" | null
   >(null);
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
-  const [sessionId, setSessionId] = useState("");
-  const [hydrated, setHydrated] = useState(false);
   const mediaRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
   const startedAtRef = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const threadRef = useRef<HTMLDivElement | null>(null);
-  const messagesRef = useRef<HiliChatMessage[]>([]);
+  const userIdRef = useRef<string | null>(null);
+  const chatRef = useRef(chat);
+  const activeRef = useRef(false);
   const onReport = pathname === "/report" || pathname.startsWith("/report/");
 
-  messagesRef.current = messages;
+  const { messages, current, parked, missing } = chat;
+
+  /** All the parts of the conversation change together, in one step. */
+  function updateChat(patch: Partial<HiliStoredChat>) {
+    chatRef.current = { ...chatRef.current, ...patch };
+    setChat(chatRef.current);
+  }
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const stored = readStoredChat();
-      if (stored?.sessionId) {
-        setSessionId(stored.sessionId);
-        setMessages(stored.messages);
-        if (stored.draft) setDraft(stored.draft);
-        setReadyForForm(Boolean(stored.readyForForm));
-        setMissing(stored.missing ?? []);
-      } else {
-        setSessionId(newSessionId());
-      }
-      setOpen(readStoredChatOpen());
-      setHydrated(true);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, []);
+    if (userId) writeStoredChat(userId, chat);
+  }, [userId, chat]);
 
   useEffect(() => {
-    if (!hydrated || !sessionId) return;
-    writeStoredChat({
-      sessionId,
-      messages,
-      draft,
-      readyForForm,
-      missing,
-    });
-  }, [hydrated, sessionId, messages, draft, readyForForm, missing]);
+    if (userId) writeStoredChatOpen(userId, open);
+  }, [userId, open]);
 
   useEffect(() => {
-    if (!hydrated) return;
-    writeStoredChatOpen(open);
-  }, [hydrated, open]);
+    activeRef.current = busy || recording || Boolean(text.trim());
+  }, [busy, recording, text]);
+
+  useEffect(
+    () =>
+      registerUnsavedWork({
+        isActive: () => activeRef.current,
+        flush: async () =>
+          !activeRef.current &&
+          !chatRef.current.current.changes.length &&
+          !chatRef.current.parked.length,
+        survivesReload: () => !activeRef.current,
+      }),
+    []
+  );
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     const supabase = createClient();
     let cancelled = false;
 
+    /** The conversation belongs to one user. Another user never sees it. */
+    function switchUser(nextUserId: string | null) {
+      if (userIdRef.current === nextUserId) return;
+      const hadUser = userIdRef.current !== null;
+      userIdRef.current = nextUserId;
+      const stored = nextUserId ? readStoredChat(nextUserId) : null;
+      chatRef.current = stored ?? freshChat();
+      setChat(chatRef.current);
+      setUserId(nextUserId);
+      setOpen(nextUserId ? readStoredChatOpen(nextUserId) : false);
+      if (nextUserId) purgeLocalDrafts(nextUserId);
+      if (!hadUser) return;
+      setText("");
+      setMatches([]);
+      setError("");
+      setKindergartenStatus(null);
+      setUsage(null);
+      setBusy(false);
+      setRecording(false);
+      stopTracks();
+      mediaRef.current = null;
+    }
+
     async function syncAccess() {
       const {
         data: { user },
+        error: userError,
       } = await supabase.auth.getUser();
+      if (cancelled) return;
       if (!user) {
-        if (!cancelled) {
-          setVisible(false);
-          setOpen(false);
-        }
+        // A lost connection is not a sign-out.
+        if (userError && userError.name !== "AuthSessionMissingError") return;
+        switchUser(null);
+        setVisible(false);
         return;
       }
+      switchUser(user.id);
       const planRes = await fetch("/api/account/plan");
       if (!planRes.ok) {
         if (!cancelled) setVisible(false);
@@ -200,8 +257,13 @@ export default function HiliAssistant() {
         if (!cancelled) setVisible(false);
       });
     });
+    const onVisible = () => {
+      if (document.visibilityState === "visible") syncAccess().catch(() => {});
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
       data.subscription.unsubscribe();
     };
   }, []);
@@ -259,71 +321,101 @@ export default function HiliAssistant() {
     setOpen(true);
   }
 
-  function goToReport(path: string) {
-    revealChat();
-    if (pathname === "/report" || pathname.startsWith("/report?")) {
-      return;
-    }
-    router.push(path);
-  }
-
-  function applyDraftToReport(nextDraft: ReportForm) {
-    writeStoredDraft(nextDraft);
+  /** Let the report screen do one action, and open that screen if needed. */
+  function handOff(handoff: HiliHandoff) {
+    const owner = userIdRef.current;
+    if (!owner) return;
     revealChat();
     if (pathname === "/report") {
-      window.dispatchEvent(new CustomEvent(HILI_APPLY_EVENT, { detail: nextDraft }));
+      sendHandoff(owner, handoff);
       return;
     }
+    storeHandoff(owner, handoff);
     router.push("/report");
   }
 
-  async function openSavedReport(reportId: string, asCopy: boolean) {
-    const res = await fetch(`/api/reports/${encodeURIComponent(reportId)}`);
-    const json = (await res.json().catch(() => null)) as {
-      report?: { id: string };
-      error?: string;
-    } | null;
-    if (!res.ok || !json?.report) {
-      throw new Error(json?.error || "לא ניתן לפתוח את הדוח השמור.");
-    }
-    revealChat();
+  /** Move suggestions to the form of the report they were written for. */
+  function moveToForm(pending: HiliPending) {
+    const state = chatRef.current;
+    const isCurrent = state.current === pending;
+    const draft = draftOf(pending);
+    const suggested: Record<string, string> = isCurrent ? { ...state.suggested } : {};
+    for (const { field } of pending.changes) suggested[field] = draft[field];
+    updateChat({
+      parked: (isCurrent ? state.parked : park(state)).filter((item) => item !== pending),
+      current: { docId: pending.docId, isNew: false, base: draft, changes: [] },
+      contextStart: isCurrent ? state.contextStart : state.messages.length,
+      suggested,
+      missing: [],
+    });
+    handOff({
+      kind: "apply",
+      docId: pending.docId,
+      isNew: pending.isNew,
+      changes: pending.changes,
+    });
+  }
+
+  function openSavedReport(reportId: string, asCopy: boolean) {
+    const state = chatRef.current;
+    updateChat({
+      parked: park(state),
+      current: freshPending(),
+      contextStart: state.messages.length,
+      suggested: {},
+      missing: [],
+    });
+    setMatches([]);
     if (pathname === "/report") {
-      window.dispatchEvent(
-        new CustomEvent(HILI_OPEN_EVENT, {
-          detail: { id: json.report.id, asCopy },
-        })
-      );
+      handOff({ kind: "open", id: reportId, asCopy });
       return;
     }
+    revealChat();
     router.push(
       asCopy
-        ? `/report?from=${encodeURIComponent(json.report.id)}`
-        : `/report?id=${encodeURIComponent(json.report.id)}`
+        ? `/report?from=${encodeURIComponent(reportId)}`
+        : `/report?id=${encodeURIComponent(reportId)}`
     );
   }
 
   function startNewReport() {
-    revealChat();
-    if (pathname === "/report") {
-      window.dispatchEvent(new Event(HILI_NEW_EVENT));
-      return;
-    }
-    markStartNewReport();
-    goToReport("/report");
+    if (busy || recording) return;
+    const state = chatRef.current;
+    const nextMessages: HiliChatMessage[] = [
+      ...state.messages,
+      { role: "user", content: "דוח חדש" },
+      {
+        role: "assistant",
+        content: "נפתח דוח חדש וריק. אפשר לתאר את הביקור, ואני אשייך כל חלק לשדה המתאים.",
+      },
+    ];
+    updateChat({
+      messages: nextMessages,
+      contextStart: nextMessages.length,
+      parked: park(state),
+      current: freshPending(),
+      suggested: {},
+      missing: [],
+    });
+    setMatches([]);
+    setError("");
+    setKindergartenStatus(null);
+    handOff({ kind: "new" });
   }
 
   function startFreshSession() {
+    if (
+      (chatRef.current.current.changes.length || chatRef.current.parked.length) &&
+      !window.confirm("יש טיוטה שעדיין לא הועברה לטופס. לנקות את השיחה ואת הטיוטה?")
+    ) {
+      return;
+    }
     if (recording) void finishRecording(true);
-    clearStoredChat();
-    clearStoredDraft();
-    setSessionId(newSessionId());
-    setMessages([]);
-    setDraft(emptyReportForm());
+    chatRef.current = freshChat();
+    setChat(chatRef.current);
     setMatches([]);
     setText("");
     setError("");
-    setReadyForForm(false);
-    setMissing([]);
     setKindergartenStatus(null);
     setBusy(false);
     setBusyLabel("חשיבה");
@@ -331,64 +423,130 @@ export default function HiliAssistant() {
     inputRef.current?.focus();
   }
 
-  async function sendChat(content: string, existing?: HiliChatMessage[]) {
-    const nextMessages = existing ?? [...messagesRef.current, { role: "user" as const, content }];
-    if (!existing) setMessages(nextMessages);
+  /**
+   * Decide which report the next message is about. Suggestions that were not
+   * moved yet keep their own report. Otherwise it is the report on the screen,
+   * and messages about an earlier report are not sent again.
+   */
+  function followOpenReport() {
+    const state = chatRef.current;
+    const live = getLiveReport();
+    let next = state.current;
+    let moved = false;
+    if (!next.changes.length) {
+      if (live && live.docId !== next.docId) {
+        next = { docId: live.docId, isNew: false, base: live.form, changes: [] };
+        moved = true;
+      } else if (!live && !isBlankReport(next.base)) {
+        next = freshPending();
+        moved = true;
+      }
+    }
+    if (live?.docId === next.docId) next = { ...next, base: live.form };
+    updateChat({
+      current: next,
+      ...(moved ? { contextStart: state.messages.length, suggested: {}, missing: [] } : {}),
+    });
+  }
+
+  async function sendChat(content: string) {
+    if (content.length > HILI_MAX_MESSAGE_CHARS) {
+      setText(content);
+      setError("ההודעה ארוכה מדי. אפשר לחלק אותה לשתי הודעות, למשל לפי כיתות.");
+      setBusy(false);
+      return;
+    }
+    followOpenReport();
+    const before = chatRef.current;
+    const draft = draftOf(before.current);
+    const userIndex = before.messages.length;
+    const nextMessages: HiliChatMessage[] = [...before.messages, { role: "user", content }];
+    updateChat({ messages: nextMessages });
     setBusy(true);
     setBusyLabel("חשיבה");
     setError("");
     setMatches([]);
     revealChat();
+    const isStale = () => chatRef.current.sessionId !== before.sessionId;
     try {
       const res = await fetch("/api/hili/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          sessionId,
-          messages: nextMessages,
-          draft: mergeReportForm(readStoredForm(), draft),
+          sessionId: before.sessionId,
+          messages: nextMessages.slice(before.contextStart),
+          draft,
         }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
+      if (isStale()) return;
       if (!res.ok) throw new Error(json.error || "הילי לא הצליחה לענות כרגע.");
-      setMessages([...nextMessages, { role: "assistant", content: json.reply }]);
-      if (json.draft) setDraft(json.draft as ReportForm);
-      setReadyForForm(Boolean(json.readyForForm));
-      setMissing(
-        Array.isArray(json.missing)
+
+      const state = chatRef.current;
+      const changes: HiliChange[] = Array.isArray(json.changes) ? json.changes : [];
+      const answered: Partial<HiliStoredChat> = {
+        messages: [...nextMessages, { role: "assistant", content: String(json.reply ?? "") }],
+        missing: Array.isArray(json.missing)
           ? json.missing.filter((item: unknown) => typeof item === "string").slice(0, 4)
-          : []
-      );
+          : [],
+      };
+      if (json.startNew) {
+        updateChat({
+          ...answered,
+          parked: park(state),
+          current: { ...freshPending(), changes },
+          contextStart: userIndex,
+          suggested: {},
+        });
+      } else {
+        updateChat({
+          ...answered,
+          current: {
+            ...state.current,
+            changes: [
+              ...state.current.changes,
+              ...dropEchoes(draft, state.suggested, changes, content),
+            ],
+          },
+        });
+      }
       setKindergartenStatus(
         json.kindergartenStatus === "existing" ||
           json.kindergartenStatus === "new" ||
-          json.kindergartenStatus === "ambiguous"
+          json.kindergartenStatus === "similar"
           ? json.kindergartenStatus
           : null
       );
       if (json.usage) setUsage(json.usage);
+      setMatchesAsCopy(Boolean(json.asCopy));
       if (Array.isArray(json.matches)) setMatches(json.matches as ReportMatch[]);
-      if (json.startNew) {
-        startNewReport();
-        if (json.draft) applyDraftToReport(json.draft as ReportForm);
+      if (json.openNow) {
+        if (changes.length) moveToForm(chatRef.current.current);
+        else handOff({ kind: "new" });
       }
       const openedId =
         json.openedReport && typeof json.openedReport.id === "string"
           ? json.openedReport.id
           : "";
-      if (openedId) {
-        await openSavedReport(openedId, Boolean(json.asCopy));
-      }
+      if (openedId) openSavedReport(openedId, Boolean(json.asCopy));
     } catch (err) {
-      setError((err as Error).message);
+      if (isStale()) return;
+      // Give the text back, so nothing has to be typed or recorded again.
+      updateChat({ messages: chatRef.current.messages.slice(0, userIndex) });
+      setText((typed) => (typed.trim() ? typed : content));
+      setError(
+        err instanceof TypeError
+          ? "אין חיבור להילי כרגע. הטקסט נשאר בתיבת הכתיבה, ואפשר לשלוח שוב."
+          : (err as Error).message
+      );
     } finally {
-      setBusy(false);
+      if (!isStale()) setBusy(false);
     }
   }
 
   async function handleSend(preset?: string) {
     const content = (preset ?? text).trim();
-    if (!content || busy || recording || !sessionId) return;
+    if (!content || busy || recording || !userId) return;
     if (!preset) setText("");
     await sendChat(content);
   }
@@ -448,6 +606,8 @@ export default function HiliAssistant() {
     stopTracks();
     mediaRef.current = null;
     if (cancelled) return;
+    const { sessionId } = chatRef.current;
+    const isStale = () => chatRef.current.sessionId !== sessionId;
 
     revealChat();
     setBusy(true);
@@ -459,14 +619,14 @@ export default function HiliAssistant() {
       payload.set("audio", blob, audioFileName(blob.type || "audio/webm"));
       const res = await fetch("/api/hili/transcribe", { method: "POST", body: payload });
       const json = await res.json();
+      if (isStale()) return;
       if (!res.ok) throw new Error(json.error || "התמלול נכשל.");
       if (json.usage) setUsage(json.usage);
       const transcript = String(json.text ?? "").trim();
       if (!transcript) throw new Error("לא זוהה דיבור בהקלטה. אפשר לנסות שוב או לכתוב.");
-      const nextMessages = [...messagesRef.current, { role: "user" as const, content: transcript }];
-      setMessages(nextMessages);
-      await sendChat(transcript, nextMessages);
+      await sendChat(transcript);
     } catch (err) {
+      if (isStale()) return;
       setError((err as Error).message);
       setBusy(false);
     }
@@ -483,6 +643,9 @@ export default function HiliAssistant() {
     : busy
       ? busyLabel
       : "אפשר לכתוב או להקליט, כמו בכל עוזר אישי";
+
+  const draft = draftOf(current);
+  const live = getLiveReport();
 
   if (!visible) return null;
 
@@ -548,7 +711,7 @@ export default function HiliAssistant() {
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={() => void handleSend("אפשר להתחיל דוח חדש")}
+                      onClick={startNewReport}
                       disabled={busy || recording}
                       className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-violet-800 ring-1 ring-violet-100 disabled:opacity-60"
                     >
@@ -614,13 +777,8 @@ export default function HiliAssistant() {
                           <button
                             type="button"
                             onClick={() => {
-                              setBusy(true);
-                              setBusyLabel("פתיחה");
                               setError("");
-                              revealChat();
-                              void openSavedReport(report.id, false)
-                                .catch((err: Error) => setError(err.message))
-                                .finally(() => setBusy(false));
+                              openSavedReport(report.id, matchesAsCopy);
                             }}
                             className="flex w-full items-center justify-between rounded-2xl bg-white px-4 py-3 text-right ring-1 ring-slate-200 hover:bg-violet-50"
                           >
@@ -636,39 +794,43 @@ export default function HiliAssistant() {
                     </ul>
                   ) : null}
 
-                  {draft.kindergartenName.trim() || readyForForm ? (
-                    <div className="space-y-1 rounded-2xl bg-white p-3 ring-1 ring-violet-100">
-                      <p className="text-sm font-semibold text-slate-800">מה כבר מולא בטיוטה</p>
-                      {draft.kindergartenName.trim() ? (
-                        <p className="text-sm text-slate-700">
-                          מעון: {draft.kindergartenName}
-                          {kindergartenStatus === "existing"
-                            ? " · מעון קיים בחשבון"
-                            : kindergartenStatus === "new"
-                              ? " · מעון חדש"
-                              : ""}
+                  {current.changes.length ? (
+                    <div className="space-y-3 rounded-2xl bg-emerald-50 p-3 ring-1 ring-emerald-100">
+                      <div className="space-y-1">
+                        <p className="text-sm font-semibold text-slate-800">
+                          טיוטה שעדיין לא הועברה לטופס
                         </p>
-                      ) : null}
-                      {draft.reportDate.trim() ? (
-                        <p className="text-sm text-slate-700">תאריך: {draft.reportDate}</p>
-                      ) : null}
-                      {draft.instructorName.trim() ? (
-                        <p className="text-sm text-slate-700">
-                          מדריכה או מדריך: {draft.instructorName}
-                        </p>
-                      ) : null}
-                      {missing.length ? (
-                        <p className="text-sm text-slate-700">
-                          עוד אפשר להשלים: {missing.join(", ")}
-                        </p>
-                      ) : null}
-                    </div>
-                  ) : null}
-
-                  {readyForForm ? (
-                    <div className="space-y-3 rounded-2xl bg-emerald-50 p-3">
+                        {live && live.docId !== current.docId ? (
+                          <p className="text-sm text-slate-700">
+                            הטיוטה שייכת לדוח נפרד. הדוח שפתוח עכשיו במסך לא ישתנה.
+                          </p>
+                        ) : null}
+                        {draft.kindergartenName.trim() ? (
+                          <p className="text-sm text-slate-700">
+                            מעון: {draft.kindergartenName}
+                            {kindergartenStatus === "existing"
+                              ? " · מעון קיים בחשבון"
+                              : kindergartenStatus
+                                ? " · מעון חדש"
+                                : ""}
+                          </p>
+                        ) : null}
+                        {draft.reportDate.trim() ? (
+                          <p className="text-sm text-slate-700">תאריך: {draft.reportDate}</p>
+                        ) : null}
+                        {draft.instructorName.trim() ? (
+                          <p className="text-sm text-slate-700">
+                            מדריכה או מדריך: {draft.instructorName}
+                          </p>
+                        ) : null}
+                        {missing.length ? (
+                          <p className="text-sm text-slate-700">
+                            עוד אפשר להשלים: {missing.join(", ")}
+                          </p>
+                        ) : null}
+                      </div>
                       <p className="text-sm font-semibold text-slate-800">
-                        זו טיוטה. צריך לבדוק ולאשר בטופס לפני הפקת PDF.
+                        צריך לבדוק ולאשר בטופס לפני הפקת PDF.
                       </p>
                       {brandLogo ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -680,13 +842,51 @@ export default function HiliAssistant() {
                       ) : null}
                       <button
                         type="button"
-                        onClick={() => applyDraftToReport(mergeReportForm(readStoredForm(), draft))}
-                        className="rounded-xl bg-emerald-800 px-4 py-3 text-sm font-bold text-white"
+                        onClick={() => moveToForm(current)}
+                        disabled={busy || recording}
+                        className="rounded-xl bg-emerald-800 px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
                       >
                         מעבר לטופס לבדיקה
                       </button>
                     </div>
                   ) : null}
+
+                  {parked.map((item, index) => {
+                    const name = draftOf(item).kindergartenName.trim() || "מעון בלי שם";
+                    return (
+                      <div
+                        key={`${item.docId}-${index}`}
+                        className="space-y-2 rounded-2xl bg-white p-3 ring-1 ring-violet-100"
+                      >
+                        <p className="text-sm font-semibold text-slate-800">
+                          טיוטה קודמת שלא הועברה לטופס: {name}
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => moveToForm(item)}
+                            disabled={busy || recording}
+                            className="rounded-xl bg-violet-800 px-3 py-2 text-sm font-bold text-white disabled:opacity-60"
+                          >
+                            מעבר לטופס של {name}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateChat({
+                                parked: chatRef.current.parked.filter(
+                                  (other) => other !== item
+                                ),
+                              })
+                            }
+                            className="px-2 py-2 text-sm font-semibold text-rose-800 underline-offset-2 hover:underline"
+                          >
+                            מחיקת הטיוטה
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </>
               )}
               {error ? (

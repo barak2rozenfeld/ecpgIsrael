@@ -38,6 +38,8 @@ export default function HistoryReportView({ report }: { report: SavedReport }) {
 
   useEffect(() => {
     let cancelled = false;
+    // A file that was prepared before the logo arrived is out of date.
+    preparedShareRef.current = null;
     const timer = window.setTimeout(() => {
       const node = reportRef.current;
       if (!node) return;
@@ -48,6 +50,7 @@ export default function HistoryReportView({ report }: { report: SavedReport }) {
             pdf.output("blob"),
             reportFileName(form)
           );
+          if (cancelled) return;
           preparedShareRef.current = { file, pdf };
         })
         .catch(() => {
