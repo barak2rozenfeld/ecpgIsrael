@@ -43,7 +43,7 @@ Run this skill on **every version** that goes out, and whenever work touches:
 | Paddle price, plan, coupon, or checkout | Paddle |
 | Plan access claimed on a public page | בודקי משתמשים |
 | Hili advertised or priced | הילי הבוטית |
-| Legal pages | עברית ו־RTL |
+| Legal pages | משפטן |
 | Sitemap, robots, public titles | סוכן ראשי |
 
 ## Blocking

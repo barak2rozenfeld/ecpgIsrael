@@ -23,7 +23,7 @@ espgisrael/
 ├── SETUP.md                  התקנה והרצה
 ├── PLANS.md                  מסלולים
 ├── ADMIN.md                  ניהול
-├── LEGAL.md                  דפי הסבר
+├── LEGAL.md                  דפי הסבר, נבדקים על ידי סוכן המשפטן
 ├── ACCESSIBILITY.md          נגישות
 ├── CHANGES.md                יומן שינוי מהאתר הישן
 ├── AGENTS.md                 חוקת עבודה לכל מודל

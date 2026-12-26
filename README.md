@@ -94,7 +94,7 @@ npm run dev
 - [`STRUCTURE.md`](STRUCTURE.md): מבנה הקוד
 - [`PLANS.md`](PLANS.md): מסלולים
 - [`ADMIN.md`](ADMIN.md): עמוד הניהול
-- [`LEGAL.md`](LEGAL.md): תנאים, פרטיות והחזרים
+- [`LEGAL.md`](LEGAL.md): תנאים, פרטיות והחזרים. סוכן המשפטן בודק אותם בכל גרסה
 - [`ACCESSIBILITY.md`](ACCESSIBILITY.md): נגישות
 - [`CHANGES.md`](CHANGES.md): מה השתנה מהאתר הישן
 - [`AGENTS.md`](AGENTS.md): עבודה עם סוכנים ומודלים

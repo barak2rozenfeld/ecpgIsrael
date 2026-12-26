@@ -34,6 +34,7 @@
 | GitHub | [`testers/16-github.md`](testers/16-github.md) | שמירה, סודות, העלאה ל־`origin/master` |
 | הילי הבוטית | [`testers/17-hili.md`](testers/17-hili.md) | אפיון הילי, גישה לפי מסלול, אישור לפני PDF |
 | שיווק | [`testers/18-marketing.md`](testers/18-marketing.md) | מסר, מחירון, קריאה לפעולה, התאמת מחיר בין האתר ל־Paddle, פידבק, שליחה לתיקון, ודוח בכל גרסה |
+| משפטן | [`testers/19-legal.md`](testers/19-legal.md) | תנאים, פרטיות, החזרים, נגישות, התאמה למוצר, פידבק, שליחה לתיקון, ודוח בכל גרסה |
 
 ## כללים לכל הבודקים
 

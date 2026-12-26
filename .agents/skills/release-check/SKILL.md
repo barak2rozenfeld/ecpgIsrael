@@ -20,9 +20,10 @@ Run this before every GitHub publish.
    - `/manage`, coupons, orgs: `admin-qa`
    - prices, checkout, coupons: `paddle`
    - Hili, `HILI.md`, transcription, or the AI provider key: `hili-qa`
-   - every version: `marketing-qa`, then send findings to the responsible agents and recheck
+   - every version: `marketing-qa` and `legal-qa`, then send findings to the responsible agents and recheck
    - a price change: marketing confirms the site and Paddle were both updated where relevant, and approves that match in the checklist
-6. Check guest redirects even when the change looks small. Fill `qa/testers/15-release.md`. Fill `qa/testers/18-marketing.md`.
+   - legal pages, `LEGAL.md`, billing, account deletion, org report access, or Hili data: `legal-qa`
+6. Check guest redirects even when the change looks small. Fill `qa/testers/15-release.md`. Fill `qa/testers/18-marketing.md`. Fill `qa/testers/19-legal.md`.
 7. If a blocking check fails, fix and run the checks again. Do not publish.
 8. Bump `site.version` and `package.json` together.
 9. Publish with `.cursor/skills/git-commit/SKILL.md`.
@@ -36,6 +37,7 @@ Run this before every GitHub publish.
 - secrets would be committed
 - Hebrew page lost RTL
 - a public page claims a capability the product does not have, or a public price differs from `PLANS.md`
+- a legal page is missing, omits a required disclosure, or describes a capability the product does not have
 - a price change updated the site without Paddle, or Paddle without the site, for a paid plan where that update is relevant
 - live footer did not move to the new version after deploy wait
 
