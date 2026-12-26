@@ -23,6 +23,7 @@ import {
   applyChanges,
   dropEchoes,
   isBlankReport,
+  rebaseChanges,
   type HiliChange,
 } from "@/lib/hili-changes";
 import { purgeLocalDrafts } from "@/lib/local-drafts";
@@ -68,10 +69,8 @@ function freshChat(): HiliStoredChat {
 /** The report as it will look after the suggestions. The open form comes first. */
 function draftOf(pending: HiliPending) {
   const live = getLiveReport();
-  return applyChanges(
-    live?.docId === pending.docId ? live.form : pending.base,
-    pending.changes
-  );
+  const form = live?.docId === pending.docId ? live.form : pending.base;
+  return applyChanges(form, rebaseChanges(form, pending.base, pending.changes));
 }
 
 /** Keep suggestions of another report aside, so they are never mixed or lost. */
@@ -168,6 +167,8 @@ export default function HiliAssistant() {
   const userIdRef = useRef<string | null>(null);
   const chatRef = useRef(chat);
   const activeRef = useRef(false);
+  /** The panel was opened by a click, so the focus should move into it. */
+  const focusPanelRef = useRef(false);
   const onReport = pathname === "/report" || pathname.startsWith("/report/");
 
   const { messages, current, parked, missing } = chat;
@@ -296,7 +297,8 @@ export default function HiliAssistant() {
   }, []);
 
   useEffect(() => {
-    if (!visible) return;
+    // One failed check does not close Hili until the page is loaded again.
+    if (!visible || (available !== null && (available || !open))) return;
     let cancelled = false;
     fetch("/api/hili/status")
       .then(async (res) => {
@@ -316,11 +318,18 @@ export default function HiliAssistant() {
     return () => {
       cancelled = true;
     };
-  }, [visible]);
+    // Checked on load, and again on every opening while Hili is not available.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, open]);
 
   useEffect(() => {
-    if (open) inputRef.current?.focus();
-  }, [open]);
+    if (!open || !focusPanelRef.current) return;
+    // Before the first use the notice is shown instead of the text box.
+    const target = inputRef.current ?? document.getElementById("hili-notice-accept");
+    if (!target) return;
+    focusPanelRef.current = false;
+    target.focus();
+  }, [open, available, noticeAccepted]);
 
   useEffect(() => {
     if (!open) return;
@@ -377,6 +386,11 @@ export default function HiliAssistant() {
   function moveToForm(pending: HiliPending) {
     const state = chatRef.current;
     const isCurrent = state.current === pending;
+    const live = getLiveReport();
+    const changes =
+      live?.docId === pending.docId
+        ? rebaseChanges(live.form, pending.base, pending.changes)
+        : pending.changes;
     const draft = draftOf(pending);
     const suggested: Record<string, string> = isCurrent ? { ...state.suggested } : {};
     for (const { field } of pending.changes) suggested[field] = draft[field];
@@ -391,7 +405,7 @@ export default function HiliAssistant() {
       kind: "apply",
       docId: pending.docId,
       isNew: pending.isNew,
-      changes: pending.changes,
+      changes,
     });
   }
 
@@ -486,7 +500,13 @@ export default function HiliAssistant() {
         moved = true;
       }
     }
-    if (live?.docId === next.docId) next = { ...next, base: live.form };
+    if (live?.docId === next.docId) {
+      next = {
+        ...next,
+        base: live.form,
+        changes: rebaseChanges(live.form, next.base, next.changes),
+      };
+    }
     updateChat({
       current: next,
       ...(moved ? { contextStart: state.messages.length, suggested: {}, missing: [] } : {}),
@@ -625,7 +645,10 @@ export default function HiliAssistant() {
           channelCount: 1,
         },
       });
-      recorderRef.current = new PartRecorder(stream);
+      recorderRef.current = new PartRecorder(stream, () => {
+        if (!recorderRef.current) return;
+        void finishRecording(false, "ההקלטה נעצרה, כי המיקרופון נותק או שהתקבלה שיחה. מה שהוקלט עד אז נשמר.");
+      });
       startedAtRef.current = Date.now();
       setSeconds(0);
       setRecording(true);
@@ -637,7 +660,11 @@ export default function HiliAssistant() {
           void finishRecording(false);
           return;
         }
-        recorderRef.current?.tick();
+        try {
+          recorderRef.current?.tick();
+        } catch {
+          void finishRecording(false, "ההקלטה נעצרה בגלל תקלה במיקרופון. מה שהוקלט עד אז נשמר.");
+        }
       }, 250);
     } catch {
       stream?.getTracks().forEach((track) => track.stop());
@@ -645,7 +672,7 @@ export default function HiliAssistant() {
     }
   }
 
-  async function finishRecording(cancelled: boolean) {
+  async function finishRecording(cancelled: boolean, interruption = "") {
     const recorder = recorderRef.current;
     if (!recorder) return;
     recorderRef.current = null;
@@ -658,6 +685,10 @@ export default function HiliAssistant() {
     setPendingAudio(true);
     revealChat();
     await transcribePending();
+    // Shown at the end, so the progress messages do not hide it.
+    if (interruption && chatRef.current.sessionId === sessionId) {
+      setError((current) => [interruption, current].filter(Boolean).join(" "));
+    }
   }
 
   /** The report the next message is about, as followOpenReport will decide it. */
@@ -719,11 +750,9 @@ export default function HiliAssistant() {
   }
 
   const panelId = useMemo(() => "hili-assistant-panel", []);
-  const statusLabel = recording
-    ? `הקלטה פעילה: ${seconds} שניות`
-    : busy
-      ? busyLabel
-      : "אפשר לכתוב או להקליט, כמו בכל עוזר אישי";
+  // Announced by screen readers, so the running seconds are shown separately.
+  const statusLabel = recording ? "הקלטה פעילה" : busy ? busyLabel : "אפשר לכתוב או להקליט";
+  const secondsLabel = recording ? <span aria-hidden="true">: {seconds} שניות</span> : null;
 
   const draft = draftOf(current);
   const live = getLiveReport();
@@ -741,8 +770,8 @@ export default function HiliAssistant() {
             aria-labelledby="hili-assistant-title"
             className={`flex w-full flex-col overflow-hidden rounded-[1.75rem] border border-violet-100 bg-white shadow-2xl shadow-violet-900/20 ${
               onReport
-                ? "h-[min(32rem,calc(100vh-8rem))]"
-                : "h-[min(40rem,calc(100vh-6.5rem))]"
+                ? "h-[min(32rem,calc(100dvh-8rem))]"
+                : "h-[min(40rem,calc(100dvh-6.5rem))]"
             }`}
           >
             <header className="flex flex-wrap items-center gap-2 border-b border-violet-100 bg-gradient-to-l from-violet-50 to-white px-4 py-3">
@@ -751,8 +780,9 @@ export default function HiliAssistant() {
                 <h2 id="hili-assistant-title" className="text-base font-extrabold text-slate-900">
                   הילי
                 </h2>
-                <p className="truncate text-xs text-slate-600" role="status">
-                  {statusLabel}
+                <p className="truncate text-xs text-slate-600">
+                  <span role="status">{statusLabel}</span>
+                  {secondsLabel}
                 </p>
               </div>
               <button
@@ -777,7 +807,8 @@ export default function HiliAssistant() {
             <div ref={threadRef} className="flex-1 space-y-3 overflow-y-auto bg-slate-50/80 px-3 py-3">
               {usage ? (
                 <p className="px-1 text-[11px] text-slate-500">
-                  נשארו {usage.reportsRemaining} מתוך {usage.reportsLimit} דוחות עם הילי החודש.
+                  נשארו החודש {usage.reportsRemaining} מתוך {usage.reportsLimit} דוחות עם הילי, ו־
+                  {Math.floor(usage.audioSecondsRemaining / 60)} מתוך {usage.audioMinutesLimit} דקות הקלטה.
                 </p>
               ) : null}
               {available === null ? (
@@ -821,7 +852,7 @@ export default function HiliAssistant() {
                     <div className="flex items-end gap-2">
                       <HiliAvatar size={28} />
                       <p className="max-w-[85%] rounded-2xl rounded-es-md bg-white px-3 py-2 text-sm leading-6 text-slate-800 shadow-sm">
-                        שלום, כאן הילי. אפשר לתאר ביקור במילים שלכם, ואני אסיק מה נאמר ואיפה לשים כל חלק בדוח.
+                        שלום, כאן הילי. אפשר לתאר ביקור במילים פשוטות, ואני אסיק מה נאמר ואיפה לשים כל חלק בדוח.
                       </p>
                     </div>
                   ) : (
@@ -841,7 +872,7 @@ export default function HiliAssistant() {
                           }`}
                         >
                           <span className="sr-only">
-                            {message.role === "user" ? "אתם: " : "הילי: "}
+                            {message.role === "user" ? "ההודעה שנשלחה: " : "הילי: "}
                           </span>
                           {message.content}
                         </p>
@@ -851,7 +882,7 @@ export default function HiliAssistant() {
                   </div>
 
                   {busy ? (
-                    <div className="flex items-end gap-2" role="status" aria-live="polite">
+                    <div className="flex items-end gap-2" aria-hidden="true">
                       <HiliAvatar size={28} />
                       <div className="rounded-2xl rounded-es-md bg-white px-3 py-2 shadow-sm">
                         <p className="mb-1 text-xs font-semibold text-violet-900">{busyLabel}</p>
@@ -887,7 +918,11 @@ export default function HiliAssistant() {
                       ))}
                     </ul>
                   ) : null}
+                </>
+              )}
 
+              {/* Drafts stay reachable also when Hili is not available. */}
+              <>
                   {current.changes.length ? (
                     <div className="space-y-3 rounded-2xl bg-emerald-50 p-3 ring-1 ring-emerald-100">
                       <div className="space-y-1">
@@ -981,8 +1016,7 @@ export default function HiliAssistant() {
                       </div>
                     );
                   })}
-                </>
-              )}
+              </>
               {error ? (
                 <p role="alert" className="rounded-2xl bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800">
                   {error}
@@ -1011,7 +1045,7 @@ export default function HiliAssistant() {
                     </button>
                   </div>
                 ) : busy ? (
-                  <p role="status" className="mb-2 text-sm font-semibold text-violet-900">
+                  <p aria-hidden="true" className="mb-2 text-sm font-semibold text-violet-900">
                     {busyLabel}
                   </p>
                 ) : (
@@ -1072,7 +1106,7 @@ export default function HiliAssistant() {
                     rows={1}
                     // Read-only and not disabled, so the focus stays in the box.
                     readOnly={busy || recording}
-                    className="max-h-28 min-h-11 flex-1 resize-none rounded-2xl border border-slate-500 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 read-only:opacity-60"
+                    className="max-h-28 min-h-11 flex-1 resize-none rounded-2xl border border-slate-500 bg-slate-50 px-3 py-2.5 text-base text-slate-900 read-only:opacity-60 sm:text-sm"
                     placeholder="אפשר לכתוב, או ללחוץ על המיקרופון"
                   />
                   <button
@@ -1107,15 +1141,19 @@ export default function HiliAssistant() {
         <button
           ref={toggleRef}
           type="button"
-          onClick={() => setOpen((current) => !current)}
+          onClick={() => {
+            focusPanelRef.current = !open;
+            setOpen(!open);
+          }}
           aria-expanded={open}
           aria-controls={panelId}
-          aria-label={open ? "סגירת השיחה עם הילי" : "פתיחת השיחה עם הילי"}
+          aria-label={`${open ? "סגירת השיחה עם הילי" : "פתיחת השיחה עם הילי"}${busy || recording ? `, ${statusLabel}` : ""}`}
           className="flex items-center gap-2 rounded-full bg-white p-1.5 shadow-xl shadow-violet-900/20 ring-2 ring-violet-200"
         >
           <HiliAvatar size={56} />
           <span className="pe-3 text-sm font-extrabold text-violet-900">
             {busy || recording ? statusLabel : "הילי"}
+            {secondsLabel}
           </span>
         </button>
       </div>

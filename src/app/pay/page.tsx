@@ -6,7 +6,10 @@ import Navbar from "@/components/Navbar";
 import PayCheckout from "@/components/PayCheckout";
 import { getSignedInPaddleCustomerId } from "@/lib/paddle-portal";
 
-export const metadata: Metadata = { title: "תשלום" };
+export const metadata: Metadata = {
+  title: "תשלום",
+  robots: { index: false, follow: false },
+};
 
 export default async function PayPage() {
   const paddleCustomerId = await getSignedInPaddleCustomerId();

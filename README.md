@@ -57,7 +57,8 @@
 | `/account` | מפנה לאזור שלי |
 | `/org` | לוח ארגוני |
 | `/manage` | ניהול האתר. רק לאימייל שמופיע ב־`ADMIN_EMAIL` |
-| `/terms` `/privacy` `/refunds` `/accessibility` | דפי הסבר |
+| `/terms` `/privacy` `/refunds` `/cancel` `/accessibility` | דפי הסבר |
+| `/approve` | אישור התנאים בחשבון שאין בו אישור רשום |
 
 ## המערכות שמאחורי האתר
 

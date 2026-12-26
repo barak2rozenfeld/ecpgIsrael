@@ -14,6 +14,25 @@ function retainCustomerId(paddleCustomerId?: string | null) {
   return paddleCustomerId?.startsWith("ctm_") ? paddleCustomerId : null;
 }
 
+/**
+ * Paddle opens the checkout by itself when the address holds "_ptxn". Here the
+ * terms come first, so the address is cleaned while Paddle starts and is put
+ * back right after.
+ */
+function hidePaymentLink() {
+  const address = new URL(window.location.href);
+  if (!address.searchParams.has("_ptxn")) return () => {};
+  const original = address.toString();
+  address.searchParams.delete("_ptxn");
+  const cleaned = address.toString();
+  window.history.replaceState(window.history.state, "", cleaned);
+  return () => {
+    if (window.location.href === cleaned) {
+      window.history.replaceState(window.history.state, "", original);
+    }
+  };
+}
+
 export function loadPaddle(paddleCustomerId?: string | null) {
   if (!isPaddleConfigured) {
     return Promise.resolve(undefined);
@@ -22,6 +41,7 @@ export function loadPaddle(paddleCustomerId?: string | null) {
   const nextCustomerId = retainCustomerId(paddleCustomerId);
   if (!paddlePromise || loadedCustomerId !== nextCustomerId) {
     loadedCustomerId = nextCustomerId;
+    const showPaymentLink = hidePaymentLink();
     paddlePromise = initializePaddle({
       token: paddleClientToken,
       environment: paddleEnvironment,
@@ -43,6 +63,15 @@ export function loadPaddle(paddleCustomerId?: string | null) {
         window.location.assign(url.toString());
       },
     });
+    // A failed load is not kept, so the next click tries again.
+    const current = paddlePromise;
+    current.then(showPaymentLink, showPaymentLink);
+    const forget = () => {
+      if (paddlePromise === current) paddlePromise = null;
+    };
+    current.then((paddle) => {
+      if (!paddle) forget();
+    }, forget);
   }
   return paddlePromise;
 }

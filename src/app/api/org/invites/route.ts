@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hebrewError } from "@/lib/hebrew-error";
 import {
   countOrgSeats,
   findUserIdByEmail,
@@ -73,8 +74,14 @@ export async function POST(request: Request) {
     invited_by: user.id,
   });
   if (error) {
+    console.error("org invite failed", error.message);
     return NextResponse.json(
-      { error: error.message.includes("duplicate") ? "האימייל הזה כבר הוזמן" : error.message },
+      {
+        error:
+          error.code === "23505"
+            ? "האימייל הזה כבר הוזמן"
+            : hebrewError(error, "שליחת ההזמנה נכשלה. אפשר לנסות שוב."),
+      },
       { status: 400 }
     );
   }
@@ -117,7 +124,8 @@ export async function DELETE(request: Request) {
     .eq("org_id", membership.orgId)
     .is("accepted_at", null);
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    console.error("org invite delete failed", error.message);
+    return NextResponse.json({ error: "ביטול ההזמנה נכשל. אפשר לנסות שוב." }, { status: 400 });
   }
   return NextResponse.json({ ok: true });
 }

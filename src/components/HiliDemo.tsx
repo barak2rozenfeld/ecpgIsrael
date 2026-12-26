@@ -21,7 +21,7 @@ export default function HiliDemo() {
 
       <p className="mt-4 ms-auto max-w-[90%] rounded-2xl rounded-ee-md bg-violet-800 px-4 py-3 text-sm leading-6 text-white">
         <span className="sr-only">ההודעה שנשלחה: </span>
-        הייתי במעון הדקל. בפעוטות עבדנו על מעברים, ובבוגרים סיכמנו להכין פינת בחירה.
+        הייתי במעון הדקל. בפעוטות עבדנו על תיווך במעברים, והייתה שיחה קצרה עם הצוות אחרי הארוחה. בבוגרים סיכמנו משימה לביקור הבא: להכין פינת בחירה עם שלוש אפשרויות.
       </p>
       <p className="mt-3 max-w-[90%] rounded-2xl rounded-es-md bg-slate-100 px-4 py-3 text-sm leading-6 text-slate-800">
         <span className="sr-only">התשובה של הילי: </span>
@@ -37,7 +37,7 @@ export default function HiliDemo() {
         ))}
       </ul>
       <p className="mt-4 text-xs text-slate-600">
-        הילי זמינה במסלול המקצועי. את הטיוטה בודקים ומאשרים לפני הפקת הדוח.
+        הילי זמינה במסלול המקצועי ובמסלול הארגוני. את הטיוטה בודקים ומאשרים לפני הפקת הדוח.
       </p>
     </figure>
   );

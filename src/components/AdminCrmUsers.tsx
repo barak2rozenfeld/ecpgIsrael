@@ -96,7 +96,7 @@ export default function AdminCrmUsers({
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) {
-        setError(json.error || "עדכון המשתמש נכשל");
+        setError(json.error || "עדכון החשבון נכשל");
         return;
       }
       await onReload();

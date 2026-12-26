@@ -36,7 +36,7 @@ For each user-facing page, including metadata, placeholders, errors, loading tex
 3. Remove `—` and `–`.
 4. Read the page again and confirm the Hebrew still sounds natural.
 
-Pages to cover: `/`, `/prices`, `/login`, `/signup`, `/welcome`, `/home`, `/history`, `/report`, `/account`, `/forgot-password`, `/reset-password`, `/pay`, `/terms`, `/privacy`, `/refunds`, `/accessibility`, `/org`, `/manage`.
+Pages to cover: `/`, `/prices`, `/login`, `/signup`, `/welcome`, `/home`, `/history`, `/report`, `/account`, `/forgot-password`, `/reset-password`, `/pay`, `/approve`, `/terms`, `/privacy`, `/refunds`, `/cancel`, `/unsubscribe`, `/accessibility`, `/org`, `/manage`.
 
 ## Examples
 

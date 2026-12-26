@@ -38,7 +38,7 @@ export default function OrgInviteBanner({
         יש הזמנה פתוחה לארגון {orgName}, בהרשאת {roleLabel}.
       </p>
       <p className="mt-2 text-sm text-slate-700">
-        השיוך לארגון יתבצע רק אחרי אישור.
+        השיוך לארגון יתבצע רק אחרי אישור. אם יש מנוי אישי פעיל, הוא ממשיך להתחייב עד שמבטלים אותו באזור שלי.
       </p>
       <button
         type="button"

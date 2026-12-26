@@ -1,3 +1,8 @@
+/** The date in Israel, also when the device or the server uses another time zone. */
+export function israelToday(now = new Date()) {
+  return now.toLocaleDateString("he-IL", { timeZone: "Asia/Jerusalem" });
+}
+
 export function parseReportDate(value: string) {
   const text = value.trim();
   if (!text) return null;

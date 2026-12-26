@@ -64,6 +64,12 @@ export default function GlobalError({
           >
             לנסות שוב
           </button>
+          <p style={{ marginTop: 20 }}>
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a href="/" style={{ color: "#5b21b6", fontWeight: 700 }}>
+              לדף הבית
+            </a>
+          </p>
         </main>
       </body>
     </html>

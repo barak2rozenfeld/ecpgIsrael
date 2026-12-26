@@ -15,7 +15,7 @@ import SandboxBanner from "@/components/SandboxBanner";
 import SignOutButton from "@/components/SignOutButton";
 import { getAdminUser } from "@/lib/admin";
 import { refreshBilling } from "@/lib/billing-refresh";
-import { marketingChoice } from "@/lib/legal-consent";
+import { hasLegalApproval, marketingChoice } from "@/lib/legal-consent";
 import { isRetiredPriceId } from "@/lib/paddle-access";
 import { pendingInviteForEmail } from "@/lib/org";
 import { getAccountBilling } from "@/lib/paddle-portal";
@@ -48,7 +48,7 @@ function statusLabel(status: string | undefined) {
     case "active":
       return "פעיל";
     case "trialing":
-      return "בתקופת ניסיון";
+      return "פעיל, לפני החיוב הראשון";
     case "past_due":
       return "תשלום באיחור";
     case "paused":
@@ -92,8 +92,14 @@ export default async function SignedInHomePage({
   if (user && isAdminConfigured()) {
     marketingOptIn = await marketingChoice(user.id).catch(() => false);
   }
+  const needsApproval = user ? !(await hasLegalApproval(user.id)) : false;
   const name = profile?.full_name?.trim();
   const canOpenReport = features.plan !== "none";
+  // Paddle did not answer. That does not mean there is no subscription.
+  const billingUnknown = params.need === "retry" && !canOpenReport;
+  const noPlanText = billingUnknown
+    ? "לא הצלחנו לבדוק את המנוי כרגע. אפשר לנסות שוב בעוד כמה דקות."
+    : "כדי ליצור דוח צריך מנוי פעיל.";
   const canResume =
     Boolean(billing?.hasPaidAccess) &&
     billing?.subscription?.scheduled_change_action === "cancel";
@@ -126,9 +132,9 @@ export default async function SignedInHomePage({
                 ? "אפשר למלא דוח הדרכה, להפיק PDF ולשתף בוואטסאפ."
                 : pendingInvite && pendingOrgName
                   ? "אחרי אישור ההזמנה לארגון אפשר ליצור דוח."
-                  : "כדי ליצור דוח צריך מנוי פעיל."}
+                  : noPlanText}
           </p>
-          {features.canUseHili ? (
+          {features.canUseHili && !needsApproval ? (
             <p className="mt-3 text-sm text-slate-700">
               הילי העוזרת האישית זמינה מהאווטאר בפינת המסך. אפשר להתכתב איתה כבר מהאזור שלי.
             </p>
@@ -137,6 +143,22 @@ export default async function SignedInHomePage({
             <p className="mt-2 text-sm text-slate-600" dir="ltr">
               {user.email}
             </p>
+          ) : null}
+          {needsApproval ? (
+            <div className="mt-6 rounded-2xl bg-amber-50 px-5 py-4">
+              <p className="font-semibold text-amber-950">
+                בחשבון הזה עוד לא נרשם אישור לתנאי השימוש ולמדיניות הפרטיות.
+              </p>
+              <p className="mt-2 text-sm text-slate-700">
+                האישור נדרש פעם אחת, לפני מילוי דוח ולפני שימוש בהילי.
+              </p>
+              <Link
+                href="/approve"
+                className="mt-4 inline-flex rounded-full gradient-bg px-5 py-2.5 text-sm font-bold text-white"
+              >
+                לקריאה ולאישור
+              </Link>
+            </div>
           ) : null}
           {pendingInvite && pendingOrgName ? (
             <OrgInviteBanner
@@ -162,13 +184,13 @@ export default async function SignedInHomePage({
                 <p className="mt-2 text-sm text-slate-700">
                   {pendingInvite && pendingOrgName
                     ? "אחרי אישור ההזמנה לארגון אפשר ליצור דוח."
-                    : "כדי ליצור דוח צריך מנוי פעיל."}
+                    : noPlanText}
                 </p>
                 <Link
-                  href="/prices"
+                  href={billingUnknown ? "/report" : "/prices"}
                   className="mt-4 inline-flex text-sm font-semibold text-violet-800 underline-offset-2 hover:underline"
                 >
-                  לבחירת מסלול
+                  {billingUnknown ? "לנסות שוב" : "לבחירת מסלול"}
                 </Link>
               </div>
             )}
@@ -256,7 +278,7 @@ export default async function SignedInHomePage({
                   ? "אפשר לפתוח דוחות שנשמרו קודם, לצפות בהם או למחוק אותם. שמירת דוחות חדשים כלולה במסלול מקצועי ובמסלול ארגוני."
                   : pendingInvite && pendingOrgName
                     ? "אחרי אישור ההזמנה לארגון אפשר ליצור דוח."
-                    : "כדי ליצור דוח צריך מנוי פעיל."}
+                    : noPlanText}
             </p>
 
             {params.need === "plan" && (
@@ -266,12 +288,22 @@ export default async function SignedInHomePage({
               </p>
             )}
 
+            {params.need === "retry" && (
+              <p role="alert" className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950">
+                לא הצלחנו לבדוק את המנוי מול Paddle כרגע. אין צורך לשלם שוב. אפשר לנסות לפתוח
+                את הדוח בעוד כמה דקות.
+              </p>
+            )}
+
             {(params.cancel === "scheduled" ||
               billing?.subscription?.scheduled_change_action === "cancel") &&
               billing?.hasPaidAccess && (
                 <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950">
                   המנוי יבוטל בסוף התקופה הנוכחית. לא יתבצע חיוב נוסף, והגישה
                   נשארת פתוחה עד שהסטטוס מתעדכן לביטול.
+                  {billing?.subscription?.status === "past_due"
+                    ? " אם יש תשלום באיחור על התקופה הנוכחית, Paddle עשוי להמשיך לנסות לגבות אותו עד סוף התקופה."
+                    : ""}
                 </p>
               )}
 
@@ -303,7 +335,7 @@ export default async function SignedInHomePage({
                     ניהול מנוי וחשבוניות
                   </button>
                 </form>
-              ) : features.plan === "org" || features.plan === "admin" ? null : (
+              ) : features.plan === "org" || features.plan === "admin" || billingUnknown ? null : (
                 <Link
                   href="/prices"
                   className="rounded-full gradient-bg px-6 py-3 text-base font-bold text-white shadow-lg shadow-violet-500/30"
@@ -328,7 +360,7 @@ export default async function SignedInHomePage({
                 לוח בקרה ארגוני
               </Link>
             ) : null}
-            {!billing?.hasPaidAccess && billing?.customerId && features.plan !== "org" ? (
+            {!billing?.hasPaidAccess && billing?.customerId && features.plan !== "org" && !billingUnknown ? (
                 <Link
                   href="/prices"
                   className="rounded-full border border-violet-200 bg-white px-6 py-3 text-base font-semibold text-violet-800"

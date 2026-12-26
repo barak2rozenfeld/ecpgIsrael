@@ -33,7 +33,7 @@ export async function PATCH(request: Request) {
   const admin = createAdminClient();
   const { data: authUser, error: authError } = await admin.auth.admin.getUserById(userId);
   if (authError || !authUser.user) {
-    return NextResponse.json({ error: "המשתמש לא נמצא" }, { status: 404 });
+    return NextResponse.json({ error: "החשבון לא נמצא" }, { status: 404 });
   }
 
   const profilePatch: { full_name?: string; phone?: string | null } = {};

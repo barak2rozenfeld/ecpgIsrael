@@ -14,7 +14,7 @@
 
 ## דפים לבדיקה
 
-`/`, `/prices`, `/login`, `/signup`, `/welcome`, `/home`, `/history`, `/report`, `/account`, `/forgot-password`, `/reset-password`, `/pay`, `/terms`, `/privacy`, `/refunds`, `/accessibility`, `/org`, `/manage`
+`/`, `/prices`, `/login`, `/signup`, `/welcome`, `/home`, `/history`, `/report`, `/account`, `/forgot-password`, `/reset-password`, `/pay`, `/approve`, `/terms`, `/privacy`, `/refunds`, `/cancel`, `/unsubscribe`, `/accessibility`, `/org`, `/manage`
 
 ## Checklist
 
@@ -58,3 +58,7 @@
 ## ריצה: גרסה 1.14.0, 26 בדצמבר 2026
 
 - הודעות טפסים ושגיאות בעברית, פנייה לנשים ולגברים, בלי מקף גדול בטקסט החדש.
+
+## ריצה: גרסה 1.15.0, 26 בדצמבר 2026
+
+- רץ. תוקנו ניסוחים שפנו רק לקבוצה אחת, ונוסח חלון התשלום. 13 דפים נסרקו בלי מקף גדול.

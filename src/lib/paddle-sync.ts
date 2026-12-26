@@ -100,22 +100,28 @@ export async function ensureCustomer(customerId: string, eventAt: string | null)
   return { customer_id: customer.id, email: customer.email };
 }
 
-/** Read the customer of an email and all their subscriptions from Paddle. */
+/**
+ * Read every customer of an email, and all their subscriptions, from Paddle.
+ * Returns the customer ids. Throws when Paddle does not answer, so a failed
+ * lookup is never taken as "no subscription".
+ */
 export async function syncBillingByEmail(email: string) {
   const paddle = getPaddleInstance();
-  const customers = await paddle.customers.list({ email: [email] }).next();
-  const customer = customers[0];
-  if (!customer) return null;
-
   const now = new Date().toISOString();
-  await saveCustomer(customer, now);
-  const subscriptions = await paddle.subscriptions
-    .list({ customerId: [customer.id] })
-    .next();
-  for (const subscription of subscriptions) {
+  const customerIds: string[] = [];
+  for await (const customer of paddle.customers.list({
+    email: [email],
+    status: ["active", "archived"],
+  })) {
+    await saveCustomer(customer, now);
+    customerIds.push(customer.id);
+  }
+  if (!customerIds.length) return customerIds;
+
+  for await (const subscription of paddle.subscriptions.list({ customerId: customerIds })) {
     await saveSubscription(subscription, now);
   }
-  return customer.id;
+  return customerIds;
 }
 
 export async function syncSubscriptionFromPaddle(

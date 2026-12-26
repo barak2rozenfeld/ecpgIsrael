@@ -5,7 +5,10 @@ import Footer from "@/components/Footer";
 import ForgotPasswordForm from "@/components/ForgotPasswordForm";
 import Logo from "@/components/Logo";
 
-export const metadata: Metadata = { title: "שחזור סיסמה" };
+export const metadata: Metadata = {
+  title: "שחזור סיסמה",
+  robots: { index: false, follow: false },
+};
 
 export default async function ForgotPasswordPage({
   searchParams,

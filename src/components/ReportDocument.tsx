@@ -1,4 +1,5 @@
 import { forwardRef } from "react";
+import { israelToday } from "@/lib/report-dates";
 import { REPORT_ROWS, type ReportForm } from "@/lib/report-form";
 
 const ReportDocument = forwardRef<
@@ -173,7 +174,7 @@ const ReportDocument = forwardRef<
           paddingTop: "18px",
         }}
       >
-        נוצר מטופס התיעוד · {form.reportDate || new Date().toLocaleDateString("he-IL")}
+        נוצר מטופס התיעוד · {form.reportDate || israelToday()}
       </div>
     </div>
   );
@@ -184,6 +185,15 @@ function LineItem({ label, value }: { label: string; value: string }) {
     <div style={{ margin: "8px 0", overflowWrap: "break-word" }}>
       <strong style={{ color: "#5b21b6" }}>{label}:</strong> {value}
     </div>
+  );
+}
+
+/** Printed instead of the report while text from Hili was not approved. */
+export function UnapprovedPrintNote() {
+  return (
+    <p style={{ padding: "40px", fontSize: "16px", textAlign: "right" }}>
+      הדוח כולל טקסט שהילי מילאה ועדיין לא אושר. לפני הדפסה צריך לבדוק אותו ולאשר בטופס.
+    </p>
   );
 }
 

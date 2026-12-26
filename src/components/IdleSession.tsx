@@ -128,11 +128,10 @@ export default function IdleSession() {
 
   return (
     <div
-      role="alertdialog"
-      aria-labelledby="idle-warning-title"
+      role="alert"
       className="fixed inset-x-0 top-0 z-[80] border-b border-amber-200 bg-amber-50 px-5 py-3 text-center text-sm font-semibold text-amber-950 shadow-sm"
     >
-      <p id="idle-warning-title">
+      <p>
         החיבור ינותק בעוד כמה דקות בגלל חוסר פעילות.
       </p>
       <button

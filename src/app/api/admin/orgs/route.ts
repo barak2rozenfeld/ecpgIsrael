@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hebrewError } from "@/lib/hebrew-error";
 import { getAdminUser } from "@/lib/admin";
 import { countOrgSeats, findUserIdByEmail } from "@/lib/org";
 import { deliverOrgInvite, inviteMailto } from "@/lib/org-invite";
@@ -23,7 +24,11 @@ export async function GET() {
     .select("id, name, contact_email, seat_limit, active, created_at")
     .order("created_at", { ascending: false });
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    console.error("org request failed", error.message);
+    return NextResponse.json(
+      { error: hebrewError(error, "הפעולה על הארגונים נכשלה. אפשר לנסות שוב.") },
+      { status: 400 }
+    );
   }
 
   const rows = [];
@@ -83,7 +88,8 @@ export async function POST(request: Request) {
     .select("id")
     .single();
   if (error || !org) {
-    return NextResponse.json({ error: error?.message || "יצירת הארגון נכשלה" }, { status: 400 });
+    console.error("org create failed", error?.message);
+    return NextResponse.json({ error: hebrewError(error, "יצירת הארגון נכשלה") }, { status: 400 });
   }
 
   const existingUserId = await findUserIdByEmail(adminEmail);
@@ -94,7 +100,11 @@ export async function POST(request: Request) {
       .update({ org_id: org.id, role: "admin", tier: "org" })
       .eq("id", existingUserId);
     if (profileError) {
-      return NextResponse.json({ error: profileError.message }, { status: 400 });
+      console.error("org admin update failed", profileError.message);
+      return NextResponse.json(
+        { error: hebrewError(profileError, "הארגון נוצר, אבל שיוך החשבון לניהול נכשל") },
+        { status: 400 }
+      );
     }
   } else {
     const { error: inviteError } = await admin.from("org_invites").insert({
@@ -104,7 +114,11 @@ export async function POST(request: Request) {
       invited_by: adminUser.id,
     });
     if (inviteError) {
-      return NextResponse.json({ error: inviteError.message }, { status: 400 });
+      console.error("org admin invite failed", inviteError.message);
+      return NextResponse.json(
+        { error: hebrewError(inviteError, "הארגון נוצר, אבל שמירת ההזמנה לניהול נכשלה") },
+        { status: 400 }
+      );
     }
   }
 
@@ -149,7 +163,11 @@ export async function PATCH(request: Request) {
     .update({ active: body.active })
     .eq("id", body.id);
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    console.error("org request failed", error.message);
+    return NextResponse.json(
+      { error: hebrewError(error, "הפעולה על הארגונים נכשלה. אפשר לנסות שוב.") },
+      { status: 400 }
+    );
   }
   return NextResponse.json({ ok: true });
 }

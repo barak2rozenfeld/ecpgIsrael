@@ -9,7 +9,7 @@ export type ReportRow = {
 };
 
 export const REPORT_ROWS: ReportRow[] = [
-  { key: "manager", label: "מנהלת", color: "#6d28d9", bg: "#f3e8ff", staff: false },
+  { key: "manager", label: "ניהול המעון", color: "#6d28d9", bg: "#f3e8ff", staff: false },
   { key: "infants", label: "תינוקות", color: "#1e40af", bg: "#dbeafe", staff: true },
   { key: "toddlers", label: "פעוטות", color: "#065f46", bg: "#d1fae5", staff: true },
   { key: "olders", label: "בוגרים", color: "#92400e", bg: "#fef3c7", staff: true },
@@ -76,13 +76,18 @@ export function sameReportForm(a: ReportForm, b: ReportForm) {
   return [...keys].every((key) => (a[key] ?? "") === (b[key] ?? ""));
 }
 
-/** Copy previous values into empty fields only. Text that was typed stays. */
+/**
+ * Copy previous values into empty fields only. Text that was typed stays. Text
+ * that Hili wrote and nobody approved still needs approval after the copy.
+ */
 export function fillEmptyFields(form: ReportForm, previous: ReportForm): ReportForm {
   const next = { ...form };
   for (const [key, value] of Object.entries(previous)) {
-    // The date belongs to this visit, and so does the Hili review mark.
+    // The date belongs to this visit.
     if (key === "reportDate" || key === HILI_REVIEW) continue;
-    if (!next[key]?.trim() && value.trim()) next[key] = value;
+    if (next[key]?.trim() || !value.trim()) continue;
+    next[key] = value;
+    if (previous[HILI_REVIEW] === "1") next[HILI_REVIEW] = "1";
   }
   return next;
 }

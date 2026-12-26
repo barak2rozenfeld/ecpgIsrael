@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hebrewError } from "@/lib/hebrew-error";
 import { getOrgMembership } from "@/lib/org";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { getUser } from "@/lib/supabase/user";
@@ -37,7 +38,11 @@ export async function PATCH(request: Request) {
     .eq("id", body.userId)
     .eq("org_id", membership.orgId);
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    console.error("org member update failed", error.message);
+    return NextResponse.json(
+      { error: hebrewError(error, "עדכון הצוות נכשל. אפשר לנסות שוב.") },
+      { status: 400 }
+    );
   }
   return NextResponse.json({ ok: true });
 }
@@ -69,7 +74,11 @@ export async function DELETE(request: Request) {
     .eq("id", body.userId)
     .eq("org_id", membership.orgId);
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    console.error("org member update failed", error.message);
+    return NextResponse.json(
+      { error: hebrewError(error, "עדכון הצוות נכשל. אפשר לנסות שוב.") },
+      { status: 400 }
+    );
   }
   return NextResponse.json({ ok: true });
 }

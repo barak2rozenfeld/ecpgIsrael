@@ -8,7 +8,10 @@ import { confirmedPayment } from "@/lib/checkout-email";
 import { site } from "@/lib/site";
 import { getUser } from "@/lib/supabase/user";
 
-export const metadata: Metadata = { title: "המשך אחרי תשלום" };
+export const metadata: Metadata = {
+  title: "המשך אחרי תשלום",
+  robots: { index: false, follow: false },
+};
 
 export default async function WelcomePage({
   searchParams,

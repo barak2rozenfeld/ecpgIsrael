@@ -8,6 +8,9 @@ import { getUser } from "@/lib/supabase/user";
 
 type ReportData = Record<string, string>;
 
+/** Far above a long report, and small enough to keep the lists fast. */
+const MAX_REPORT_CHARS = 200_000;
+
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -118,6 +121,12 @@ export async function POST(request: Request) {
   const data = body?.data;
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     return NextResponse.json({ error: "חסרים פרטי הדוח" }, { status: 400 });
+  }
+  if (JSON.stringify(data).length > MAX_REPORT_CHARS) {
+    return NextResponse.json(
+      { error: "הדוח ארוך מדי לשמירה. אפשר לקצר אותו או לחלק לשני דוחות." },
+      { status: 413 }
+    );
   }
   if (body?.userId && body.userId !== user.id) {
     return NextResponse.json(

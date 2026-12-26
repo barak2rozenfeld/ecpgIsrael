@@ -1,6 +1,7 @@
 import { getAccountBilling } from "@/lib/paddle-portal";
 import { getPaddleInstance } from "@/lib/paddle-server";
 import {
+  isCatalogPriceId,
   pickAccessSubscription,
   subscriptionGrantsPaidAccess,
   type MirroredSubscription,
@@ -10,21 +11,25 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 async function subscriptionsForCustomer(customerId: string) {
   const admin = createAdminClient();
-  const { data } = await admin
+  const { data, error } = await admin
     .from("subscriptions")
     .select(
       "subscription_id, customer_id, status, price_id, product_id, scheduled_change_action, scheduled_change_at"
     )
     .eq("customer_id", customerId)
     .order("updated_at", { ascending: false });
+  // An empty list would delete the account while the subscription still charges.
+  if (error) throw new Error(error.message);
   return (data ?? []) as MirroredSubscription[];
 }
 
 async function cancelActiveSubscriptions(customerId: string) {
   const paddle = getPaddleInstance();
   const subscriptions = await subscriptionsForCustomer(customerId);
+  // The Paddle account also sells another product, which is not touched here.
   const active = subscriptions.filter(
-    (subscription) => subscription.status !== "canceled"
+    (subscription) =>
+      subscription.status !== "canceled" && isCatalogPriceId(subscription.price_id)
   );
 
   for (const subscription of active) {
@@ -40,31 +45,29 @@ async function cancelActiveSubscriptions(customerId: string) {
   return pickAccessSubscription(await subscriptionsForCustomer(customerId));
 }
 
+/**
+ * Cancel everything that still bills this email. The list comes from Paddle and
+ * not only from our copy. If Paddle does not answer this throws, and the
+ * account is not deleted while a subscription may still be charging.
+ */
 export async function prepareAccountDeletion(userId: string, email: string) {
-  const billing = await getAccountBilling();
-  let customerId = billing?.customerId ?? null;
+  const normalized = email.trim().toLowerCase();
+  // Read before the sync, which can move the account to another customer. The
+  // earlier customer may have a different email in Paddle by now.
+  const linked = (await getAccountBilling())?.customerIds ?? [];
+  const customerIds = new Set([...linked, ...(await syncBillingByEmail(normalized))]);
 
-  if (!customerId || !billing?.subscription) {
-    customerId = (await syncBillingByEmail(email)) ?? customerId;
-  } else if (
-    billing.subscription.status !== "canceled" &&
-    billing.subscription.scheduled_change_action !== "cancel"
-  ) {
-    await syncSubscriptionFromPaddle(
-      billing.subscription.subscription_id,
-      new Date().toISOString()
-    );
+  let subscription: MirroredSubscription | null = null;
+  for (const customerId of customerIds) {
+    subscription = (await cancelActiveSubscriptions(customerId)) ?? subscription;
   }
 
-  const subscription = customerId
-    ? await cancelActiveSubscriptions(customerId)
-    : billing?.subscription ?? null;
-
   return {
-    customerId,
+    customerIds: [...customerIds],
+    customerId: subscription?.customer_id ?? [...customerIds][0] ?? null,
     subscriptionId: subscription?.subscription_id ?? null,
     userId,
-    email: email.trim().toLowerCase(),
+    email: normalized,
   };
 }
 

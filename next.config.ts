@@ -37,6 +37,13 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      {
+        // One address for the site, so a sign-in is not lost between two hosts.
+        source: "/:path((?!api/).*)",
+        has: [{ type: "host", value: "www.ecpgisrael.space" }],
+        destination: "https://ecpgisrael.space/:path",
+        permanent: true,
+      },
       { source: "/index.html", destination: "/", permanent: true },
       { source: "/report.html", destination: "/report", permanent: true },
       { source: "/join.html", destination: "/signup", permanent: true },
@@ -121,6 +128,10 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/account/:path*",
+        headers: privateHtmlHeaders,
+      },
+      {
+        source: "/approve",
         headers: privateHtmlHeaders,
       },
       {

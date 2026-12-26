@@ -2,11 +2,13 @@ import { NextResponse } from "next/server";
 import { getPlanFeatures } from "@/lib/plan-access";
 import { getUser } from "@/lib/supabase/user";
 import {
+  claimHiliRequest,
   getAccountHiliUsage,
   getHiliProviderState,
-  reportAlreadyCounted,
-  siteDraftsRemaining,
+  hiliAccountReportLimit,
+  type HiliLimit,
 } from "@/lib/hili";
+import { legalApproval } from "@/lib/legal-consent";
 import { withinRateLimit } from "@/lib/rate-limit";
 import type { User } from "@supabase/supabase-js";
 import type { PlanFeatures } from "@/lib/plan-access";
@@ -27,6 +29,25 @@ export async function requireHiliUser(): Promise<
     return {
       error: NextResponse.json(
         { error: "הילי כלולה במסלול המקצועי ובמסלול הארגוני." },
+        { status: 403 }
+      ),
+    };
+  }
+
+  // Hili sends the text to another company, so the terms come first.
+  const approval = await legalApproval(user.id);
+  if (approval === "unknown") {
+    return {
+      error: NextResponse.json(
+        { error: "הילי לא זמינה כרגע. אפשר לנסות שוב בעוד רגע, או למלא בטופס הידני." },
+        { status: 503 }
+      ),
+    };
+  }
+  if (approval === "no") {
+    return {
+      error: NextResponse.json(
+        { error: "לפני השימוש בהילי צריך לאשר את תנאי השימוש ואת מדיניות הפרטיות באזור שלי." },
         { status: 403 }
       ),
     };
@@ -73,26 +94,32 @@ export function hiliReportKey(docId: unknown, sessionId: string) {
   return typeof docId === "string" && UUID_RE.test(docId) ? docId.toLowerCase() : sessionId;
 }
 
-export async function assertAccountQuota(userId: string, reportKey: string) {
-  const usage = await getAccountHiliUsage(userId);
-  const already = await reportAlreadyCounted(userId, reportKey);
-  if (!already && usage.reportsRemaining <= 0) {
+/** What the user sees when a monthly limit was reached. */
+export async function hiliLimitResponse(userId: string, limit: HiliLimit) {
+  const text: Record<HiliLimit, string> = {
+    account_limit: `הגעת לתקרה החודשית של הילי: עד ${hiliAccountReportLimit()} דוחות בחודש. הטופס הידני נשאר פתוח.`,
+    site_limit: "הגעת לתקרה החודשית של הילי באתר. הטופס הידני נשאר פתוח.",
+    message_limit: "הגעת לתקרת ההודעות החודשית של הילי. הטופס הידני נשאר פתוח.",
+    audio_limit: "הגעת לתקרת דקות ההקלטה החודשית. הטופס הידני נשאר פתוח.",
+  };
+  return NextResponse.json(
+    { error: text[limit], usage: await getAccountHiliUsage(userId).catch(() => null) },
+    { status: 429 }
+  );
+}
+
+/** Reserve the request. Returns its id, or the answer that stops it. */
+export async function claimHili(
+  request: Parameters<typeof claimHiliRequest>[0]
+): Promise<string | NextResponse> {
+  try {
+    const claim = await claimHiliRequest(request);
+    return claim.limit ? hiliLimitResponse(request.userId, claim.limit) : claim.eventId;
+  } catch (error) {
+    console.error("Hili allowance check failed", (error as Error).message);
     return NextResponse.json(
-      {
-        error: `הגעת לתקרה החודשית של הילי: עד ${usage.reportsLimit} דוחות בחודש. הטופס הידני נשאר פתוח.`,
-        usage,
-      },
-      { status: 429 }
+      { error: "הילי לא זמינה כרגע. אפשר לנסות שוב בעוד רגע, או למלא בטופס הידני." },
+      { status: 503 }
     );
   }
-  if (!already && (await siteDraftsRemaining()) <= 0) {
-    return NextResponse.json(
-      {
-        error: "הגעת לתקרה החודשית של הילי באתר. הטופס הידני נשאר פתוח.",
-        usage,
-      },
-      { status: 429 }
-    );
-  }
-  return { usage, already };
 }

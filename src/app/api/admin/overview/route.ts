@@ -51,7 +51,8 @@ export async function GET() {
   for (let page = 1; page <= 500; page += 1) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 100 });
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      console.error("admin user list failed", error.message);
+      return NextResponse.json({ error: "לא ניתן לטעון את רשימת המשתמשים כרגע." }, { status: 500 });
     }
     for (const user of data.users) {
       users.push({

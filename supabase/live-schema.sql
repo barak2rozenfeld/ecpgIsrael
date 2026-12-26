@@ -1,4 +1,4 @@
--- Snapshot of the live database structure (public schema), taken for version 1.14.0.
+-- Snapshot of the live database structure (public schema), taken for version 1.15.0.
 -- Run on an empty Supabase project to rebuild tables, constraints, functions, triggers and access rules.
 -- It holds no user data. After restoring, check Auth settings and email templates in the dashboard.
 
@@ -80,7 +80,8 @@ create table if not exists public.legal_consents (
   terms_version text not null,
   privacy_version text not null,
   source text default 'signup'::text not null,
-  accepted_at timestamp with time zone default now() not null
+  accepted_at timestamp with time zone default now() not null,
+  paddle_transaction_id text
 );
 
 create table if not exists public.org_invites (
@@ -244,6 +245,8 @@ CREATE INDEX legal_consents_email_idx ON public.legal_consents USING btree (lowe
 
 CREATE INDEX legal_consents_user_idx ON public.legal_consents USING btree (user_id);
 
+CREATE UNIQUE INDEX legal_consents_transaction_key ON public.legal_consents USING btree (paddle_transaction_id);
+
 CREATE INDEX org_invites_email_idx ON public.org_invites USING btree (lower(email));
 
 CREATE UNIQUE INDEX org_invites_org_email_idx ON public.org_invites USING btree (org_id, lower(email));
@@ -321,15 +324,139 @@ begin
   set accepted_at = now()
   where id = invite.id;
 
-  update public.reports
-  set org_id = invite.org_id
-  where user_id = p_user_id
-    and org_id is null;
-
+  -- Reports from before joining stay private. New reports get the
+  -- organization when they are saved.
   return invite.org_id;
 end;
 $function$
 ;
+
+create or replace function public.hili_month_usage(p_user_id uuid)
+returns table (reports integer, messages integer, audio_seconds numeric, site_reports integer)
+language sql
+stable
+security definer
+set search_path to 'public'
+as $function$
+  select
+    (count(*) filter (where e.user_id = p_user_id and e.kind = 'draft'))::integer,
+    (count(*) filter (where e.user_id = p_user_id and e.kind = 'chat'))::integer,
+    coalesce(sum(e.audio_seconds) filter (where e.user_id = p_user_id and e.kind = 'transcribe'), 0),
+    (count(*) filter (where e.kind = 'draft'))::integer
+  from public.hili_usage_events e
+  where e.error_code is null
+    and e.created_at >= date_trunc('month', now() at time zone 'utc') at time zone 'utc';
+$function$;
+
+-- One unit covers a limited number of messages about one report.
+create or replace function public.hili_report_covered(
+  p_user_id uuid,
+  p_report_key text,
+  p_messages_per_report integer,
+  p_pending integer
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path to 'public'
+as $function$
+  select count(*) filter (where e.kind = 'draft') > 0
+  from public.hili_usage_events e
+  where e.user_id = p_user_id
+    and e.report_session_id = p_report_key
+    and e.error_code is null
+    and e.created_at >= date_trunc('month', now() at time zone 'utc') at time zone 'utc';
+$function$;
+
+-- Check the limits and write the request down before the provider is called.
+create or replace function public.hili_claim_request(
+  p_user_id uuid,
+  p_kind text,
+  p_report_key text,
+  p_audio_seconds numeric,
+  p_cost_agorot integer,
+  p_report_limit integer,
+  p_site_limit integer,
+  p_messages_per_report integer,
+  p_audio_limit_seconds integer
+)
+returns table (status text, event_id uuid)
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  used record;
+  new_id uuid;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('hili:' || p_user_id::text, 0));
+  select * into used from public.hili_month_usage(p_user_id);
+
+  if not public.hili_report_covered(p_user_id, p_report_key, p_messages_per_report, 0) then
+    if used.reports >= p_report_limit then
+      return query select 'account_limit'::text, null::uuid;
+      return;
+    end if;
+    if used.site_reports >= p_site_limit then
+      return query select 'site_limit'::text, null::uuid;
+      return;
+    end if;
+  end if;
+
+  -- Also covers conversations that never became a report.
+  if p_kind = 'chat' and used.messages >= p_report_limit * p_messages_per_report then
+    return query select 'message_limit'::text, null::uuid;
+    return;
+  end if;
+  if p_kind = 'transcribe' and used.audio_seconds + p_audio_seconds > p_audio_limit_seconds then
+    return query select 'audio_limit'::text, null::uuid;
+    return;
+  end if;
+
+  insert into public.hili_usage_events
+    (user_id, kind, report_session_id, audio_seconds, estimated_cost_agorot)
+  values (p_user_id, p_kind, p_report_key, coalesce(p_audio_seconds, 0), coalesce(p_cost_agorot, 0))
+  returning id into new_id;
+
+  return query select 'ok'::text, new_id;
+end;
+$function$;
+
+-- Take one report from the allowance, once, when Hili filled something in it.
+-- The message that is being answered is already written down.
+create or replace function public.hili_count_report(
+  p_user_id uuid,
+  p_report_key text,
+  p_report_limit integer,
+  p_site_limit integer,
+  p_messages_per_report integer
+)
+returns text
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  used record;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('hili:' || p_user_id::text, 0));
+  perform pg_advisory_xact_lock(hashtextextended('hili:site', 0));
+  if public.hili_report_covered(p_user_id, p_report_key, p_messages_per_report, 1) then
+    return 'already';
+  end if;
+  select * into used from public.hili_month_usage(p_user_id);
+  if used.reports >= p_report_limit then
+    return 'account_limit';
+  end if;
+  if used.site_reports >= p_site_limit then
+    return 'site_limit';
+  end if;
+  insert into public.hili_usage_events (user_id, kind, report_session_id)
+  values (p_user_id, 'draft', p_report_key);
+  return 'counted';
+end;
+$function$;
 
 CREATE OR REPLACE FUNCTION public.customer_ids_for_email(p_email text)
  RETURNS TABLE(customer_id text)
@@ -888,6 +1015,14 @@ grant SELECT on public.subscriptions to authenticated;
 
 revoke all on function public.accept_org_invite(p_user_id uuid, p_email text) from public, anon, authenticated;
 grant execute on function public.accept_org_invite(p_user_id uuid, p_email text) to service_role;
+revoke all on function public.hili_month_usage(uuid) from public, anon, authenticated;
+grant execute on function public.hili_month_usage(uuid) to service_role;
+revoke all on function public.hili_report_covered(uuid, text, integer, integer) from public, anon, authenticated;
+grant execute on function public.hili_report_covered(uuid, text, integer, integer) to service_role;
+revoke all on function public.hili_claim_request(uuid, text, text, numeric, integer, integer, integer, integer, integer) from public, anon, authenticated;
+grant execute on function public.hili_claim_request(uuid, text, text, numeric, integer, integer, integer, integer, integer) to service_role;
+revoke all on function public.hili_count_report(uuid, text, integer, integer, integer) from public, anon, authenticated;
+grant execute on function public.hili_count_report(uuid, text, integer, integer, integer) to service_role;
 
 revoke all on function public.customer_ids_for_email(p_email text) from public, anon, authenticated;
 grant execute on function public.customer_ids_for_email(p_email text) to service_role;

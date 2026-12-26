@@ -7,7 +7,10 @@ import Logo from "@/components/Logo";
 import ResetPasswordForm from "@/components/ResetPasswordForm";
 import { getUser } from "@/lib/supabase/user";
 
-export const metadata: Metadata = { title: "סיסמה חדשה" };
+export const metadata: Metadata = {
+  title: "סיסמה חדשה",
+  robots: { index: false, follow: false },
+};
 
 export default async function ResetPasswordPage() {
   const user = await getUser();

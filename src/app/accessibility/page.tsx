@@ -5,6 +5,7 @@ import Footer from "@/components/Footer";
 import { site, whatsappLink, hasContact } from "@/lib/site";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/accessibility" },
   title: "הצהרת נגישות",
   description: `הצהרת הנגישות של ${site.name}.`,
 };

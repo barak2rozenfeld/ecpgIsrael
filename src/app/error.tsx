@@ -46,6 +46,11 @@ export default function RouteError({
       >
         לנסות שוב
       </button>
+      {/* A full load, because the page that failed is still in memory. */}
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+      <a href="/" className="mt-5 text-sm font-semibold text-violet-800 underline underline-offset-2">
+        לדף הבית
+      </a>
     </main>
   );
 }

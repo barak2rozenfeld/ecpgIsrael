@@ -58,11 +58,11 @@ export async function POST() {
       subscriptionId: prepared.subscriptionId,
     });
 
-    if (prepared.customerId) {
+    for (const customerId of prepared.customerIds) {
       await admin
         .from("customers")
-        .update({ email: `deleted+${prepared.customerId}@invalid.local` })
-        .eq("customer_id", prepared.customerId);
+        .update({ email: `deleted+${customerId}@invalid.local` })
+        .eq("customer_id", customerId);
     }
 
     if (orgState.kind === "last-member") {

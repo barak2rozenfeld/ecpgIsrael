@@ -6,6 +6,7 @@ import Footer from "@/components/Footer";
 import { site, whatsappLink } from "@/lib/site";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/cancel" },
   title: "ביטול עסקה",
   description: `איך מבטלים מנוי או עסקה בשירות ${site.name}.`,
 };
@@ -42,6 +43,7 @@ export default function CancelPage() {
                   אזור שלי
                 </Link>{" "}
                 ובוחרים בביטול המנוי. לא יהיה חיוב נוסף, והגישה נשארת עד סוף התקופה ששולמה.
+                אם יש תשלום באיחור על התקופה הנוכחית, Paddle עשוי להמשיך לנסות לגבות אותו עד סוף התקופה.
               </li>
               <li>
                 <strong>במייל:</strong>{" "}

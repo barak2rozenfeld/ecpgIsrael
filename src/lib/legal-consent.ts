@@ -1,5 +1,6 @@
+import type { CheckoutApproval } from "@/lib/checkout-approval";
 import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 
 /**
@@ -34,6 +35,76 @@ export async function saveMarketingChoice(options: {
   if (error) {
     throw new Error(error.message);
   }
+}
+
+/**
+ * Whether this account ever approved the terms and the privacy policy. An
+ * account that was invited or opened before the approval was recorded has none.
+ */
+export async function legalApproval(userId: string): Promise<"yes" | "no" | "unknown"> {
+  if (!isAdminConfigured()) return "unknown";
+  const { count, error } = await createAdminClient()
+    .from("legal_consents")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("terms_accepted", true)
+    .eq("privacy_accepted", true);
+  if (error) {
+    console.error("Legal approval lookup failed", error.message);
+    return "unknown";
+  }
+  return (count ?? 0) > 0 ? "yes" : "no";
+}
+
+/** A database failure does not lock people out of their reports. */
+export async function hasLegalApproval(userId: string) {
+  return (await legalApproval(userId)) !== "no";
+}
+
+/** Approval that was given inside the account. The marketing choice stays. */
+export async function saveLegalApproval(options: { userId: string; email: string }) {
+  const { error } = await createAdminClient().from("legal_consents").insert({
+    user_id: options.userId,
+    email: options.email.trim().toLowerCase(),
+    terms_accepted: true,
+    privacy_accepted: true,
+    marketing_opt_in: await marketingChoice(options.userId),
+    terms_version: TERMS_VERSION,
+    privacy_version: PRIVACY_VERSION,
+    source: "account",
+  });
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Approval that was given before the payment. It arrives with the transaction,
+ * so it is stored once for each payment, also when Paddle repeats the event.
+ */
+export async function saveCheckoutApproval(options: {
+  transactionId: string;
+  email: string;
+  approval: CheckoutApproval;
+}) {
+  const admin = createAdminClient();
+  const email = options.email.trim().toLowerCase();
+  const { data: userId, error: userError } = await admin.rpc("find_user_id_by_email", {
+    p_email: email,
+  });
+  if (userError) throw new Error(userError.message);
+  const { error } = await admin.from("legal_consents").insert({
+    user_id: userId ?? null,
+    email,
+    terms_accepted: true,
+    privacy_accepted: true,
+    marketing_opt_in: userId ? await marketingChoice(userId as string) : false,
+    terms_version: options.approval.termsVersion,
+    privacy_version: options.approval.privacyVersion,
+    source: "checkout",
+    accepted_at: options.approval.acceptedAt,
+    paddle_transaction_id: options.transactionId,
+  });
+  // 23505: this payment is already recorded.
+  if (error && error.code !== "23505") throw new Error(error.message);
 }
 
 export async function marketingChoice(userId: string) {

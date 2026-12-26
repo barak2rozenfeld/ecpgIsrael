@@ -5,8 +5,8 @@ import {
   subscriptionGrantsPaidAccess,
   type MirroredSubscription,
 } from "@/lib/paddle-access";
-import { getPaddleInstance } from "@/lib/paddle-server";
-import { saveCustomer, saveSubscription } from "@/lib/paddle-sync";
+import { getAccountBilling } from "@/lib/paddle-portal";
+import { syncBillingByEmail } from "@/lib/paddle-sync";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { getUser } from "@/lib/supabase/user";
 
@@ -21,13 +21,14 @@ export function isAdminEmail(email: string | null | undefined) {
 
 async function subscriptionsForCustomer(customerId: string) {
   const admin = createAdminClient();
-  const { data } = await admin
+  const { data, error } = await admin
     .from("subscriptions")
     .select(
       "subscription_id, customer_id, status, price_id, product_id, scheduled_change_action, scheduled_change_at"
     )
     .eq("customer_id", customerId)
     .order("updated_at", { ascending: false });
+  if (error) throw new Error(error.message);
 
   return (data ?? []) as MirroredSubscription[];
 }
@@ -65,42 +66,35 @@ async function billingFromMirror(email: string) {
   };
 }
 
-async function syncPaidAccessFromPaddle(email: string) {
+/** "unknown" means that Paddle did not answer, and not that nothing was paid. */
+export type PaidAccess = "paid" | "none" | "unknown";
+
+async function syncPaidAccessFromPaddle(email: string): Promise<PaidAccess> {
   try {
-    const paddle = getPaddleInstance();
-    const customers = await paddle.customers.list({ email: [email] }).next();
-    const customer = customers[0];
-    if (!customer) return false;
-
-    await saveCustomer(customer, new Date().toISOString());
-    const subscriptions = await paddle.subscriptions
-      .list({ customerId: [customer.id] })
-      .next();
-
-    for (const subscription of subscriptions) {
-      await saveSubscription(subscription, new Date().toISOString());
-    }
-
-    const mirrored = await billingFromMirror(email);
-    return mirrored.hasPaidAccess;
+    await syncBillingByEmail(email);
+    return (await billingFromMirror(email)).hasPaidAccess ? "paid" : "none";
   } catch (error) {
     console.error("Paddle paid-access lookup failed:", error);
-    return false;
+    return "unknown";
   }
+}
+
+export async function paidAccessForEmail(email: string): Promise<PaidAccess> {
+  const normalized = normalizeEmail(email);
+  if (!normalized) return "none";
+  if (isAdminEmail(normalized)) return "paid";
+  if (!isAdminConfigured()) return "none";
+  if (await emailHasOrgAccess(normalized)) return "paid";
+
+  const mirrored = await billingFromMirror(normalized);
+  if (mirrored.hasPaidAccess) return "paid";
+
+  return syncPaidAccessFromPaddle(normalized);
 }
 
 /** True when this email has a catalog subscription or accepted org membership. */
 export async function emailHasPaidAccess(email: string) {
-  const normalized = normalizeEmail(email);
-  if (!normalized) return false;
-  if (isAdminEmail(normalized)) return true;
-  if (!isAdminConfigured()) return false;
-  if (await emailHasOrgAccess(normalized)) return true;
-
-  const mirrored = await billingFromMirror(normalized);
-  if (mirrored.hasPaidAccess) return true;
-
-  return syncPaidAccessFromPaddle(normalized);
+  return (await paidAccessForEmail(email)) === "paid";
 }
 
 /** Signup stays open for a pending org invite, before the invite is accepted. */
@@ -109,8 +103,10 @@ export async function emailCanSignUp(email: string) {
   return emailHasPendingOrgInvite(email);
 }
 
-export async function userHasAppAccess() {
+export async function userPaidAccess(): Promise<PaidAccess> {
   const user = await getUser();
-  if (!user?.email) return false;
-  return emailHasPaidAccess(user.email);
+  if (!user?.email) return "none";
+  // The linked customer counts also when its email was changed in Paddle.
+  if ((await getAccountBilling())?.hasPaidAccess) return "paid";
+  return paidAccessForEmail(user.email);
 }

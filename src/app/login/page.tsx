@@ -8,7 +8,10 @@ import Footer from "@/components/Footer";
 import { safeNextPath } from "@/lib/after-login";
 import { getUser } from "@/lib/supabase/user";
 
-export const metadata: Metadata = { title: "התחברות" };
+export const metadata: Metadata = {
+  title: "התחברות",
+  robots: { index: false, follow: false },
+};
 
 function loginNotice(reason?: string, problem?: string | null) {
   if (reason === "idle") {

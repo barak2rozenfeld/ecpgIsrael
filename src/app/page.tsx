@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import Background from "@/components/Background";
 import Navbar from "@/components/Navbar";
@@ -7,6 +8,8 @@ import Faq from "@/components/Faq";
 import HiliDemo from "@/components/HiliDemo";
 import SampleReport from "@/components/SampleReport";
 import Reveal from "@/components/Reveal";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 function Icon({ path }: { path: React.ReactNode }) {
   return (
@@ -107,8 +110,9 @@ export default function Home() {
                 <span className="gradient-text">והדוח כבר בדרך.</span>
               </h1>
               <p className="mt-6 max-w-lg text-lg leading-8 text-slate-700">
-                דוח הדרכה למדריכות ולמדריכים בגיל הרך: מספרים להילי מה היה בביקור
-                או ממלאים טופס, מפיקים PDF מעוצב ומשתפים בוואטסאפ.
+                דוח הדרכה למדריכות ולמדריכים בגיל הרך: ממלאים טופס, מפיקים PDF מעוצב
+                ומשתפים בוואטסאפ. במסלול המקצועי ובמסלול הארגוני אפשר גם לספר להילי מה
+                היה בביקור, והיא ממלאת טיוטה לבדיקה.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link

@@ -25,6 +25,7 @@ Fill the functional checklist in `qa/testers/11-security.md`.
 12. Live catalog IDs stay out of sandbox, and sandbox IDs stay out of live.
 13. Basic, guest, and unpaid accounts cannot use Hili.
 14. The AI provider key, if present, stays on the server and never enters client code.
+15. The checkout opens only after the terms are approved, also with a `_ptxn` link. `/report`, `/org`, and the Hili APIs stay closed for an account without a recorded approval.
 
 ## Report
 

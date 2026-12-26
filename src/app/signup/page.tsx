@@ -5,7 +5,10 @@ import Logo from "@/components/Logo";
 import AuthForm from "@/components/AuthForm";
 import Footer from "@/components/Footer";
 
-export const metadata: Metadata = { title: "הרשמה" };
+export const metadata: Metadata = {
+  title: "הרשמה",
+  alternates: { canonical: "/signup" },
+};
 
 export default function SignupPage() {
   return (

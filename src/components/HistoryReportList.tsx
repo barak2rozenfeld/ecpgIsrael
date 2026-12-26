@@ -255,14 +255,23 @@ export default function HistoryReportList({
                 >
                   צפייה בדוח
                 </Link>
-                <button
-                  type="button"
-                  onClick={() => downloadPdf(report)}
-                  disabled={pdfBusyId !== null}
-                  className="rounded-full border border-violet-200 bg-white px-4 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50 disabled:opacity-60"
-                >
-                  {pdfBusyId === report.id ? "הכנה" : "הורדת PDF"}
-                </button>
+                {report.data?.[HILI_REVIEW] === "1" ? (
+                  <Link
+                    href={`/history/${encodeURIComponent(report.id)}`}
+                    className="rounded-full border border-amber-500 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-950 hover:bg-amber-100"
+                  >
+                    בדיקה ואישור
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => downloadPdf(report)}
+                    disabled={pdfBusyId !== null}
+                    className="rounded-full border border-violet-200 bg-white px-4 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50 disabled:opacity-60"
+                  >
+                    {pdfBusyId === report.id ? "הכנה" : "הורדת PDF"}
+                  </button>
+                )}
                 <Link
                   href={`/report?from=${encodeURIComponent(report.id)}`}
                   className="rounded-full border border-violet-200 bg-white px-4 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50"

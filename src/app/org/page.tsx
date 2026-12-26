@@ -5,6 +5,7 @@ import Background from "@/components/Background";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
 import OrgDashboard from "@/components/OrgDashboard";
+import { hasLegalApproval } from "@/lib/legal-consent";
 import { getOrgMembership } from "@/lib/org";
 import { getUser } from "@/lib/supabase/user";
 
@@ -19,6 +20,7 @@ export default async function OrgPage() {
 
   const membership = await getOrgMembership();
   if (!membership) redirect("/home");
+  if (!(await hasLegalApproval(user.id))) redirect("/approve?next=/org");
 
   return (
     <>

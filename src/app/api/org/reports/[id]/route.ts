@@ -25,7 +25,10 @@ export async function GET(
     .select("id, user_id, org_id, kindergarten_name, instructor_name, report_date, created_at, data")
     .eq("id", id)
     .maybeSingle();
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) {
+    console.error("org report load failed", error.message);
+    return NextResponse.json({ error: "לא ניתן לטעון את הדוח כרגע." }, { status: 500 });
+  }
   if (!report) return NextResponse.json({ error: "הדוח לא נמצא" }, { status: 404 });
   if (report.org_id !== membership.orgId) {
     return NextResponse.json({ error: "הדוח לא נמצא" }, { status: 404 });

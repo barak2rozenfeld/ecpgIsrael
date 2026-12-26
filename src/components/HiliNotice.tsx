@@ -11,7 +11,7 @@ export default function HiliNotice({ onAccept }: { onAccept: () => void }) {
       <ul className="mt-1 list-disc space-y-0.5 ps-5">
         <li>ההודעה שנכתבה, או ההקלטה והתמלול שלה.</li>
         <li>השדות שכבר מולאו בדוח הפתוח, כולל שמות הצוות וההערות.</li>
-        <li>רשימת הדוחות השמורים שלכם: שם המעון, ממלא הדוח והתאריך.</li>
+        <li>רשימת הדוחות השמורים בחשבון: שם המעון, ממלא הדוח והתאריך.</li>
         <li>השם שרשום בחשבון.</li>
       </ul>
       <p className="mt-1">
@@ -22,6 +22,7 @@ export default function HiliNotice({ onAccept }: { onAccept: () => void }) {
         .
       </p>
       <button
+        id="hili-notice-accept"
         type="button"
         onClick={onAccept}
         className="mt-2 w-full rounded-xl bg-violet-800 px-4 py-2.5 font-bold text-white"

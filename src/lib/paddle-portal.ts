@@ -10,6 +10,8 @@ import {
 export type AccountBilling = {
   email: string;
   customerId: string | null;
+  /** Every Paddle customer that belongs to this account. */
+  customerIds: string[];
   subscription: MirroredSubscription | null;
   /** Every subscription that still gives access. Usually there is one. */
   activeSubscriptions: MirroredSubscription[];
@@ -22,59 +24,74 @@ export async function getSignedInPaddleCustomerId() {
   return resolveCustomerId(user.id, user.email);
 }
 
+type Billing = {
+  customerId: string | null;
+  customerIds: string[];
+  subscriptions: MirroredSubscription[];
+};
+
+const NO_BILLING: Billing = { customerId: null, customerIds: [], subscriptions: [] };
+
+/**
+ * Every Paddle customer of this account, with their subscriptions. One email can
+ * have more than one customer. The one whose subscription gives access is used,
+ * and a pointer to a customer that Paddle does not know is ignored. A failed
+ * read throws, so a subscriber is never shown as someone without a plan.
+ */
+async function readBilling(userId: string, email: string): Promise<Billing> {
+  const admin = createAdminClient();
+  const [{ data: profile, error: profileError }, { data: byEmail, error: emailError }] = await Promise.all([
+    admin.from("profiles").select("paddle_customer_id").eq("id", userId).maybeSingle(),
+    admin.rpc("customer_ids_for_email", { p_email: email.trim().toLowerCase() }),
+  ]);
+  if (profileError || emailError) throw new Error((profileError ?? emailError)?.message);
+  const ids = ((byEmail ?? []) as { customer_id: string }[]).map((row) => row.customer_id);
+  const linked = profile?.paddle_customer_id as string | null | undefined;
+  if (linked && !ids.includes(linked)) {
+    const { data: known, error } = await admin
+      .from("customers")
+      .select("customer_id")
+      .eq("customer_id", linked)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (known) ids.unshift(linked);
+  }
+  if (!ids.length) return NO_BILLING;
+
+  const { data, error } = await admin
+    .from("subscriptions")
+    .select(
+      "subscription_id, customer_id, status, price_id, product_id, scheduled_change_action, scheduled_change_at"
+    )
+    .in("customer_id", ids)
+    .order("updated_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  const subscriptions = (data ?? []) as MirroredSubscription[];
+  return {
+    customerIds: ids,
+    customerId: pickAccessSubscription(subscriptions)?.customer_id ?? ids[0],
+    subscriptions,
+  };
+}
+
 async function resolveCustomerId(userId: string, email: string) {
   if (!isAdminConfigured()) return null;
-
-  const admin = createAdminClient();
-  const { data: profile } = await admin
-    .from("profiles")
-    .select("paddle_customer_id")
-    .eq("id", userId)
-    .maybeSingle();
-
-  if (profile?.paddle_customer_id) {
-    return profile.paddle_customer_id as string;
-  }
-
-  const { data: customers } = await admin.rpc("customer_ids_for_email", {
-    p_email: email.trim().toLowerCase(),
-  });
-
-  return (
-    ((customers ?? []) as { customer_id: string }[])[0]?.customer_id ?? null
-  );
+  return (await readBilling(userId, email)).customerId;
 }
 
 export async function getAccountBilling(): Promise<AccountBilling | null> {
   const user = await getUser();
   if (!user?.email) return null;
 
-  const customerId = await resolveCustomerId(user.id, user.email);
-  if (!customerId || !isAdminConfigured()) {
-    return {
-      email: user.email,
-      customerId,
-      subscription: null,
-      activeSubscriptions: [],
-      hasPaidAccess: false,
-    };
-  }
-
-  const admin = createAdminClient();
-  const { data } = await admin
-    .from("subscriptions")
-    .select(
-      "subscription_id, customer_id, status, price_id, product_id, scheduled_change_action, scheduled_change_at"
-    )
-    .eq("customer_id", customerId)
-    .order("updated_at", { ascending: false });
-
-  const subscriptions = (data ?? []) as MirroredSubscription[];
+  const { customerId, customerIds, subscriptions } = isAdminConfigured()
+    ? await readBilling(user.id, user.email)
+    : NO_BILLING;
   const subscription = pickAccessSubscription(subscriptions);
 
   return {
     email: user.email,
     customerId,
+    customerIds,
     subscription,
     activeSubscriptions: subscriptions.filter((row) =>
       subscriptionGrantsPaidAccess(row)

@@ -325,16 +325,20 @@ export default function AuthForm({
                   <p className="mt-1">
                     <Link
                       href="/terms"
+                      target="_blank"
                       className="font-semibold text-violet-800 underline-offset-2 hover:underline"
                     >
                       תנאי שימוש
+                      <span className="sr-only"> (נפתח בחלון חדש)</span>
                     </Link>
                     {" · "}
                     <Link
                       href="/privacy"
+                      target="_blank"
                       className="font-semibold text-violet-800 underline-offset-2 hover:underline"
                     >
                       מדיניות פרטיות
+                      <span className="sr-only"> (נפתח בחלון חדש)</span>
                     </Link>
                   </p>
                 </div>

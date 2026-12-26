@@ -1,47 +1,56 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { checkoutApprovalData } from "@/lib/checkout-approval";
 import { isPaddleConfigured } from "@/lib/paddle";
 import { loadPaddle } from "@/lib/paddle-browser";
 import { bindCheckoutEscape, checkoutLocale } from "@/lib/paddle-checkout";
+
+const CHECKOUT_FAILED =
+  "לא ניתן לפתוח את הקופה כרגע. אפשר לרענן את העמוד, או לבדוק שחוסם פרסומות לא חוסם את Paddle.";
 
 export default function PaddleCheckoutButton({
   priceId,
   customerEmail,
   paddleCustomerId,
+  approved,
+  onNeedApproval,
   className,
   children,
 }: {
   priceId: string;
   customerEmail?: string;
   paddleCustomerId?: string;
+  /** The terms were approved on this screen. The checkout stays closed without it. */
+  approved: boolean;
+  onNeedApproval: () => void;
   className: string;
   children: ReactNode;
 }) {
-  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!isPaddleConfigured) return;
-    loadPaddle(paddleCustomerId)
-      .then((paddle) => {
-        if (paddle) setReady(true);
-      })
-      .catch(() => {
-        setError("לא ניתן לפתוח את הקופה כרגע");
-      });
+    // Loaded ahead of time. A failure is shown only when the button is used.
+    if (isPaddleConfigured) loadPaddle(paddleCustomerId).catch(() => {});
   }, [paddleCustomerId]);
 
   async function openCheckout() {
     setError("");
+    if (!approved) {
+      onNeedApproval();
+      return;
+    }
+    setBusy(true);
     try {
       const paddle = await loadPaddle(paddleCustomerId);
       if (!paddle) {
-        setError("לא ניתן לפתוח את הקופה כרגע");
+        setError(CHECKOUT_FAILED);
         return;
       }
       paddle.Checkout.open({
         items: [{ priceId, quantity: 1 }],
+        customData: checkoutApprovalData(),
         ...(customerEmail ? { customer: { email: customerEmail } } : {}),
         settings: {
           displayMode: "overlay",
@@ -55,7 +64,9 @@ export default function PaddleCheckoutButton({
       });
       bindCheckoutEscape(paddle);
     } catch {
-      setError("לא ניתן לפתוח את הקופה כרגע");
+      setError(CHECKOUT_FAILED);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -72,7 +83,7 @@ export default function PaddleCheckoutButton({
       <button
         type="button"
         onClick={openCheckout}
-        disabled={!ready}
+        disabled={busy}
         className={`${className} w-full disabled:cursor-wait disabled:opacity-70`}
       >
         {children}

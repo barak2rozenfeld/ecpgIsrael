@@ -13,6 +13,7 @@ const PRIVATE_PREFIXES = [
   "/report",
   "/history",
   "/account",
+  "/approve",
   "/org",
   "/manage",
   "/login",

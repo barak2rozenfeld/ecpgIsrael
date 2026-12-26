@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import LegalCheckbox from "@/components/LegalCheckbox";
 import PaddleCheckoutButton from "@/components/PaddleCheckoutButton";
 import Reveal from "@/components/Reveal";
 import SandboxBanner from "@/components/SandboxBanner";
@@ -59,13 +60,27 @@ export default function Pricing({
   customerEmail,
   paddleCustomerId,
   signedInPlan = "none",
+  billingUnknown = false,
 }: {
   countryCode?: string;
   customerEmail?: string;
   paddleCustomerId?: string;
   /** A subscriber changes the plan in the account, and never buys a second one. */
   signedInPlan?: "basic" | "guide" | "org" | "admin" | "none";
+  /** The subscription could not be checked, so nothing is sold right now. */
+  billingUnknown?: boolean;
 }) {
+  const [approved, setApproved] = useState(false);
+  const [approvalError, setApprovalError] = useState("");
+  const canBuy = signedInPlan === "none" && !billingUnknown;
+
+  function askForApproval() {
+    setApprovalError("כדי להמשיך לתשלום צריך לאשר את התנאים.");
+    const box = document.getElementById("pricing-legal");
+    box?.scrollIntoView({ block: "center" });
+    box?.focus({ preventScroll: true });
+  }
+
   return (
     <>
       <SandboxBanner />
@@ -78,6 +93,47 @@ export default function Pricing({
               : "מנוי חודשי. אפשר לבחור את מה שמתאים לעבודה."}
           </p>
         </Reveal>
+
+        {canBuy ? (
+          <div className="mx-auto mt-8 max-w-2xl rounded-3xl border border-violet-200 bg-white p-5 shadow-lg shadow-violet-900/5">
+            <p className="mb-4 text-right text-sm leading-6 text-slate-700">
+              {customerEmail ? (
+                <>
+                  התשלום יירשם על החשבון המחובר:{" "}
+                  <span dir="ltr" className="font-semibold text-slate-900">
+                    {customerEmail}
+                  </span>
+                  .
+                </>
+              ) : (
+                <>
+                  קודם משלמים, ואחר כך נרשמים לאתר <strong>עם אותו אימייל שהוזן בקופה</strong>.
+                  כבר יש חשבון או מנוי?{" "}
+                  <Link href="/login?next=/prices" className="font-semibold text-violet-800 underline underline-offset-2">
+                    כדאי להתחבר קודם
+                  </Link>
+                  , כדי לא לשלם פעמיים.
+                </>
+              )}
+            </p>
+            <LegalCheckbox
+              id="pricing-legal"
+              checked={approved}
+              onChange={(checked) => {
+                setApproved(checked);
+                if (checked) setApprovalError("");
+              }}
+              error={approvalError}
+              withRefunds
+            />
+          </div>
+        ) : null}
+
+        {billingUnknown ? (
+          <p role="status" className="mx-auto mt-8 max-w-2xl rounded-3xl border border-amber-500 bg-amber-50 p-5 text-right text-sm font-semibold leading-6 text-amber-950">
+            לא הצלחנו לבדוק כרגע אם כבר יש מנוי בחשבון, ולכן הרכישה סגורה לזמן קצר. אם כבר שולם, אין צורך לשלם שוב. אפשר לרענן את העמוד בעוד כמה דקות.
+          </p>
+        ) : null}
 
         <div className="mt-12 grid items-stretch gap-6 lg:grid-cols-3">
           {tiers.map((t, i) => {
@@ -148,7 +204,7 @@ export default function Pricing({
                     ))}
                   </ul>
 
-                  {signedInPlan !== "none" && t.id !== "org" ? (
+                  {!canBuy && t.id !== "org" ? (
                     <PlanLink
                       href={manageHref}
                       className={`mt-8 rounded-full px-6 py-3.5 text-center text-base font-bold ${
@@ -158,7 +214,7 @@ export default function Pricing({
                       }`}
                     >
                       {isCurrentPlan
-                        ? "המסלול הנוכחי"
+                        ? "המסלול הנוכחי, לפרטים באזור שלי"
                         : hasPlan
                           ? "לשינוי המסלול באזור שלי"
                           : "לאזור שלי"}
@@ -169,6 +225,8 @@ export default function Pricing({
                         priceId={priceId}
                         customerEmail={customerEmail}
                         paddleCustomerId={paddleCustomerId}
+                        approved={approved}
+                        onNeedApproval={askForApproval}
                         className={`block rounded-full px-6 py-3.5 text-center text-base font-bold transition-transform hover:scale-[1.03] ${
                           t.highlighted
                             ? "bg-white text-violet-700 shadow-xl"
@@ -212,22 +270,15 @@ export default function Pricing({
           <Link href="/cancel" className="font-semibold text-violet-800 underline underline-offset-2">
             ביטול עסקה
           </Link>
-          . לפני הרכישה כדאי לקרוא את{" "}
-          <Link href="/terms" className="font-semibold text-violet-800 underline underline-offset-2">
+          . אחרי הרכישה Paddle שולח למייל אישור וחשבונית. את השירות מפעיל אדם פרטי, והפרטים
+          מופיעים ב
+          <Link href="/terms#operator" className="font-semibold text-violet-800 underline underline-offset-2">
             תנאי השימוש
           </Link>
-          ,{" "}
-          <Link href="/privacy" className="font-semibold text-violet-800 underline underline-offset-2">
-            מדיניות הפרטיות
-          </Link>{" "}
-          ו
-          <Link href="/refunds" className="font-semibold text-violet-800 underline underline-offset-2">
-            מדיניות ההחזרים
-          </Link>
-          . אחרי הרכישה Paddle שולח למייל אישור וחשבונית.
+          .
         </p>
         <p className="mx-auto mt-3 max-w-3xl text-center text-sm text-slate-600">
-          המחירים בשקלים. בישראל הקופה של Paddle מציגה מע״מ 0, כי Paddle לא גובה מע״מ ישראלי. חלון התשלום מוצג באנגלית.
+          המחירים בשקלים. בישראל הקופה של Paddle מציגה מע״מ 0, כי Paddle לא גובה מע״מ ישראלי. חלון התשלום אינו זמין בעברית, ומוצג באנגלית או בשפת הדפדפן.
         </p>
       </section>
     </>

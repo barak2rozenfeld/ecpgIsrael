@@ -6,7 +6,7 @@ export async function GET() {
   const auth = await requireHiliUser();
   if (auth.error) return auth.error;
 
-  const usage = await getAccountHiliUsage(auth.user.id);
+  const usage = await getAccountHiliUsage(auth.user.id).catch(() => null);
   const provider = await getHiliProviderState();
   return NextResponse.json({
     configured: provider.configured,

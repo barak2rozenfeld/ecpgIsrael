@@ -9,6 +9,7 @@ export default function robots(): MetadataRoute.Robots {
         "/home",
         "/history",
         "/account",
+        "/approve",
         "/org",
         "/manage",
         "/report",

@@ -6,6 +6,7 @@ import PricingSection from "@/components/PricingSection";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/prices" },
   title: "מחירון",
   description: `מסלולי המנוי והמחירים של ${site.name}: דוחות הדרכה למדריכות ולמדריכים בגיל הרך.`,
 };

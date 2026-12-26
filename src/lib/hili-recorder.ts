@@ -21,7 +21,7 @@ function recorderOptions(): MediaRecorderOptions {
   return mimeType ? { mimeType, audioBitsPerSecond: 32000 } : { audioBitsPerSecond: 32000 };
 }
 
-function start(stream: MediaStream): Active {
+function start(stream: MediaStream, onError: () => void): Active {
   const recorder = new MediaRecorder(stream, recorderOptions());
   const chunks: Blob[] = [];
   const startedAt = Date.now();
@@ -36,6 +36,7 @@ function start(stream: MediaStream): Active {
       });
     };
   });
+  recorder.onerror = onError;
   recorder.start(250);
   return { recorder, startedAt, done };
 }
@@ -44,8 +45,14 @@ export class PartRecorder {
   private active: Active;
   private finished: Promise<AudioPart>[] = [];
 
-  constructor(private readonly stream: MediaStream) {
-    this.active = start(stream);
+  /** `onInterrupted` runs when the microphone stopped without a request, as in a phone call. */
+  constructor(
+    private readonly stream: MediaStream,
+    private readonly onInterrupted: () => void
+  ) {
+    this.active = start(stream, onInterrupted);
+    // A track that this class stops by itself does not send "ended".
+    stream.getTracks().forEach((track) => track.addEventListener("ended", onInterrupted));
   }
 
   /** Call regularly while recording. */
@@ -53,7 +60,7 @@ export class PartRecorder {
     if (Date.now() - this.active.startedAt < PART_SECONDS * 1000) return;
     const previous = this.active;
     // The new file starts before the old one stops, so no words are lost.
-    this.active = start(this.stream);
+    this.active = start(this.stream, this.onInterrupted);
     this.finished.push(previous.done);
     if (previous.recorder.state !== "inactive") previous.recorder.stop();
   }

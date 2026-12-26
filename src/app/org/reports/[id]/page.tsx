@@ -4,9 +4,9 @@ import { redirect } from "next/navigation";
 import Background from "@/components/Background";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
-import ReportDocument from "@/components/ReportDocument";
+import ReportDocument, { UnapprovedPrintNote } from "@/components/ReportDocument";
 import { getOrgMembership } from "@/lib/org";
-import { reportToForm } from "@/lib/report-form";
+import { HILI_REVIEW, reportToForm } from "@/lib/report-form";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { getUser } from "@/lib/supabase/user";
 
@@ -39,6 +39,7 @@ export default async function OrgReportPage({
   if (membership.role !== "admin" && report.user_id !== user.id) redirect("/org");
 
   const form = reportToForm(report);
+  const unapproved = form[HILI_REVIEW] === "1";
 
   return (
     <>
@@ -47,7 +48,17 @@ export default async function OrgReportPage({
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-5 py-8">
         <h1 className="text-3xl font-extrabold text-slate-900">דוח צוות</h1>
         <p className="mt-2 text-slate-700">תצוגת קריאה של דוח שנשמר בארגון.</p>
-        <div id="report-print-root" className="mt-8 overflow-x-auto rounded-[2rem] border border-white/80 bg-white/85 p-4 shadow-xl shadow-violet-900/5">
+        {unapproved ? (
+          <>
+            <p className="mt-4 rounded-xl border border-amber-500 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950">
+              זו טיוטה. הילי מילאה חלק מהדוח, והטקסט עדיין לא אושר. אפשר לקרוא אותה כאן, ואפשר להדפיס רק אחרי האישור.
+            </p>
+            <div id="report-print-root" className="hidden print:block">
+              <UnapprovedPrintNote />
+            </div>
+          </>
+        ) : null}
+        <div id={unapproved ? undefined : "report-print-root"} className="mt-8 overflow-x-auto rounded-[2rem] border border-white/80 bg-white/85 p-4 shadow-xl shadow-violet-900/5">
           <ReportDocument form={form} />
         </div>
         <p className="mt-8">

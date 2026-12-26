@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hebrewError } from "@/lib/hebrew-error";
 import { getAdminUser } from "@/lib/admin";
 import { couponSummary, normalizeCoupon } from "@/lib/coupons";
 import {
@@ -78,12 +79,10 @@ export async function POST(request: Request) {
       await setPaddleDiscountEnabled(paddleDiscountId, false);
     }
   } catch (error) {
+    console.error("coupon create in Paddle failed", error);
     return NextResponse.json(
       {
-        error:
-          error instanceof Error
-            ? error.message
-            : "לא ניתן ליצור את הקופון בקופה של Paddle",
+        error: hebrewError(error, "לא ניתן ליצור את הקופון בקופה של Paddle"),
       },
       { status: 400 }
     );
@@ -108,7 +107,13 @@ export async function POST(request: Request) {
     .select("*")
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) {
+    console.error("coupon save failed", error.message);
+    return NextResponse.json(
+      { error: error.code === "23505" ? "קוד הקופון כבר קיים" : "שמירת הקופון נכשלה. אפשר לנסות שוב." },
+      { status: 400 }
+    );
+  }
   return NextResponse.json({ coupon: data });
 }
 
@@ -155,12 +160,10 @@ export async function PATCH(request: Request) {
         patch.paddle_discount_id = discountId;
       }
     } catch (error) {
+      console.error("coupon update in Paddle failed", error);
       return NextResponse.json(
         {
-          error:
-            error instanceof Error
-              ? error.message
-              : "לא ניתן לעדכן את הקופון בקופה של Paddle",
+          error: hebrewError(error, "לא ניתן לעדכן את הקופון בקופה של Paddle"),
         },
         { status: 400 }
       );
@@ -174,6 +177,12 @@ export async function PATCH(request: Request) {
     .select("*")
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) {
+    console.error("coupon save failed", error.message);
+    return NextResponse.json(
+      { error: error.code === "23505" ? "קוד הקופון כבר קיים" : "שמירת הקופון נכשלה. אפשר לנסות שוב." },
+      { status: 400 }
+    );
+  }
   return NextResponse.json({ coupon: data });
 }

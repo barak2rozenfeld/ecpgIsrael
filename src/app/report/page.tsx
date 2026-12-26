@@ -7,7 +7,7 @@ import Background from "@/components/Background";
 import Footer from "@/components/Footer";
 import Logo from "@/components/Logo";
 import Navbar from "@/components/Navbar";
-import ReportDocument from "@/components/ReportDocument";
+import ReportDocument, { UnapprovedPrintNote } from "@/components/ReportDocument";
 import ReportPlanTools, {
   type PlanFeatures,
   type SavedReport,
@@ -33,6 +33,7 @@ import {
   writeLocalDraft,
   type LocalDraft,
 } from "@/lib/local-drafts";
+import { israelToday } from "@/lib/report-dates";
 import { registerUnsavedWork } from "@/lib/unsaved-work";
 import { buildReportPdf } from "@/lib/report-pdf";
 import {
@@ -61,7 +62,7 @@ type FormState = ReportForm;
 function emptyForm(): FormState {
   return {
     ...emptyReportForm(),
-    reportDate: new Date().toLocaleDateString("he-IL"),
+    reportDate: israelToday(),
   };
 }
 
@@ -183,7 +184,8 @@ function ReportPageInner() {
 function RedirectToLogin() {
   const router = useRouter();
   useEffect(() => {
-    router.replace("/login");
+    const here = `${window.location.pathname}${window.location.search}`;
+    router.replace(`/login?next=${encodeURIComponent(here)}`);
   }, [router]);
   return (
     <p role="status" className="mx-auto max-w-md px-5 py-20 text-center text-sm text-slate-700">
@@ -331,8 +333,8 @@ function ReportForm({
   function applyReport(report: SavedReport, asCopy = false) {
     const next = reportToForm(report);
     if (asCopy) {
-      next.reportDate = new Date().toLocaleDateString("he-IL");
-      delete next[HILI_REVIEW];
+      // The Hili review mark is copied too, because the text is the same text.
+      next.reportDate = israelToday();
     }
     openDoc(
       next,
@@ -655,6 +657,9 @@ function ReportForm({
 
   /* ---------- PDF, sharing, and printing ---------- */
 
+  /** Text that Hili wrote leaves the site only after a person approved it. */
+  const needsHiliReview = form[HILI_REVIEW] === "1";
+
   /** Try to save first. A failed save never blocks the PDF itself. */
   async function saveBeforeExport() {
     const doc = docRef.current;
@@ -683,6 +688,7 @@ function ReportForm({
   useEffect(() => {
     if (!hydrated || startStep !== "form" || !actionsVisible) return;
     if (!form.kindergartenName.trim() || !form.instructorName.trim()) return;
+    if (form[HILI_REVIEW] === "1") return;
     if (pdfTimer.current) window.clearTimeout(pdfTimer.current);
     pdfTimer.current = window.setTimeout(() => {
       prepareShareFile().catch(() => {
@@ -743,11 +749,18 @@ function ReportForm({
     }
   }
 
+  /** Reads the latest text, because Hili may add to it while a save is running. */
   function missingRequired() {
-    const noName = !form.kindergartenName.trim();
-    if (noName || !form.instructorName.trim()) {
+    const latest = formRef.current;
+    const noName = !latest.kindergartenName.trim();
+    if (noName || !latest.instructorName.trim()) {
       setFormError("נא למלא את שם המעון ואת שם המדריכה או המדריך");
       document.getElementById(noName ? "field-kindergarten" : "field-instructor")?.focus();
+      return true;
+    }
+    if (latest[HILI_REVIEW] === "1") {
+      setFormError("הילי מילאה חלק מהדוח. לפני הורדה, שיתוף או הדפסה צריך לבדוק אותו וללחוץ על בדקתי ואישרתי.");
+      document.getElementById("hili-approve")?.focus();
       return true;
     }
     setFormError("");
@@ -759,6 +772,7 @@ function ReportForm({
     setBusy(true);
     try {
       await saveBeforeExport();
+      if (missingRequired()) return;
       const pdf = await buildPdf();
       pdf.save(fileName());
       docRef.current?.markDelivered();
@@ -776,6 +790,7 @@ function ReportForm({
     setBusy(true);
     await saveBeforeExport();
     setBusy(false);
+    if (missingRequired()) return;
     window.print();
   }
 
@@ -991,6 +1006,7 @@ function ReportForm({
                 {" "}
                 <a href={shareLink} target="_blank" rel="noopener noreferrer" className="font-bold underline">
                   פתיחת וואטסאפ
+                  <span className="sr-only"> (נפתח בחלון חדש)</span>
                 </a>
               </>
             ) : null}
@@ -1001,14 +1017,19 @@ function ReportForm({
             לא הצלחנו לטעון את הדוחות הקודמים, ולכן הם לא מוצגים כאן. הם לא נמחקו. אפשר להמשיך למלא, ולרענן את העמוד כדי לראות אותם.
           </p>
         ) : null}
-        {form[HILI_REVIEW] === "1" ? (
+        {needsHiliReview ? (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500 bg-amber-50 px-4 py-3">
             <p className="text-sm font-semibold text-amber-950">
-              הילי מילאה חלק מהדוח, והוא עדיין לא אושר. כדאי לעבור על הפרטים לפני שליחה.
+              הילי מילאה חלק מהדוח, והוא עדיין לא אושר. צריך לעבור על הפרטים ולאשר, ואז אפשר להוריד, לשתף או להדפיס.
             </p>
             <button
+              id="hili-approve"
               type="button"
-              onClick={() => updateForm({ ...formRef.current, [HILI_REVIEW]: "" })}
+              onClick={() => {
+                setFormError("");
+                updateForm({ ...formRef.current, [HILI_REVIEW]: "" });
+                actionsRef.current?.querySelector("button")?.focus({ preventScroll: true });
+              }}
               className="rounded-full bg-amber-900 px-4 py-2 text-sm font-bold text-white"
             >
               בדקתי ואישרתי
@@ -1090,7 +1111,7 @@ function ReportForm({
                       value={form[`${r.key}Staff`] ?? ""}
                       onChange={(e) => set(`${r.key}Staff`, e.target.value)}
                       rows={2}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-violet-700 focus:ring-4 focus:ring-violet-200"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-800 outline-none sm:text-sm focus:border-violet-700 focus:ring-4 focus:ring-violet-200"
                       placeholder="אפשר לכתוב את שמות הצוות"
                     />
                   </label>
@@ -1209,6 +1230,7 @@ function ReportForm({
           id="report-text-preview"
           className="mt-6 overflow-x-auto rounded-[2rem] border border-slate-200 bg-white p-4 shadow-lg"
           aria-label="תצוגת טקסט של דוח ההדרכה"
+          tabIndex={0}
         >
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-slate-900">תצוגת טקסט של הדוח</h2>
@@ -1225,7 +1247,11 @@ function ReportForm({
       )}
 
       <div id="report-print-root" className="hidden print:block">
-        <ReportDocument form={form} brandLogo={brandLogo} />
+        {needsHiliReview ? (
+          <UnapprovedPrintNote />
+        ) : (
+          <ReportDocument form={form} brandLogo={brandLogo} />
+        )}
       </div>
 
       {/* Off-screen printable document used to generate the PDF image */}
@@ -1288,7 +1314,7 @@ function RowCell({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         rows={3}
-        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-violet-700 focus:ring-4 focus:ring-violet-200"
+        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-800 outline-none sm:text-sm focus:border-violet-700 focus:ring-4 focus:ring-violet-200"
       />
     </label>
   );

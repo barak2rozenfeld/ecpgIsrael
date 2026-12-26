@@ -10,6 +10,9 @@ import {
   type SubscriptionUpdatedEvent,
   type TransactionCompletedEvent,
 } from "@paddle/paddle-node-sdk";
+import { readCheckoutApproval } from "@/lib/checkout-approval";
+import { saveCheckoutApproval } from "@/lib/legal-consent";
+import { isCatalogPriceId } from "@/lib/paddle-access";
 import {
   ensureCustomer,
   saveCustomer,
@@ -73,6 +76,8 @@ async function handleAdjustment(event: AdjustmentCreatedEvent | AdjustmentUpdate
   if (periodEnd && Date.parse(periodEnd) <= Date.parse(event.data.createdAt)) return;
 
   const subscription = await paddle.subscriptions.get(subscriptionId);
+  // The Paddle account also sells another product, which is not touched here.
+  if (!subscription.items.some((item) => isCatalogPriceId(item.price?.id))) return;
   if (subscription.status !== "canceled") {
     await paddle.subscriptions.cancel(subscriptionId, { effectiveFrom: "immediately" });
     if (periodEnd && Date.parse(periodEnd) <= Date.now()) {
@@ -85,13 +90,26 @@ async function handleAdjustment(event: AdjustmentCreatedEvent | AdjustmentUpdate
 }
 
 async function handleTransactionCompleted(event: TransactionCompletedEvent) {
-  if (event.data.customerId) {
-    await ensureCustomer(event.data.customerId, event.occurredAt);
+  const { customerId, subscriptionId, origin, customData } = event.data;
+  const customer = customerId
+    ? await ensureCustomer(customerId, event.occurredAt)
+    : null;
+  if (subscriptionId) {
+    await syncSubscriptionFromPaddle(subscriptionId, event.occurredAt);
   }
-  if (event.data.subscriptionId) {
-    await syncSubscriptionFromPaddle(
-      event.data.subscriptionId,
-      event.occurredAt
-    );
+
+  // Paddle copies the data to every renewal, and only the purchase is an approval.
+  const approval = readCheckoutApproval(customData);
+  if (approval && customerId && customer?.email && (origin === "web" || origin === "api")) {
+    // Our copy of a customer that deleted an account has no real email. This is
+    // a new purchase, so the approval is stored with the email that paid.
+    const email = customer.email.startsWith("deleted+")
+      ? (await getPaddleInstance().customers.get(customerId)).email
+      : customer.email;
+    await saveCheckoutApproval({
+      transactionId: event.data.id,
+      email,
+      approval,
+    });
   }
 }

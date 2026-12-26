@@ -1,2 +1,10 @@
-export const TERMS_VERSION = "2026-12-26-3";
-export const PRIVACY_VERSION = "2026-12-26-4";
+export const TERMS_VERSION = "2026-12-26-4";
+export const PRIVACY_VERSION = "2026-12-26-5";
+
+/**
+ * Versions that a buyer could approve before paying. When a version changes,
+ * the new one is added here and the earlier ones stay, because a page that was
+ * open during the update still sends the earlier version.
+ */
+export const CHECKOUT_TERMS_VERSIONS = ["2026-12-26-4"];
+export const CHECKOUT_PRIVACY_VERSIONS = ["2026-12-26-5"];

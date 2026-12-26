@@ -31,6 +31,6 @@ Follow the examples in `.cursor/skills/hebrew-copy/SKILL.md`.
 
 ## Pages
 
-`/`, `/prices`, `/login`, `/signup`, `/welcome`, `/home`, `/history`, `/report`, `/account`, `/forgot-password`, `/reset-password`, `/pay`, `/terms`, `/privacy`, `/refunds`, `/accessibility`, `/org`, `/manage`.
+`/`, `/prices`, `/login`, `/signup`, `/welcome`, `/home`, `/history`, `/report`, `/account`, `/forgot-password`, `/reset-password`, `/pay`, `/approve`, `/terms`, `/privacy`, `/refunds`, `/cancel`, `/unsubscribe`, `/accessibility`, `/org`, `/manage`.
 
 After a copy or direction change, run this skill, then `.cursor/skills/release-check/SKILL.md`.

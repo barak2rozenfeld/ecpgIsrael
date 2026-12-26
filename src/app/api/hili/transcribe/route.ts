@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import {
-  assertAccountQuota,
   assertHiliReady,
+  claimHili,
   hiliReportKey,
   requireHiliUser,
 } from "@/lib/hili-access";
@@ -13,13 +13,20 @@ import {
   isAllowedAudioType,
   isProviderOutage,
   markHiliProviderUnavailable,
-  recordHiliUsage,
   transcribeHiliAudio,
+  updateHiliRequest,
 } from "@/lib/hili";
 
 export const maxDuration = 60;
 
+/** The estimated cost of a recording, in agorot. */
+function audioCost(seconds: number) {
+  return Math.max(1, Math.ceil(seconds / 6));
+}
+
 export async function POST(request: Request) {
+  // The answer has to be sent before the server stops the request.
+  const deadline = Date.now() + 54_000;
   const auth = await requireHiliUser();
   if (auth.error) return auth.error;
 
@@ -37,9 +44,6 @@ export async function POST(request: Request) {
   }
 
   const reportKey = hiliReportKey(form.get("docId"), sessionId);
-  const quota = await assertAccountQuota(auth.user.id, reportKey);
-  if (quota instanceof NextResponse) return quota;
-
   const file = form.get("audio");
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "חסר קובץ הקלטה" }, { status: 400 });
@@ -67,31 +71,29 @@ export async function POST(request: Request) {
   }
   const estimatedSeconds = chargedAudioSeconds(claimedSeconds, file.size, type);
 
-  const usage = await getAccountHiliUsage(auth.user.id);
-  if (estimatedSeconds > usage.audioSecondsRemaining) {
-    return NextResponse.json(
-      {
-        error: "הגעת לתקרת דקות ההקלטה החודשית. הטופס הידני נשאר פתוח.",
-        usage,
-      },
-      { status: 429 }
-    );
-  }
+  const claim = await claimHili({
+    userId: auth.user.id,
+    kind: "transcribe",
+    reportKey,
+    audioSeconds: estimatedSeconds,
+    costAgorot: audioCost(estimatedSeconds),
+  });
+  if (claim instanceof NextResponse) return claim;
 
   try {
-    const { text, seconds } = await transcribeHiliAudio(file, file.name || "hili-audio.webm");
+    const { text, seconds } = await transcribeHiliAudio(
+      file,
+      file.name || "hili-audio.webm",
+      deadline
+    );
     // The provider's own measurement is used when it sends one.
     const audioSeconds = seconds > 0 ? Math.ceil(seconds) : estimatedSeconds;
-    await recordHiliUsage({
-      userId: auth.user.id,
-      kind: "transcribe",
-      reportSessionId: reportKey,
-      audioSeconds,
-      estimatedCostAgorot: Math.max(1, Math.ceil(audioSeconds / 6)),
-    });
+    if (audioSeconds !== estimatedSeconds) {
+      await updateHiliRequest(claim, { audioSeconds, costAgorot: audioCost(audioSeconds) });
+    }
     return NextResponse.json({
       text,
-      usage: await getAccountHiliUsage(auth.user.id),
+      usage: await getAccountHiliUsage(auth.user.id).catch(() => null),
     });
   } catch (error) {
     const code = error instanceof Error ? error.message : "provider_error";
@@ -99,13 +101,7 @@ export async function POST(request: Request) {
       markHiliProviderUnavailable(code);
     }
     // Kept for monitoring. A failed recording does not use up the minutes.
-    await recordHiliUsage({
-      userId: auth.user.id,
-      kind: "transcribe",
-      reportSessionId: reportKey,
-      audioSeconds: estimatedSeconds,
-      errorCode: code.slice(0, 60),
-    });
+    await updateHiliRequest(claim, { errorCode: code, costAgorot: 0 });
     return NextResponse.json(
       {
         error:

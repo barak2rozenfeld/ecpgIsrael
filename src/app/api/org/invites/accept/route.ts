@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hebrewError } from "@/lib/hebrew-error";
 import { acceptPendingInvite } from "@/lib/org";
 import { getUser } from "@/lib/supabase/user";
 
@@ -18,8 +19,9 @@ export async function POST() {
     }
     return NextResponse.json({ ok: true, orgId });
   } catch (error) {
+    console.error("org invite accept failed", (error as Error).message);
     return NextResponse.json(
-      { error: (error as Error).message || "אישור ההזמנה נכשל" },
+      { error: hebrewError(error, "אישור ההזמנה נכשל. אפשר לנסות שוב.") },
       { status: 400 }
     );
   }

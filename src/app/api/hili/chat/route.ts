@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import {
-  assertAccountQuota,
   assertHiliReady,
+  claimHili,
+  hiliLimitResponse,
   hiliReportKey,
   requireHiliUser,
 } from "@/lib/hili-access";
@@ -39,15 +40,16 @@ import {
   HILI_MAX_CONTEXT_MESSAGES,
   HILI_MAX_MESSAGE_CHARS,
   HILI_OFF_TOPIC_REPLY,
+  countHiliReport,
   getAccountHiliUsage,
-  israelToday,
   isProviderOutage,
   markHiliProviderUnavailable,
-  recordHiliUsage,
   sanitizeDraft,
+  updateHiliRequest,
   type HiliMessage,
 } from "@/lib/hili";
 import { askHiliInParts } from "@/lib/hili-long";
+import { israelToday } from "@/lib/report-dates";
 import { getProfile } from "@/lib/supabase/user";
 
 export const maxDuration = 60;
@@ -178,6 +180,8 @@ function isOtherKindergarten(
 }
 
 export async function POST(request: Request) {
+  // The answer has to be sent before the server stops the request.
+  const deadline = Date.now() + 52_000;
   const auth = await requireHiliUser();
   if (auth.error) return auth.error;
 
@@ -214,9 +218,6 @@ export async function POST(request: Request) {
   }
 
   const reportKey = hiliReportKey(body.docId, sessionId);
-  const quota = await assertAccountQuota(auth.user.id, reportKey);
-  if (quota instanceof NextResponse) return quota;
-
   let currentDraft = sanitizeDraft(body.draft);
   const reports = auth.features.canAccessHistory
     ? await listOwnHiliReports(auth.user.id)
@@ -225,7 +226,18 @@ export async function POST(request: Request) {
   const instructorName = profile?.full_name?.trim() || "";
   const today = israelToday();
   const userMessage = lastUserMessage(messages);
-  const deadline = Date.now() + 52_000;
+
+  // A request for a new report is checked and counted on the new report.
+  const claimKey = asksForNewReport(userMessage)
+    ? hiliReportKey(body.nextDocId, sessionId)
+    : reportKey;
+  const claim = await claimHili({
+    userId: auth.user.id,
+    kind: "chat",
+    reportKey: claimKey,
+    costAgorot: 8,
+  });
+  if (claim instanceof NextResponse) return claim;
 
   /** A new report starts from an empty form and from this message only. */
   const askAboutNewReport = () => {
@@ -250,7 +262,7 @@ export async function POST(request: Request) {
           reports,
           instructorName,
           today,
-          timeoutMs: deadline - Date.now(),
+          timeoutMs: Math.max(5_000, deadline - Date.now()),
         });
     if (
       !startNew &&
@@ -394,30 +406,13 @@ export async function POST(request: Request) {
       Boolean(applyChanges(currentDraft, changes).kindergartenName.trim());
 
     // A message that opened another report is counted on that report.
-    let billedKey = reportKey;
-    let alreadyCounted = quota.already;
-    if (startNew) {
-      billedKey = hiliReportKey(body.nextDocId, sessionId);
-      if (billedKey !== reportKey) {
-        const next = await assertAccountQuota(auth.user.id, billedKey);
-        if (next instanceof NextResponse) return next;
-        alreadyCounted = next.already;
-      }
+    const billedKey = startNew ? hiliReportKey(body.nextDocId, sessionId) : reportKey;
+    if (billedKey !== claimKey) {
+      await updateHiliRequest(claim, { reportKey: billedKey });
     }
-
-    await recordHiliUsage({
-      userId: auth.user.id,
-      kind: "chat",
-      reportSessionId: billedKey,
-      estimatedCostAgorot: 8,
-    });
-
-    if (readyForForm && !alreadyCounted) {
-      await recordHiliUsage({
-        userId: auth.user.id,
-        kind: "draft",
-        reportSessionId: billedKey,
-      });
+    if (changes.length) {
+      const limit = await countHiliReport(auth.user.id, billedKey);
+      if (limit) return hiliLimitResponse(auth.user.id, limit);
     }
 
     return NextResponse.json({
@@ -434,26 +429,24 @@ export async function POST(request: Request) {
       // The user asked for a new report, so it opens without another click.
       openNow: startNew && asksForNewReport(userMessage),
       kindergartenStatus,
-      usage: await getAccountHiliUsage(auth.user.id),
+      usage: await getAccountHiliUsage(auth.user.id).catch(() => null),
     });
   } catch (error) {
     const code = error instanceof Error ? error.message : "provider_error";
     if (isProviderOutage(error)) {
       markHiliProviderUnavailable(code);
     }
-    await recordHiliUsage({
-      userId: auth.user.id,
-      kind: "chat",
-      reportSessionId: reportKey,
-      errorCode: code,
-    });
+    // A message that was not answered does not use up the allowance.
+    await updateHiliRequest(claim, { errorCode: code, costAgorot: 0 });
     return NextResponse.json(
       {
         error:
           code === "provider_quota"
             ? "הילי לא זמינה כרגע בגלל מכסת הספק. אפשר למלא את הדוח בטופס הידני."
-            : code === "reply_too_long" || code === "reply_timeout"
+            : code === "reply_too_long"
               ? "התיאור ארוך מדי לתשובה אחת. אפשר לחלק אותו לשתי הודעות, למשל לפי כיתות. הטקסט נשאר בתיבת הכתיבה."
+              : code === "reply_timeout"
+                ? "התשובה התעכבה יותר מדי. הטקסט נשאר בתיבת הכתיבה, ואפשר לשלוח שוב. אם התיאור ארוך, כדאי לחלק אותו לשתי הודעות."
             : "הילי לא הצליחה לענות כרגע. אפשר לנסות שוב, או למלא בטופס הידני.",
       },
       { status: 502 }

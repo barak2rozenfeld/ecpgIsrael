@@ -40,10 +40,27 @@ function contains(value: string, part: string) {
   return squash(value).includes(squash(part));
 }
 
+/**
+ * The user asked to correct what is written. Words such as "שינוי" or "במקום"
+ * are common in the description of a visit, so they count only together with
+ * something that belongs to the report.
+ */
+const PART = "(?:את |ב)?(?:ה)?(?:שם|תאריך|נוסח|ניסוח|טקסט|משפט|שדה|סמל|רשות|מה שכתוב|מה שנכתב|מה שרשום)";
+const CORRECTION = new RegExp(
+  [
+    "(?:^|\\s)(?:תקני|תקנו|תתקני|תשני|שני את|החליפי|תחליפי|טעיתי|התכוונתי)",
+    `(?:לתקן|לשנות|להחליף|לעדכן) ${PART}`,
+    `(?:יש|הייתה|היתה|זו|זאת) (?:כאן |פה |לי )?טעות|טעות ב${PART}`,
+    "לא נכון",
+    `${PART} (?:הנכון|הנכונה|הוא בעצם|בעצם)`,
+    "^\\s*(?:תיקון|בעצם)",
+    "במקום .{1,80}(?:כתבי|תכתבי|לכתוב|רשמי|תרשמי|לרשום|צריך להיות)",
+    "(?:כתבי|תכתבי|לכתוב|רשמי|תרשמי|לרשום) .{1,80}במקום",
+  ].join("|")
+);
+
 export function wantsCorrection(message: string) {
-  return /תקני|תקנו|לתקן|תיקון|תתקני|שני את|תשני|לשנות|שינוי|החליפי|תחליפי|להחליף|טעות|טעיתי|התכוונתי|לא נכון|הנכון|הנכונה|במקום|בעצם/.test(
-    message
-  );
+  return CORRECTION.test(message);
 }
 
 export function wantsRemoval(message: string) {
@@ -122,6 +139,16 @@ export function readChanges(
       ) {
         change.mode = "fill";
       }
+      // These details are not shown in the suggestion card, so they replace
+      // typed text only when the user said the new value.
+      if (
+        (field === "kindergartenSymbol" || field === "authority") &&
+        change.mode === "replace" &&
+        !mayReplace &&
+        !contains(userMessage, change.text)
+      ) {
+        change.mode = "fill";
+      }
     } else if (current && change.mode === "append" && contains(change.text, current)) {
       // The model repeated the existing text and added to it.
       change.mode = "replace";
@@ -173,6 +200,26 @@ export function applyChanges(form: ReportForm, changes: HiliChange[]): ReportFor
     }
   }
   return next;
+}
+
+/**
+ * Suggestions wait until the user moves them to the form. A field that was
+ * edited by hand in the meantime is never overwritten or emptied by them.
+ */
+export function rebaseChanges(
+  form: ReportForm,
+  base: ReportForm,
+  changes: HiliChange[]
+): HiliChange[] {
+  return changes.flatMap((change) => {
+    const now = form[change.field]?.trim() ?? "";
+    if (!now || squash(now) === squash(base[change.field] ?? "")) return [change];
+    if (change.mode === "clear") return [];
+    if (change.mode !== "replace") return [change];
+    if (DETAILS.has(change.field)) return [];
+    const text = newSentences(change.text, [base[change.field] ?? "", now]);
+    return text ? [{ ...change, mode: "append" as const, text }] : [];
+  });
 }
 
 /**

@@ -2,50 +2,64 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import LegalCheckbox from "@/components/LegalCheckbox";
+import { checkoutApprovalData } from "@/lib/checkout-approval";
 import { isPaddleConfigured, isSandbox } from "@/lib/paddle";
 import { loadPaddle } from "@/lib/paddle-browser";
 import { bindCheckoutEscape, checkoutLocale } from "@/lib/paddle-checkout";
 
+const CHECKOUT_FAILED =
+  "לא ניתן לפתוח את הקופה כרגע. אפשר לרענן את העמוד, או לבדוק שחוסם פרסומות לא חוסם את Paddle.";
+
+/** The page that payment links from Paddle open. */
 export default function PayCheckout({
   paddleCustomerId,
 }: {
   paddleCustomerId?: string;
 }) {
-  const params = useSearchParams();
-  const transactionId = params.get("_ptxn");
-  const [message, setMessage] = useState(() => {
-    if (!isPaddleConfigured) return "הקופה עדיין לא מחוברת.";
-    if (!transactionId) return "חסר מזהה עסקה. אפשר לבחור מסלול מדף המחירון.";
-    return "פתיחת הקופה…";
-  });
+  // Kept from the first render, because the address changes while Paddle loads.
+  const fromAddress = useSearchParams().get("_ptxn");
+  const [transactionId] = useState(fromAddress);
+  const [approved, setApproved] = useState(false);
+  const [approvalError, setApprovalError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const canPay = isPaddleConfigured && Boolean(transactionId);
 
-  useEffect(() => {
-    if (!isPaddleConfigured || !transactionId) return;
-
-    loadPaddle(paddleCustomerId)
-      .then((paddle) => {
-        if (!paddle) {
-          setMessage("לא ניתן לפתוח את הקופה כרגע.");
-          return;
-        }
-        paddle.Checkout.open({
-          transactionId,
-          settings: {
-            displayMode: "overlay",
-            variant: "one-page",
-            showAddDiscounts: true,
-            ...(checkoutLocale() ? { locale: checkoutLocale() } : {}),
-            successUrl: `${window.location.origin}/welcome`,
-          },
-        });
-        bindCheckoutEscape(paddle);
-        setMessage("הקופה נפתחה. אם החלון לא מופיע, אפשר לרענן את הדף.");
-      })
-      .catch(() => {
-        setMessage("לא ניתן לפתוח את הקופה כרגע.");
+  async function openCheckout() {
+    if (!transactionId) return;
+    setError("");
+    if (!approved) {
+      setApprovalError("כדי להמשיך לתשלום צריך לאשר את התנאים.");
+      document.getElementById("pay-legal")?.focus();
+      return;
+    }
+    setBusy(true);
+    try {
+      const paddle = await loadPaddle(paddleCustomerId);
+      if (!paddle) {
+        setError(CHECKOUT_FAILED);
+        return;
+      }
+      paddle.Checkout.open({
+        transactionId,
+        customData: checkoutApprovalData(),
+        settings: {
+          displayMode: "overlay",
+          variant: "one-page",
+          showAddDiscounts: true,
+          ...(checkoutLocale() ? { locale: checkoutLocale() } : {}),
+          successUrl: `${window.location.origin}/welcome`,
+        },
       });
-  }, [transactionId, paddleCustomerId]);
+      bindCheckoutEscape(paddle);
+    } catch {
+      setError(CHECKOUT_FAILED);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <div className="rounded-[2rem] border border-white/80 bg-white/85 p-8 text-center shadow-xl shadow-violet-900/5">
@@ -55,10 +69,49 @@ export default function PayCheckout({
           סביבת בדיקה של Paddle (Sandbox). אין חיוב אמיתי.
         </p>
       ) : null}
-      <p className="mt-4 text-slate-700">{message}</p>
-      <p className="mt-3 text-sm text-slate-600">
-        חלון התשלום של Paddle מוצג באנגלית.
-      </p>
+      {canPay ? (
+        <div className="mx-auto mt-6 max-w-lg">
+          <LegalCheckbox
+            id="pay-legal"
+            checked={approved}
+            onChange={(checked) => {
+              setApproved(checked);
+              if (checked) setApprovalError("");
+            }}
+            error={approvalError}
+            withRefunds
+          />
+          <p className="mt-4 text-right text-sm leading-6 text-slate-700">
+            המנוי מתחדש ומחויב אוטומטית בכל חודש, עד לביטול. אפשר לבטל בכל עת בעמוד{" "}
+            <Link href="/cancel" className="font-semibold text-violet-800 underline underline-offset-2">
+              ביטול עסקה
+            </Link>
+            .
+          </p>
+          <button
+            type="button"
+            onClick={openCheckout}
+            disabled={busy}
+            className="mt-6 w-full rounded-full gradient-bg px-6 py-3.5 text-base font-bold text-white shadow-lg shadow-violet-500/30 disabled:opacity-70"
+          >
+            {busy ? "פתיחת הקופה…" : "המשך לתשלום"}
+          </button>
+          {error ? (
+            <p role="alert" className="mt-3 rounded-xl bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-800">
+              {error}
+            </p>
+          ) : null}
+          <p className="mt-4 text-sm text-slate-600">
+            חלון התשלום של Paddle אינו זמין בעברית, ומוצג באנגלית או בשפת הדפדפן.
+          </p>
+        </div>
+      ) : (
+        <p className="mt-4 text-slate-700">
+          {isPaddleConfigured
+            ? "חסר מזהה תשלום. אפשר לבחור מסלול מדף המחירון."
+            : "הקופה עדיין לא מחוברת."}
+        </p>
+      )}
       <p className="mt-6">
         <Link
           href="/prices"
