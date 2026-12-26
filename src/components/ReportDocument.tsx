@@ -9,7 +9,8 @@ const ReportDocument = forwardRef<
     border: "1px solid #cbd5e1",
     padding: "10px",
     whiteSpace: "pre-wrap",
-    overflowWrap: "anywhere",
+    // The PDF renderer understands "break-word" only, not "anywhere".
+    overflowWrap: "break-word",
     fontSize: "12px",
     lineHeight: 1.6,
     color: "#1f2937",
@@ -93,10 +94,10 @@ const ReportDocument = forwardRef<
         </colgroup>
         <thead>
           <tr style={{ background: "#6d28d9" }}>
-            <th style={th}>כיתות / סוג ההדרכה</th>
-            <th style={th}>הדרכה תוך כדי עבודה</th>
-            <th style={th}>הדרכה רפלקטיבית</th>
-            <th style={th}>משימות אופרטיביות</th>
+            <th scope="col" style={th}>כיתות / סוג ההדרכה</th>
+            <th scope="col" style={th}>הדרכה תוך כדי עבודה</th>
+            <th scope="col" style={th}>הדרכה רפלקטיבית</th>
+            <th scope="col" style={th}>משימות אופרטיביות</th>
           </tr>
         </thead>
         <tbody>
@@ -111,6 +112,7 @@ const ReportDocument = forwardRef<
                       color: "#475569",
                       fontWeight: 400,
                       marginTop: "4px",
+                      overflowWrap: "break-word",
                     }}
                   >
                     <span style={{ whiteSpace: "pre-wrap" }}>
@@ -152,7 +154,7 @@ const ReportDocument = forwardRef<
               fontSize: "13px",
               lineHeight: 1.8,
               whiteSpace: "pre-wrap",
-              overflowWrap: "anywhere",
+              overflowWrap: "break-word",
               color: "#451a03",
             }}
           >
@@ -179,7 +181,7 @@ const ReportDocument = forwardRef<
 
 function LineItem({ label, value }: { label: string; value: string }) {
   return (
-    <div style={{ margin: "8px 0", overflowWrap: "anywhere" }}>
+    <div style={{ margin: "8px 0", overflowWrap: "break-word" }}>
       <strong style={{ color: "#5b21b6" }}>{label}:</strong> {value}
     </div>
   );

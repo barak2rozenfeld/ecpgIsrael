@@ -45,7 +45,11 @@ export async function POST() {
     const admin = createAdminClient();
     const { error } = await admin.auth.admin.deleteUser(user.id);
     if (error) {
-      return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+      console.error("Account delete failed:", error.message);
+      return NextResponse.json(
+        { ok: false, error: "לא הצלחנו למחוק את החשבון כרגע. אפשר לנסות שוב בעוד רגע." },
+        { status: 400 }
+      );
     }
 
     await writeDeletedAccountHold({

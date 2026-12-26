@@ -7,6 +7,8 @@ import {
 } from "@/lib/paddle-coupons";
 import { latestConsentsByUserIds } from "@/lib/legal-consent";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
+import { fetchAll } from "@/lib/supabase/fetch-all";
+import { unsubscribePath } from "@/lib/unsubscribe";
 
 const BASIC_PRICE_IDS = new Set([
   "pri_01mafmrqrje4dhx9kxegaf3tg4",
@@ -46,7 +48,7 @@ export async function GET() {
   const since = daysAgo(30);
 
   const users: { id: string; email: string; created_at: string; last_sign_in_at: string | null }[] = [];
-  for (let page = 1; page <= 20; page += 1) {
+  for (let page = 1; page <= 500; page += 1) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 100 });
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
@@ -62,22 +64,30 @@ export async function GET() {
     if (data.users.length < 100) break;
   }
 
-  const profilesWithPhone = await admin
-    .from("profiles")
-    .select("id, full_name, phone, tier, org_id, created_at");
+  const profilesWithPhone = await fetchAll((from, to) =>
+    admin
+      .from("profiles")
+      .select("id, full_name, phone, tier, org_id, created_at")
+      .order("id")
+      .range(from, to)
+  );
   const profiles = profilesWithPhone.error
     ? (
-        await admin
-          .from("profiles")
-          .select("id, full_name, tier, org_id, created_at")
+        await fetchAll((from, to) =>
+          admin
+            .from("profiles")
+            .select("id, full_name, tier, org_id, created_at")
+            .order("id")
+            .range(from, to)
+        )
       ).data
     : profilesWithPhone.data;
 
   const profileById = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
 
-  const { data: crmRows, error: crmError } = await admin
-    .from("crm_contacts")
-    .select("user_id, kind, note");
+  const { data: crmRows, error: crmError } = await fetchAll((from, to) =>
+    admin.from("crm_contacts").select("user_id, kind, note").order("user_id").range(from, to)
+  );
   const crmByUser = new Map(
     (crmRows ?? []).map((row) => [
       row.user_id as string,
@@ -94,11 +104,16 @@ export async function GET() {
     console.error("Legal consent lookup failed:", consentError);
   }
 
-  const { data: customers } = await admin.from("customers").select("customer_id, email");
-  const { data: subscriptions } = await admin
-    .from("subscriptions")
-    .select("customer_id, status, price_id, updated_at")
-    .order("updated_at", { ascending: false });
+  const { data: customers } = await fetchAll((from, to) =>
+    admin.from("customers").select("customer_id, email").order("customer_id").range(from, to)
+  );
+  const { data: subscriptions } = await fetchAll((from, to) =>
+    admin
+      .from("subscriptions")
+      .select("customer_id, status, price_id, updated_at")
+      .order("updated_at", { ascending: false })
+      .range(from, to)
+  );
 
   const customerByEmail = new Map(
     (customers ?? []).map((customer) => [
@@ -117,15 +132,18 @@ export async function GET() {
     }
   }
 
-  const { data: events, error: eventsError } = await admin
-    .from("account_events")
-    .select("event, created_at")
-    .gte("created_at", since);
+  const { data: events, error: eventsError } = await fetchAll((from, to) =>
+    admin
+      .from("account_events")
+      .select("event, created_at")
+      .gte("created_at", since)
+      .order("created_at")
+      .range(from, to)
+  );
 
-  const { data: coupons, error: couponsError } = await admin
-    .from("coupons")
-    .select("*")
-    .order("created_at", { ascending: false });
+  const { data: coupons, error: couponsError } = await fetchAll((from, to) =>
+    admin.from("coupons").select("*").order("created_at", { ascending: false }).range(from, to)
+  );
 
   const syncedCoupons = await syncPaddleCoupons(admin, coupons ?? []);
 
@@ -163,6 +181,7 @@ export async function GET() {
         terms_accepted: consent?.terms_accepted ?? false,
         marketing_opt_in: consent?.marketing_opt_in ?? false,
         consent_at: consent?.accepted_at ?? null,
+        unsubscribe_path: consent?.marketing_opt_in ? unsubscribePath(user.id) : "",
       };
     });
 

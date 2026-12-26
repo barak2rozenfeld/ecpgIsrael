@@ -1,5 +1,6 @@
 "use client";
 
+import { hebrewError } from "@/lib/hebrew-error";
 import { useId, useState } from "react";
 
 const inputCls =
@@ -42,7 +43,7 @@ export default function AccountProfileForm({
       setPhone(json.phone ?? phone);
       setSaved(true);
     } catch (err) {
-      setError((err as Error).message || "שמירת הפרטים נכשלה");
+      setError(hebrewError(err, "שמירת הפרטים נכשלה"));
     } finally {
       setBusy(false);
     }

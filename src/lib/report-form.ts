@@ -18,6 +18,9 @@ export const REPORT_ROWS: ReportRow[] = [
 
 export const REPORT_COLS = ["DuringWork", "Reflective", "Operational"] as const;
 
+/** Set to "1" while text that Hili wrote was not yet checked by the user. */
+export const HILI_REVIEW = "hiliReview";
+
 export function emptyReportForm(): ReportForm {
   const form: ReportForm = {
     kindergartenName: "",
@@ -77,7 +80,8 @@ export function sameReportForm(a: ReportForm, b: ReportForm) {
 export function fillEmptyFields(form: ReportForm, previous: ReportForm): ReportForm {
   const next = { ...form };
   for (const [key, value] of Object.entries(previous)) {
-    if (key === "reportDate") continue;
+    // The date belongs to this visit, and so does the Hili review mark.
+    if (key === "reportDate" || key === HILI_REVIEW) continue;
     if (!next[key]?.trim() && value.trim()) next[key] = value;
   }
   return next;
@@ -128,5 +132,12 @@ export function reportFileName(form: ReportForm) {
   } else {
     date = (form.reportDate || "").replace(/[/.]/g, "-");
   }
-  return `${name}_${date}.pdf`;
+  // The date is free text, so characters that files cannot hold are replaced.
+  const safe = (part: string) =>
+    part
+      .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 60);
+  return `${[safe(name) || "מעון", safe(date)].filter(Boolean).join("_")}.pdf`;
 }

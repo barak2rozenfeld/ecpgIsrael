@@ -17,6 +17,7 @@ export type AdminCrmUser = {
   terms_accepted?: boolean;
   marketing_opt_in?: boolean;
   consent_at?: string | null;
+  unsubscribe_path?: string;
 };
 
 function formatDate(value: string | null) {
@@ -63,6 +64,19 @@ export default function AdminCrmUsers({
         phone: user.phone,
       }
     );
+  }
+
+  const [copiedId, setCopiedId] = useState("");
+
+  // Every marketing email has to carry the removal link of its reader.
+  async function copyUnsubscribe(user: AdminCrmUser) {
+    const link = `${window.location.origin}${user.unsubscribe_path}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiedId(user.id);
+    } catch {
+      window.prompt("קישור ההסרה", link);
+    }
   }
 
   async function saveUser(user: AdminCrmUser) {
@@ -155,15 +169,15 @@ export default function AdminCrmUsers({
         <table className="min-w-full text-right text-sm">
           <thead>
             <tr className="border-b border-slate-200 text-slate-600">
-              <th className="px-3 py-2">שם</th>
-              <th className="px-3 py-2">טלפון</th>
-              <th className="px-3 py-2">אימייל</th>
-              <th className="px-3 py-2">סוג</th>
-              <th className="px-3 py-2">מסלול</th>
-              <th className="px-3 py-2">תאריך הרשמה</th>
-              <th className="px-3 py-2">דיוור שיווקי</th>
-              <th className="px-3 py-2">כניסה אחרונה</th>
-              <th className="px-3 py-2">כרטיס קשר</th>
+              <th scope="col" className="px-3 py-2">שם</th>
+              <th scope="col" className="px-3 py-2">טלפון</th>
+              <th scope="col" className="px-3 py-2">אימייל</th>
+              <th scope="col" className="px-3 py-2">סוג</th>
+              <th scope="col" className="px-3 py-2">מסלול</th>
+              <th scope="col" className="px-3 py-2">תאריך הרשמה</th>
+              <th scope="col" className="px-3 py-2">דיוור שיווקי</th>
+              <th scope="col" className="px-3 py-2">כניסה אחרונה</th>
+              <th scope="col" className="px-3 py-2">כרטיס קשר</th>
             </tr>
           </thead>
           <tbody>
@@ -194,6 +208,15 @@ export default function AdminCrmUsers({
                         ? "יש הסכמה"
                         : "אין הסכמה"
                       : "אין רשומה"}
+                    {user.unsubscribe_path ? (
+                      <button
+                        type="button"
+                        onClick={() => copyUnsubscribe(user)}
+                        className="mt-1 block min-h-6 font-semibold text-violet-800 underline"
+                      >
+                        {copiedId === user.id ? "הקישור הועתק" : "העתקת קישור הסרה"}
+                      </button>
+                    ) : null}
                   </td>
                   <td className="px-3 py-3">{formatDate(user.last_sign_in_at)}</td>
                   <td className="px-3 py-3">

@@ -5,6 +5,7 @@ import {
   HTML_REVALIDATE,
   STATIC_REVALIDATE,
 } from "./src/lib/cache-headers";
+import { securityHeaders } from "./src/lib/security-headers";
 
 const publicHtmlHeaders = [
   { key: "Cache-Control", value: HTML_REVALIDATE },
@@ -18,6 +19,7 @@ const privateHtmlHeaders = [
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1"],
+  poweredByHeader: false,
   turbopack: {
     rules: {
       "*.css": {
@@ -29,7 +31,8 @@ const nextConfig: NextConfig = {
   experimental: {
     staleTimes: {
       dynamic: 0,
-      static: 0,
+      // 30 seconds is the smallest value Next.js accepts.
+      static: 30,
     },
   },
   async redirects() {
@@ -41,6 +44,10 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      {
+        source: "/:path*",
+        headers: securityHeaders(),
+      },
       {
         source: "/api/:path*",
         headers: [
@@ -66,6 +73,10 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/accessibility",
+        headers: publicHtmlHeaders,
+      },
+      {
+        source: "/cancel",
         headers: publicHtmlHeaders,
       },
       {

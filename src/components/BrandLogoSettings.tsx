@@ -1,5 +1,6 @@
 "use client";
 
+import { hebrewError } from "@/lib/hebrew-error";
 import { useRef, useState } from "react";
 import { fileToBrandLogo } from "@/lib/brand-logo";
 
@@ -37,7 +38,7 @@ export default function BrandLogoSettings({
       const logo = await fileToBrandLogo(file);
       await saveLogo(logo);
     } catch (err) {
-      setError((err as Error).message || "שמירת הלוגו נכשלה");
+      setError(hebrewError(err, "שמירת הלוגו נכשלה"));
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -51,7 +52,7 @@ export default function BrandLogoSettings({
     try {
       await saveLogo("");
     } catch (err) {
-      setError((err as Error).message || "הסרת הלוגו נכשלה");
+      setError(hebrewError(err, "הסרת הלוגו נכשלה"));
     } finally {
       setBusy(false);
     }
@@ -67,8 +68,10 @@ export default function BrandLogoSettings({
         <input
           ref={inputRef}
           type="file"
-          accept="image/*"
+          accept="image/png,image/jpeg"
           className="sr-only"
+          aria-label="קובץ הלוגו"
+          tabIndex={-1}
           onChange={(e) => uploadLogo(e.target.files?.[0])}
         />
         <button

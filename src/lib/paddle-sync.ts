@@ -100,6 +100,24 @@ export async function ensureCustomer(customerId: string, eventAt: string | null)
   return { customer_id: customer.id, email: customer.email };
 }
 
+/** Read the customer of an email and all their subscriptions from Paddle. */
+export async function syncBillingByEmail(email: string) {
+  const paddle = getPaddleInstance();
+  const customers = await paddle.customers.list({ email: [email] }).next();
+  const customer = customers[0];
+  if (!customer) return null;
+
+  const now = new Date().toISOString();
+  await saveCustomer(customer, now);
+  const subscriptions = await paddle.subscriptions
+    .list({ customerId: [customer.id] })
+    .next();
+  for (const subscription of subscriptions) {
+    await saveSubscription(subscription, now);
+  }
+  return customer.id;
+}
+
 export async function syncSubscriptionFromPaddle(
   subscriptionId: string,
   eventAt: string | null

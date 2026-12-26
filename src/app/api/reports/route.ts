@@ -3,6 +3,7 @@ import { upsertSavedKindergarten } from "@/lib/kindergartens";
 import { getPlanFeatures } from "@/lib/plan-access";
 import { normalizeReportData, reportToForm } from "@/lib/report-form";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 import { getUser } from "@/lib/supabase/user";
 
 type ReportData = Record<string, string>;
@@ -59,11 +60,14 @@ export async function GET() {
   }
 
   const admin = createAdminClient();
-  const { data, error } = await admin
-    .from("reports")
-    .select("id, kindergarten_name, instructor_name, report_date, created_at, updated_at, data")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false });
+  const { data, error } = await fetchAll((from, to) =>
+    admin
+      .from("reports")
+      .select("id, kindergarten_name, instructor_name, report_date, created_at, updated_at, data")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .range(from, to)
+  );
 
   if (error) {
     return NextResponse.json(
@@ -72,7 +76,7 @@ export async function GET() {
     );
   }
   return NextResponse.json({
-    reports: (data ?? []).map((report) => ({
+    reports: data.map((report) => ({
       ...report,
       data: reportToForm(report),
     })),

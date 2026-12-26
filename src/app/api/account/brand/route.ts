@@ -27,8 +27,13 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => null)) as { logo?: string } | null;
   const logo = body?.logo ?? "";
-  if (logo && (!logo.startsWith("data:image/") || logo.length > 700_000)) {
-    return NextResponse.json({ error: "קובץ הלוגו גדול מדי או לא תקין" }, { status: 400 });
+  if (
+    logo &&
+    (typeof logo !== "string" ||
+      logo.length > 700_000 ||
+      !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(logo))
+  ) {
+    return NextResponse.json({ error: "אפשר לשמור רק לוגו בקובץ PNG או JPEG, בגודל סביר." }, { status: 400 });
   }
 
   const admin = createAdminClient();
@@ -49,7 +54,8 @@ export async function POST(request: Request) {
       });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    console.error("brand logo save failed", error.message);
+    return NextResponse.json({ error: "שמירת הלוגו נכשלה. אפשר לנסות שוב." }, { status: 400 });
   }
   return NextResponse.json({ ok: true, brandLogo: logo || null });
 }

@@ -48,6 +48,11 @@ export default function Footer() {
               </Link>
             </li>
             <li>
+              <Link href="/cancel" className="font-bold text-violet-800 underline underline-offset-2">
+                ביטול עסקה
+              </Link>
+            </li>
+            <li>
               <Link href="/accessibility" className="underline-offset-2 hover:text-violet-800 hover:underline">
                 הצהרת נגישות
               </Link>

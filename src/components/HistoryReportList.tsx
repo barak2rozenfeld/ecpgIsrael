@@ -1,13 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { hebrewError } from "@/lib/hebrew-error";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ReportDocument from "@/components/ReportDocument";
-import type { PlanFeatures, SavedReport } from "@/components/ReportPlanTools";
+import type { SavedReport } from "@/components/ReportPlanTools";
 import { reportDateInRange } from "@/lib/report-dates";
-import { emptyReportForm, reportFileName, reportToForm } from "@/lib/report-form";
+import {
+  HILI_REVIEW,
+  emptyReportForm,
+  reportFileName,
+  reportToForm,
+} from "@/lib/report-form";
 import { buildReportPdf } from "@/lib/report-pdf";
+import { useBrandLogo } from "@/lib/use-brand-logo";
 
 function uniqueValues(values: string[]) {
   return [...new Set(values.map((value) => value.trim()).filter(Boolean))].sort(
@@ -29,22 +36,15 @@ export default function HistoryReportList({
   const [instructor, setInstructor] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [brandLogo, setBrandLogo] = useState<string | null>(null);
+  const { brandLogo, logoReady } = useBrandLogo();
+  // State updates arrive too late to stop a second fast click, a ref does not.
+  const pdfLock = useRef(false);
   const [pdfForm, setPdfForm] = useState(emptyReportForm);
   const [pdfBusyId, setPdfBusyId] = useState<string | null>(null);
   const pdfRef = useRef<HTMLDivElement>(null);
   const hasFilters = Boolean(
     query.trim() || kindergarten || instructor || dateFrom || dateTo
   );
-
-  useEffect(() => {
-    fetch("/api/account/plan")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((plan: PlanFeatures | null) => {
-        setBrandLogo(plan?.brandLogo ?? null);
-      })
-      .catch(() => setBrandLogo(null));
-  }, []);
 
   const kindergartens = useMemo(
     () => uniqueValues(reports.map((report) => report.kindergarten_name)),
@@ -79,22 +79,22 @@ export default function HistoryReportList({
 
   async function downloadPdf(report: SavedReport) {
     // All rows share one hidden document, so only one file is prepared at a time.
-    if (pdfBusyId) return;
+    if (pdfLock.current) return;
+    pdfLock.current = true;
     setError("");
     setPdfBusyId(report.id);
     const form = reportToForm(report);
     setPdfForm(form);
     try {
-      await new Promise((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(resolve));
-      });
+      await logoReady();
       const node = pdfRef.current;
       if (!node) throw new Error("הדוח לא מוכן להורדה");
       const pdf = await buildReportPdf(node);
       pdf.save(reportFileName(form));
     } catch (err) {
-      setError((err as Error).message || "הורדת קובץ ה־PDF נכשלה");
+      setError(hebrewError(err, "הורדת קובץ ה־PDF נכשלה"));
     } finally {
+      pdfLock.current = false;
       setPdfBusyId(null);
     }
   }
@@ -242,6 +242,11 @@ export default function HistoryReportList({
                   {report.report_date || "בלי תאריך"}
                   {report.instructor_name ? ` · ${report.instructor_name}` : ""}
                 </p>
+                {report.data?.[HILI_REVIEW] === "1" ? (
+                  <p className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-950">
+                    טיוטה של הילי, טרם אושרה
+                  </p>
+                ) : null}
               </div>
               <div className="flex flex-wrap gap-2">
                 <Link

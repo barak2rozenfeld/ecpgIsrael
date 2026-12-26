@@ -14,6 +14,7 @@ import ReportPlanTools, {
 } from "@/components/ReportPlanTools";
 import { ReportSaveStatus, UnsavedDrafts } from "@/components/ReportSaveStatus";
 import {
+  HILI_REVIEW,
   REPORT_ROWS,
   emptyReportForm,
   fillEmptyFields,
@@ -35,11 +36,13 @@ import {
 import { registerUnsavedWork } from "@/lib/unsaved-work";
 import { buildReportPdf } from "@/lib/report-pdf";
 import {
+  SHARE_BLOCKED_NOTE,
   SHARE_FALLBACK_NOTE,
   SHARE_READY_NOTE,
   pdfFileFromBlob,
   reportShareText,
   sharePreparedPdf,
+  whatsappLink,
 } from "@/lib/share-report";
 import { applyChanges, isBlankReport } from "@/lib/hili-changes";
 import {
@@ -241,6 +244,10 @@ function ReportForm({
     pdf: Awaited<ReturnType<typeof buildReportPdf>>;
   } | null>(null);
   const [shareNeedsTap, setShareNeedsTap] = useState(false);
+  const [shareLink, setShareLink] = useState("");
+  const [reportsFailed, setReportsFailed] = useState(false);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const [actionsVisible, setActionsVisible] = useState(false);
 
   /* ---------- Opening a report ---------- */
 
@@ -308,6 +315,7 @@ function ReportForm({
     setDelivered(false);
     setShareNeedsTap(false);
     setShareNote("");
+    setShareLink("");
     setFormError("");
     setSourceError("");
     setNotice("");
@@ -322,7 +330,10 @@ function ReportForm({
 
   function applyReport(report: SavedReport, asCopy = false) {
     const next = reportToForm(report);
-    if (asCopy) next.reportDate = new Date().toLocaleDateString("he-IL");
+    if (asCopy) {
+      next.reportDate = new Date().toLocaleDateString("he-IL");
+      delete next[HILI_REVIEW];
+    }
     openDoc(
       next,
       asCopy
@@ -398,7 +409,9 @@ function ReportForm({
         return;
       }
     }
-    updateForm(applyChanges(formRef.current, handoff.changes));
+    const before = formRef.current;
+    const filled = applyChanges(before, handoff.changes);
+    updateForm(sameReportForm(before, filled) ? filled : { ...filled, [HILI_REVIEW]: "1" });
     setStartStep("form");
   }
 
@@ -441,6 +454,8 @@ function ReportForm({
         const reportsRes = await fetch("/api/reports", { cache: "no-store" }).catch(() => null);
         if (reportsRes?.ok) {
           loaded = ((await reportsRes.json()) as { reports?: SavedReport[] }).reports ?? [];
+        } else {
+          setReportsFailed(true);
         }
         if (cancelled) return;
         setReports(loaded);
@@ -653,20 +668,33 @@ function ReportForm({
   }
 
   useEffect(() => {
-    if (!hydrated || startStep !== "form") return;
-    if (!form.kindergartenName.trim()) return;
+    const node = actionsRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      (entries) => setActionsVisible(entries.some((entry) => entry.isIntersecting)),
+      { rootMargin: "300px" }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hydrated, startStep]);
+
+  // The share file is made ahead of time, so sharing works with one tap. It is
+  // made only when the buttons are near, and not after every pause in writing.
+  useEffect(() => {
+    if (!hydrated || startStep !== "form" || !actionsVisible) return;
+    if (!form.kindergartenName.trim() || !form.instructorName.trim()) return;
     if (pdfTimer.current) window.clearTimeout(pdfTimer.current);
     pdfTimer.current = window.setTimeout(() => {
       prepareShareFile().catch(() => {
         preparedShareRef.current = null;
       });
-    }, 700);
+    }, 1200);
     return () => {
       if (pdfTimer.current) window.clearTimeout(pdfTimer.current);
     };
     // prepareShareFile reads the latest form and report node.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form, brandLogo, hydrated, startStep]);
+  }, [form, brandLogo, hydrated, startStep, actionsVisible]);
 
   function fileName() {
     return reportFileName(form);
@@ -705,19 +733,21 @@ function ReportForm({
     }
     setShareNeedsTap(false);
     if (result === "fallback") setShareNote(SHARE_FALLBACK_NOTE);
-    if (result === "shared" || result === "fallback") {
+    if (result === "blocked") {
+      setShareNote(SHARE_BLOCKED_NOTE);
+      setShareLink(whatsappLink(reportShareText(form.kindergartenName)));
+    }
+    if (result === "shared" || result === "fallback" || result === "blocked") {
       docRef.current?.markDelivered();
       void saveBeforeExport();
     }
   }
 
-  function missingRequired(needInstructor: boolean) {
-    if (!form.kindergartenName.trim() || (needInstructor && !form.instructorName.trim())) {
-      setFormError(
-        needInstructor
-          ? "נא למלא לפחות את שם המעון ושם המדריכה או המדריך"
-          : "נא למלא את שם המעון"
-      );
+  function missingRequired() {
+    const noName = !form.kindergartenName.trim();
+    if (noName || !form.instructorName.trim()) {
+      setFormError("נא למלא את שם המעון ואת שם המדריכה או המדריך");
+      document.getElementById(noName ? "field-kindergarten" : "field-instructor")?.focus();
       return true;
     }
     setFormError("");
@@ -725,7 +755,7 @@ function ReportForm({
   }
 
   async function handleDownload() {
-    if (missingRequired(true)) return;
+    if (missingRequired()) return;
     setBusy(true);
     try {
       await saveBeforeExport();
@@ -734,14 +764,15 @@ function ReportForm({
       docRef.current?.markDelivered();
       setDelivered(true);
     } catch (e) {
-      setFormError("אירעה שגיאה ביצירת ה‑PDF: " + (e as Error).message);
+      console.error("pdf failed", e);
+      setFormError("לא הצלחנו ליצור את קובץ ה־PDF. אפשר לנסות שוב, או להשתמש בהדפסה.");
     } finally {
       setBusy(false);
     }
   }
 
   async function handlePrint() {
-    if (missingRequired(true)) return;
+    if (missingRequired()) return;
     setBusy(true);
     await saveBeforeExport();
     setBusy(false);
@@ -749,15 +780,14 @@ function ReportForm({
   }
 
   function handleShare() {
-    if (missingRequired(false)) return;
+    if (missingRequired()) return;
     setShareNote("");
+    setShareLink("");
     const prepared = preparedShareRef.current;
     if (prepared && prepared.key === shareKey()) {
       setBusy(true);
       deliverPreparedShare(prepared)
-        .catch((e: Error) => {
-          setFormError("אירעה שגיאה בשיתוף: " + e.message);
-        })
+        .catch(shareFailed)
         .finally(() => setBusy(false));
       return;
     }
@@ -765,10 +795,13 @@ function ReportForm({
     setBusy(true);
     prepareShareFile()
       .then((ready) => deliverPreparedShare(ready))
-      .catch((e: Error) => {
-        setFormError("אירעה שגיאה בשיתוף: " + e.message);
-      })
+      .catch(shareFailed)
       .finally(() => setBusy(false));
+  }
+
+  function shareFailed(error: Error) {
+    console.error("share failed", error);
+    setFormError("השיתוף לא הצליח. אפשר להוריד את קובץ ה־PDF ולצרף אותו בוואטסאפ.");
   }
 
   if (!hydrated) {
@@ -953,13 +986,41 @@ function ReportForm({
         {shareNote ? (
           <p role="status" className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">
             {shareNote}
+            {shareLink ? (
+              <>
+                {" "}
+                <a href={shareLink} target="_blank" rel="noopener noreferrer" className="font-bold underline">
+                  פתיחת וואטסאפ
+                </a>
+              </>
+            ) : null}
           </p>
+        ) : null}
+        {reportsFailed ? (
+          <p role="alert" className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">
+            לא הצלחנו לטעון את הדוחות הקודמים, ולכן הם לא מוצגים כאן. הם לא נמחקו. אפשר להמשיך למלא, ולרענן את העמוד כדי לראות אותם.
+          </p>
+        ) : null}
+        {form[HILI_REVIEW] === "1" ? (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500 bg-amber-50 px-4 py-3">
+            <p className="text-sm font-semibold text-amber-950">
+              הילי מילאה חלק מהדוח, והוא עדיין לא אושר. כדאי לעבור על הפרטים לפני שליחה.
+            </p>
+            <button
+              type="button"
+              onClick={() => updateForm({ ...formRef.current, [HILI_REVIEW]: "" })}
+              className="rounded-full bg-amber-900 px-4 py-2 text-sm font-bold text-white"
+            >
+              בדקתי ואישרתי
+            </button>
+          </div>
         ) : null}
 
         {/* Top details */}
         <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="שם המעון" required>
             <input
+              id="field-kindergarten"
               value={form.kindergartenName}
               onChange={(e) => set("kindergartenName", e.target.value)}
               className={inputCls}
@@ -993,6 +1054,7 @@ function ReportForm({
           </Field>
           <Field label="שם המדריכה או המדריך" required>
             <input
+              id="field-instructor"
               value={form.instructorName}
               onChange={(e) => set("instructorName", e.target.value)}
               className={inputCls}
@@ -1007,6 +1069,7 @@ function ReportForm({
         </div>
 
         {/* Table rows */}
+        <h2 className="sr-only">תוכן ההדרכה לפי כיתות</h2>
         <div className="mt-9 space-y-5">
           {rows.map((r) => (
             <div
@@ -1068,7 +1131,7 @@ function ReportForm({
         </div>
 
         {/* Actions */}
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+        <div ref={actionsRef} className="mt-8 flex flex-col gap-3 sm:flex-row">
           <button
             type="button"
             onClick={handleShare}
@@ -1151,7 +1214,7 @@ function ReportForm({
             <h2 className="text-lg font-bold text-slate-900">תצוגת טקסט של הדוח</h2>
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={handlePrint}
               className="rounded-full border border-violet-300 px-4 py-2 text-sm font-bold text-violet-800 hover:bg-violet-50"
             >
               הדפסה

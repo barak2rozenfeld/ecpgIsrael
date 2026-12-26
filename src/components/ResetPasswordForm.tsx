@@ -1,5 +1,6 @@
 "use client";
 
+import { hebrewError } from "@/lib/hebrew-error";
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, passwordIssue } from "@/lib/password";
@@ -45,7 +46,7 @@ export default function ResetPasswordForm() {
       setError(
         message.toLowerCase().includes("password should be")
           ? "הסיסמה חייבת להיות לפחות 8 תווים, עם אות ומספר"
-          : message || "אירעה שגיאה. אפשר לנסות שוב."
+          : hebrewError(err, "אירעה שגיאה. אפשר לנסות שוב.")
       );
     } finally {
       setBusy(false);

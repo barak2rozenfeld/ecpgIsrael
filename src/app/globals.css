@@ -52,6 +52,25 @@ body {
   outline-offset: 3px;
 }
 
+/* A purple outline cannot be seen on a purple background. */
+.gradient-bg :focus-visible {
+  outline-color: #ffffff;
+}
+
+/* A field border has to be seen against white (3:1). */
+input:not(:focus):not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+textarea:not(:focus),
+select:not(:focus) {
+  border-color: #64748b;
+}
+
+/* A link inside text is not told apart by its colour alone. */
+main p a:not([class*="rounded"]),
+main li a:not([class*="rounded"]) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 ::placeholder {
   color: #475569;
   opacity: 1;
@@ -201,23 +220,55 @@ body > div > img[src^="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAA
   }
 }
 
+/* Printing a report prints the report only. Everything else is removed from the
+   layout, not just made invisible, so no empty pages are added. */
 @media print {
-  body * {
-    visibility: hidden;
+  @page {
+    size: A4;
+    margin: 12mm;
   }
-  #report-text-preview,
-  #report-text-preview *,
-  #report-print-root,
-  #report-print-root * {
-    visibility: visible;
+
+  body:has(#report-print-root)
+    *:not(:has(#report-print-root)):not(#report-print-root):not(#report-print-root *) {
+    display: none !important;
   }
-  #report-text-preview,
+
+  html,
+  body:has(#report-print-root),
+  body:has(#report-print-root) *:has(#report-print-root),
   #report-print-root {
-    position: absolute;
-    inset: 0;
-    overflow: visible;
-    border: 0;
-    box-shadow: none;
-    background: #ffffff;
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    background: #ffffff !important;
+  }
+
+  #report-print-root > div {
+    width: 100% !important;
+    padding: 0 !important;
+  }
+
+  #report-print-root * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  #report-print-root thead {
+    display: table-header-group;
+  }
+
+  #report-print-root tr,
+  #report-print-root img {
+    break-inside: avoid;
   }
 }

@@ -48,6 +48,14 @@ export function isGuidePriceId(priceId: string | null | undefined) {
     : LIVE_GUIDE_PRICE_IDS.has(priceId);
 }
 
+/** The first professional price, ₪39, which is not sold any more. */
+export function isRetiredPriceId(priceId: string | null | undefined) {
+  return (
+    priceId ===
+    (isSandbox ? "pri_01maftwcr6dta4t4whsy6ajtr1" : "pri_01mafmrr0qxc6rw4385rta9pac")
+  );
+}
+
 export function isBasicPriceId(priceId: string | null | undefined) {
   if (!priceId) return false;
   return isSandbox

@@ -31,7 +31,10 @@ export async function GET() {
     .eq("user_id", user.id)
     .order("updated_at", { ascending: false });
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) {
+    console.error("kindergartens load failed", error.message);
+    return NextResponse.json({ error: "טעינת המעונות נכשלה" }, { status: 400 });
+  }
   return NextResponse.json({
     kindergartens: (data ?? []).map((row) => ({
       name: row.name as string,

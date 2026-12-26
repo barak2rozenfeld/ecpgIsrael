@@ -3,6 +3,8 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import HiliAvatar from "@/components/HiliAvatar";
+import HiliNotice from "@/components/HiliNotice";
+import { PartRecorder, type AudioPart } from "@/lib/hili-recorder";
 import {
   getLiveReport,
   readStoredChat,
@@ -79,17 +81,19 @@ function park(chat: HiliStoredChat) {
     : chat.parked;
 }
 
-function pickRecorderOptions(): MediaRecorderOptions {
-  const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
-  const mimeType = types.find((type) => MediaRecorder.isTypeSupported(type));
-  return mimeType ? { mimeType, audioBitsPerSecond: 32000 } : { audioBitsPerSecond: 32000 };
-}
-
 function audioFileName(type: string) {
   if (type.includes("mp4")) return "hili-audio.mp4";
   if (type.includes("ogg")) return "hili-audio.ogg";
   if (type.includes("wav")) return "hili-audio.wav";
   return "hili-audio.webm";
+}
+
+function readNotice(userId: string) {
+  try {
+    return localStorage.getItem(`hili-notice:${userId}`) === "1";
+  } catch {
+    return false;
+  }
 }
 
 function MicIcon({ recording }: { recording: boolean }) {
@@ -149,8 +153,14 @@ export default function HiliAssistant() {
   >(null);
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
-  const mediaRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
+  const [noticeAccepted, setNoticeAccepted] = useState(false);
+  /** A recording that was not fully transcribed yet. It is kept for a retry. */
+  const [pendingAudio, setPendingAudio] = useState(false);
+  /** Some parts of the pending recording already have text. */
+  const [partialReady, setPartialReady] = useState(false);
+  const pendingRef = useRef<{ parts: AudioPart[]; texts: string[] } | null>(null);
+  const recorderRef = useRef<PartRecorder | null>(null);
+  const toggleRef = useRef<HTMLButtonElement | null>(null);
   const timerRef = useRef<number | null>(null);
   const startedAtRef = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -177,8 +187,23 @@ export default function HiliAssistant() {
   }, [userId, open]);
 
   useEffect(() => {
-    activeRef.current = busy || recording || Boolean(text.trim());
-  }, [busy, recording, text]);
+    activeRef.current = busy || recording || pendingAudio || Boolean(text.trim());
+  }, [busy, recording, pendingAudio, text]);
+
+  function dropPendingAudio() {
+    pendingRef.current = null;
+    setPendingAudio(false);
+    setPartialReady(false);
+  }
+
+  /** When the rest cannot be transcribed, what was transcribed is not lost. */
+  function takeTranscribed() {
+    const transcript = pendingRef.current?.texts.filter(Boolean).join(" ") ?? "";
+    dropPendingAudio();
+    setError("");
+    setText((typed) => [typed.trim(), transcript].filter(Boolean).join("\n"));
+    inputRef.current?.focus();
+  }
 
   useEffect(
     () =>
@@ -208,6 +233,7 @@ export default function HiliAssistant() {
       setChat(chatRef.current);
       setUserId(nextUserId);
       setOpen(nextUserId ? readStoredChatOpen(nextUserId) : false);
+      setNoticeAccepted(nextUserId ? readNotice(nextUserId) : false);
       if (nextUserId) purgeLocalDrafts(nextUserId);
       if (!hadUser) return;
       setText("");
@@ -218,7 +244,8 @@ export default function HiliAssistant() {
       setBusy(false);
       setRecording(false);
       stopTracks();
-      mediaRef.current = null;
+      recorderRef.current = null;
+      dropPendingAudio();
     }
 
     async function syncAccess() {
@@ -298,7 +325,9 @@ export default function HiliAssistant() {
   useEffect(() => {
     if (!open) return;
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      toggleRef.current?.focus();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -313,8 +342,18 @@ export default function HiliAssistant() {
   }, []);
 
   function stopTracks() {
-    mediaRef.current?.stream.getTracks().forEach((track) => track.stop());
+    recorderRef.current?.release();
     if (timerRef.current) window.clearInterval(timerRef.current);
+  }
+
+  function acceptNotice() {
+    setNoticeAccepted(true);
+    try {
+      localStorage.setItem(`hili-notice:${userIdRef.current}`, "1");
+    } catch {
+      /* the notice is shown again next time */
+    }
+    window.setTimeout(() => inputRef.current?.focus(), 0);
   }
 
   function revealChat() {
@@ -405,12 +444,17 @@ export default function HiliAssistant() {
 
   function startFreshSession() {
     if (
-      (chatRef.current.current.changes.length || chatRef.current.parked.length) &&
-      !window.confirm("יש טיוטה שעדיין לא הועברה לטופס. לנקות את השיחה ואת הטיוטה?")
+      (chatRef.current.current.changes.length ||
+        chatRef.current.parked.length ||
+        pendingRef.current) &&
+      !window.confirm(
+        "יש טיוטה או הקלטה שעדיין לא הועברו לטופס. לנקות את השיחה ולמחוק אותן?"
+      )
     ) {
       return;
     }
     if (recording) void finishRecording(true);
+    dropPendingAudio();
     chatRef.current = freshChat();
     setChat(chatRef.current);
     setMatches([]);
@@ -449,9 +493,17 @@ export default function HiliAssistant() {
     });
   }
 
-  async function sendChat(content: string) {
+  /** A message that was not sent goes back to the box. A transcript never replaces what was typed. */
+  function giveBack(content: string, spoken: boolean) {
+    setText((typed) => {
+      if (!typed.trim()) return content;
+      return spoken ? `${typed.trim()}\n${content}` : typed;
+    });
+  }
+
+  async function sendChat(content: string, spoken = false) {
     if (content.length > HILI_MAX_MESSAGE_CHARS) {
-      setText(content);
+      giveBack(content, spoken);
       setError("ההודעה ארוכה מדי. אפשר לחלק אותה לשתי הודעות, למשל לפי כיתות.");
       setBusy(false);
       return;
@@ -468,12 +520,15 @@ export default function HiliAssistant() {
     setMatches([]);
     revealChat();
     const isStale = () => chatRef.current.sessionId !== before.sessionId;
+    const nextDocId = crypto.randomUUID();
     try {
       const res = await fetch("/api/hili/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           sessionId: before.sessionId,
+          docId: before.current.docId,
+          nextDocId,
           messages: nextMessages.slice(before.contextStart),
           draft,
         }),
@@ -494,7 +549,7 @@ export default function HiliAssistant() {
         updateChat({
           ...answered,
           parked: park(state),
-          current: { ...freshPending(), changes },
+          current: { ...freshPending(), docId: nextDocId, changes },
           contextStart: userIndex,
           suggested: {},
         });
@@ -533,7 +588,7 @@ export default function HiliAssistant() {
       if (isStale()) return;
       // Give the text back, so nothing has to be typed or recorded again.
       updateChat({ messages: chatRef.current.messages.slice(0, userIndex) });
-      setText((typed) => (typed.trim() ? typed : content));
+      giveBack(content, spoken);
       setError(
         err instanceof TypeError
           ? "אין חיבור להילי כרגע. הטקסט נשאר בתיבת הכתיבה, ואפשר לשלוח שוב."
@@ -546,20 +601,23 @@ export default function HiliAssistant() {
 
   async function handleSend(preset?: string) {
     const content = (preset ?? text).trim();
-    if (!content || busy || recording || !userId) return;
+    if (!content || busy || recording || !userId || !noticeAccepted) return;
     if (!preset) setText("");
     await sendChat(content);
+    // The send button was disabled while waiting, so the focus is put back.
+    if (document.activeElement === document.body) inputRef.current?.focus();
   }
 
   async function startRecording() {
     setError("");
-    if (busy || recording) return;
+    if (busy || recording || pendingRef.current || !noticeAccepted) return;
     if (!navigator.mediaDevices?.getUserMedia) {
       setError("ההקלטה אינה זמינה בדפדפן הזה. אפשר לכתוב את ההודעה.");
       return;
     }
+    let stream: MediaStream | null = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
@@ -567,13 +625,7 @@ export default function HiliAssistant() {
           channelCount: 1,
         },
       });
-      const recorder = new MediaRecorder(stream, pickRecorderOptions());
-      chunksRef.current = [];
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) chunksRef.current.push(event.data);
-      };
-      recorder.start(250);
-      mediaRef.current = recorder;
+      recorderRef.current = new PartRecorder(stream);
       startedAtRef.current = Date.now();
       setSeconds(0);
       setRecording(true);
@@ -583,51 +635,80 @@ export default function HiliAssistant() {
         setSeconds(elapsed);
         if (elapsed >= 8 * 60) {
           void finishRecording(false);
+          return;
         }
+        recorderRef.current?.tick();
       }, 250);
     } catch {
+      stream?.getTracks().forEach((track) => track.stop());
       setError("לא ניתן לגשת למיקרופון. אפשר לכתוב את ההודעה.");
     }
   }
 
   async function finishRecording(cancelled: boolean) {
-    const recorder = mediaRef.current;
+    const recorder = recorderRef.current;
     if (!recorder) return;
+    recorderRef.current = null;
     setRecording(false);
     if (timerRef.current) window.clearInterval(timerRef.current);
-    const durationSeconds = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
-    const blob = await new Promise<Blob>((resolve) => {
-      recorder.onstop = () => {
-        resolve(new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" }));
-      };
-      if (recorder.state !== "inactive") recorder.stop();
-      else resolve(new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" }));
-    });
-    stopTracks();
-    mediaRef.current = null;
-    if (cancelled) return;
     const { sessionId } = chatRef.current;
-    const isStale = () => chatRef.current.sessionId !== sessionId;
-
+    const parts = await recorder.stop();
+    if (cancelled || chatRef.current.sessionId !== sessionId) return;
+    pendingRef.current = { parts, texts: [] };
+    setPendingAudio(true);
     revealChat();
+    await transcribePending();
+  }
+
+  /** The report the next message is about, as followOpenReport will decide it. */
+  function targetDocId() {
+    const state = chatRef.current;
+    const live = getLiveReport();
+    return state.current.changes.length || !live ? state.current.docId : live.docId;
+  }
+
+  /** Send the parts one after the other. What was not sent stays for a retry. */
+  async function transcribePending() {
+    const pending = pendingRef.current;
+    if (!pending) return;
+    const { sessionId } = chatRef.current;
+    const isStale = () =>
+      chatRef.current.sessionId !== sessionId || pendingRef.current !== pending;
     setBusy(true);
     setBusyLabel("תמלול");
+    setError("");
     try {
-      const payload = new FormData();
-      payload.set("sessionId", sessionId);
-      payload.set("durationSeconds", String(durationSeconds));
-      payload.set("audio", blob, audioFileName(blob.type || "audio/webm"));
-      const res = await fetch("/api/hili/transcribe", { method: "POST", body: payload });
-      const json = await res.json();
-      if (isStale()) return;
-      if (!res.ok) throw new Error(json.error || "התמלול נכשל.");
-      if (json.usage) setUsage(json.usage);
-      const transcript = String(json.text ?? "").trim();
+      while (pending.parts.length) {
+        const part = pending.parts[0];
+        const payload = new FormData();
+        payload.set("sessionId", sessionId);
+        payload.set("docId", targetDocId());
+        payload.set("durationSeconds", String(part.seconds));
+        payload.set("audio", part.blob, audioFileName(part.blob.type || "audio/webm"));
+        const res = await fetch("/api/hili/transcribe", { method: "POST", body: payload });
+        const json = await res.json().catch(() => ({}));
+        if (isStale()) return;
+        if (!res.ok) {
+          throw new Error(
+            json.error || "התמלול נכשל. ההקלטה נשמרה כאן, ואפשר לנסות שוב."
+          );
+        }
+        if (json.usage) setUsage(json.usage);
+        pending.texts.push(String(json.text ?? "").trim());
+        pending.parts.shift();
+      }
+      dropPendingAudio();
+      const transcript = pending.texts.filter(Boolean).join(" ");
       if (!transcript) throw new Error("לא זוהה דיבור בהקלטה. אפשר לנסות שוב או לכתוב.");
-      await sendChat(transcript);
+      await sendChat(transcript, true);
     } catch (err) {
-      if (isStale()) return;
-      setError((err as Error).message);
+      if (chatRef.current.sessionId !== sessionId) return;
+      setPartialReady(pendingRef.current === pending && pending.texts.some(Boolean));
+      setError(
+        err instanceof TypeError
+          ? "אין חיבור כרגע. ההקלטה נשמרה כאן, ואפשר לנסות שוב."
+          : (err as Error).message
+      );
       setBusy(false);
     }
   }
@@ -683,7 +764,10 @@ export default function HiliAssistant() {
               </button>
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={() => {
+                  setOpen(false);
+                  toggleRef.current?.focus();
+                }}
                 className="rounded-full px-2.5 py-1 text-sm font-semibold text-violet-800 hover:bg-violet-50"
               >
                 סגירה
@@ -720,13 +804,19 @@ export default function HiliAssistant() {
                     <button
                       type="button"
                       onClick={() => void handleSend("הציגי את הדוחות האחרונים")}
-                      disabled={busy || recording}
+                      disabled={busy || recording || !noticeAccepted}
                       className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-violet-800 ring-1 ring-violet-100 disabled:opacity-60"
                     >
                       חיפוש דוח שמור
                     </button>
                   </div>
 
+                  <div
+                    role="log"
+                    aria-live="polite"
+                    aria-label="השיחה עם הילי"
+                    className="space-y-3"
+                  >
                   {messages.length === 0 ? (
                     <div className="flex items-end gap-2">
                       <HiliAvatar size={28} />
@@ -744,17 +834,21 @@ export default function HiliAssistant() {
                       >
                         {message.role === "assistant" ? <HiliAvatar size={28} /> : null}
                         <p
-                          className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm leading-6 shadow-sm ${
+                          className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm leading-6 shadow-sm ${
                             message.role === "user"
                               ? "rounded-ee-md bg-violet-800 text-white"
                               : "rounded-es-md bg-white text-slate-800"
                           }`}
                         >
+                          <span className="sr-only">
+                            {message.role === "user" ? "אתם: " : "הילי: "}
+                          </span>
                           {message.content}
                         </p>
                       </div>
                     ))
                   )}
+                  </div>
 
                   {busy ? (
                     <div className="flex items-end gap-2" role="status" aria-live="polite">
@@ -896,7 +990,9 @@ export default function HiliAssistant() {
               ) : null}
             </div>
 
-            {available ? (
+            {available && !noticeAccepted ? <HiliNotice onAccept={acceptNotice} /> : null}
+
+            {available && noticeAccepted ? (
               <form
                 onSubmit={onComposerSubmit}
                 className="border-t border-violet-100 bg-white px-3 py-3"
@@ -923,6 +1019,41 @@ export default function HiliAssistant() {
                     מקליטים אחרי הביקור, בלי ילדים ברקע. השימוש בהילי כפוף לתנאי השימוש.
                   </p>
                 )}
+                {pendingAudio && !busy ? (
+                  <div className="mb-2 rounded-2xl bg-amber-50 px-3 py-2">
+                    <p className="text-sm font-semibold text-amber-900">
+                      ההקלטה נשמרה כאן ועדיין לא תומללה.
+                    </p>
+                    <div className="mt-1 flex flex-wrap gap-x-4">
+                      {partialReady ? (
+                        <button
+                          type="button"
+                          onClick={takeTranscribed}
+                          className="min-h-8 text-sm font-bold text-violet-800 underline underline-offset-2"
+                        >
+                          להעביר לתיבה את מה שתומלל, בלי ההמשך
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => void transcribePending()}
+                        className="min-h-8 text-sm font-bold text-violet-800 underline underline-offset-2"
+                      >
+                        לנסות שוב
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          dropPendingAudio();
+                          setError("");
+                        }}
+                        className="min-h-8 text-sm font-semibold text-rose-800 underline underline-offset-2"
+                      >
+                        מחיקת ההקלטה
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
                 <div className="flex items-end gap-2">
                   <label className="sr-only" htmlFor="hili-message">
                     הודעה להילי
@@ -939,8 +1070,9 @@ export default function HiliAssistant() {
                       }
                     }}
                     rows={1}
-                    disabled={busy || recording}
-                    className="max-h-28 min-h-11 flex-1 resize-none rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 disabled:opacity-60"
+                    // Read-only and not disabled, so the focus stays in the box.
+                    readOnly={busy || recording}
+                    className="max-h-28 min-h-11 flex-1 resize-none rounded-2xl border border-slate-500 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 read-only:opacity-60"
                     placeholder="אפשר לכתוב, או ללחוץ על המיקרופון"
                   />
                   <button
@@ -948,7 +1080,7 @@ export default function HiliAssistant() {
                     onClick={() =>
                       recording ? void finishRecording(false) : void startRecording()
                     }
-                    disabled={busy}
+                    disabled={busy || pendingAudio}
                     aria-pressed={recording}
                     aria-label={recording ? "סיום הקלטה ותמלול" : "התחלת הקלטה"}
                     className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full disabled:opacity-60 ${
@@ -973,6 +1105,7 @@ export default function HiliAssistant() {
           </section>
         ) : null}
         <button
+          ref={toggleRef}
           type="button"
           onClick={() => setOpen((current) => !current)}
           aria-expanded={open}

@@ -106,7 +106,8 @@ export function wantsLatestReport(message: string) {
   const text = normalizeReportText(message);
   if (!text || wantsRecentReportList(text)) return false;
   return (
-    /(?:ה)?(?:דוח|דח)\s+ה?אחרונ/.test(text) ||
+    // "אחרון" ends in a final nun, and "אחרונה" does not.
+    /(?:ה)?(?:דוח|דח)\s+ה?אחרו[ןנ]/.test(text) ||
     /האחרון שעשיתי|האחרון שמילאתי|האחרון שכתבתי/.test(text)
   );
 }

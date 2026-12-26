@@ -207,8 +207,27 @@ export default function Pricing({
           })}
         </div>
 
-        <p className="mt-8 text-center text-sm text-slate-600">
-          המחירים בשקלים. Paddle מחשב מס לפי מדינת הלקוח. בישראל הקופה מציגה מע״מ 0, כי Paddle לא גובה מע״מ ישראלי. חלון התשלום של Paddle מוצג באנגלית.
+        <p className="mx-auto mt-8 max-w-3xl text-center text-sm leading-6 text-slate-700">
+          המנוי מתחדש ומחויב אוטומטית בכל חודש, עד לביטול. אפשר לבטל בכל עת מהאזור שלי או בעמוד{" "}
+          <Link href="/cancel" className="font-semibold text-violet-800 underline underline-offset-2">
+            ביטול עסקה
+          </Link>
+          . לפני הרכישה כדאי לקרוא את{" "}
+          <Link href="/terms" className="font-semibold text-violet-800 underline underline-offset-2">
+            תנאי השימוש
+          </Link>
+          ,{" "}
+          <Link href="/privacy" className="font-semibold text-violet-800 underline underline-offset-2">
+            מדיניות הפרטיות
+          </Link>{" "}
+          ו
+          <Link href="/refunds" className="font-semibold text-violet-800 underline underline-offset-2">
+            מדיניות ההחזרים
+          </Link>
+          . אחרי הרכישה Paddle שולח למייל אישור וחשבונית.
+        </p>
+        <p className="mx-auto mt-3 max-w-3xl text-center text-sm text-slate-600">
+          המחירים בשקלים. בישראל הקופה של Paddle מציגה מע״מ 0, כי Paddle לא גובה מע״מ ישראלי. חלון התשלום מוצג באנגלית.
         </p>
       </section>
     </>

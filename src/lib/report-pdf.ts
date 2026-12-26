@@ -8,10 +8,17 @@ const TOP_MM = 12;
 const BOTTOM_MM = 14;
 /** Phones refuse to draw a larger image, and return an empty page instead. */
 const MAX_CANVAS_AREA = 16_000_000;
+const SCALE = 2;
 
 export async function buildReportPdf(node: HTMLElement) {
   const html2canvas = (await import("html2canvas")).default;
   const { jsPDF } = await import("jspdf");
+
+  // A logo that is still loading would be missing and would move the page cuts.
+  await Promise.all(
+    [...node.querySelectorAll("img")].map((img) => img.decode().catch(() => undefined))
+  );
+  await document.fonts?.ready;
 
   const width = node.offsetWidth || 800;
   const layout = measureReport(node);
@@ -22,14 +29,21 @@ export async function buildReportPdf(node: HTMLElement) {
     (PAGE_H_MM - TOP_MM - BOTTOM_MM) * pxPerMm
   );
 
-  const source = await html2canvas(node, {
-    scale: Math.min(2, Math.sqrt(MAX_CANVAS_AREA / (width * layout.height))),
-    useCORS: true,
-    backgroundColor: "#ffffff",
-    logging: false,
-    windowWidth: 800,
-  });
-  const scale = source.width / width;
+  const render = (slice?: { y: number; height: number }) =>
+    html2canvas(node, {
+      scale: SCALE,
+      useCORS: true,
+      backgroundColor: "#ffffff",
+      logging: false,
+      windowWidth: 800,
+      ...slice,
+    });
+
+  // A long report does not fit in one image on a phone, so it is drawn page by
+  // page. A short one is drawn once and cut, which is faster.
+  const whole =
+    width * layout.height * SCALE * SCALE <= MAX_CANVAS_AREA ? await render() : null;
+  const scale = whole ? whole.width / width : SCALE;
 
   const pdf = new jsPDF({
     orientation: "portrait",
@@ -38,9 +52,9 @@ export async function buildReportPdf(node: HTMLElement) {
     compress: true,
   });
 
-  pages.forEach((page, index) => {
+  for (const [index, page] of pages.entries()) {
     const canvas = document.createElement("canvas");
-    canvas.width = source.width;
+    canvas.width = Math.round(width * scale);
     canvas.height = Math.round(PAGE_H_MM * pxPerMm * scale);
     const context = canvas.getContext("2d");
     if (!context) throw new Error("הדפדפן לא הצליח להכין את הקובץ");
@@ -48,17 +62,27 @@ export async function buildReportPdf(node: HTMLElement) {
     context.fillRect(0, 0, canvas.width, canvas.height);
 
     let y = index === 0 ? 0 : Math.round(TOP_MM * pxPerMm * scale);
-    const copy = (top: number, bottom: number) => {
-      const from = Math.round(top * scale);
-      const size = Math.min(Math.round(bottom * scale), source.height) - from;
-      if (size <= 0) return;
-      context.drawImage(source, 0, from, source.width, size, 0, y, source.width, size);
-      y += size;
+    const copy = async (top: number, bottom: number) => {
+      const source = whole ?? (await render({ y: top, height: bottom - top }));
+      const from = whole ? Math.round(top * scale) : 0;
+      const size = Math.min(
+        Math.round(bottom * scale) - Math.round(top * scale),
+        source.height - from
+      );
+      if (size > 0) {
+        context.drawImage(source, 0, from, source.width, size, 0, y, source.width, size);
+        y += size;
+      }
+      if (!whole) {
+        // Release the memory right away, which matters on phones.
+        source.width = 0;
+        source.height = 0;
+      }
     };
     if (page.repeatHeader && layout.header) {
-      copy(layout.header.top, layout.header.bottom);
+      await copy(layout.header.top, layout.header.bottom);
     }
-    copy(page.top, page.bottom);
+    await copy(page.top, page.bottom);
 
     if (pages.length > 1) {
       context.fillStyle = "#475569";
@@ -83,11 +107,12 @@ export async function buildReportPdf(node: HTMLElement) {
       undefined,
       "FAST"
     );
-    // Release the memory right away, which matters on phones.
     canvas.width = 0;
     canvas.height = 0;
-  });
-  source.width = 0;
-  source.height = 0;
+  }
+  if (whole) {
+    whole.width = 0;
+    whole.height = 0;
+  }
   return pdf;
 }

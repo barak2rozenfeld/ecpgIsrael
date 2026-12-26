@@ -1,5 +1,6 @@
 "use client";
 
+import { hebrewError } from "@/lib/hebrew-error";
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -188,6 +189,8 @@ export default function AuthForm({
               <input
                 id={nameId}
                 value={fullName}
+                aria-invalid={error.includes("שם מלא")}
+                aria-describedby={error.includes("שם מלא") ? errorId : undefined}
                 onChange={(e) => setFullName(e.target.value)}
                 className={inputCls}
                 placeholder="שם מלא"
@@ -231,8 +234,8 @@ export default function AuthForm({
               autoComplete="email"
               required
               aria-required="true"
-              aria-invalid={Boolean(error)}
-              aria-describedby={error ? errorId : undefined}
+              aria-invalid={error.includes("אימייל")}
+              aria-describedby={error.includes("אימייל") ? errorId : undefined}
               dir="ltr"
             />
           </div>
@@ -254,9 +257,9 @@ export default function AuthForm({
                 minLength={isSignup ? PASSWORD_MIN_LENGTH : 6}
                 required
                 aria-required="true"
-                aria-invalid={Boolean(error)}
+                aria-invalid={error.includes("סיסמה")}
                 aria-describedby={
-                  [isSignup ? passwordHintId : null, error ? errorId : null]
+                  [isSignup ? passwordHintId : null, error.includes("סיסמה") ? errorId : null]
                     .filter(Boolean)
                     .join(" ") || undefined
                 }
@@ -309,11 +312,13 @@ export default function AuthForm({
                   onChange={(e) => setAcceptedLegal(e.target.checked)}
                   required
                   aria-required="true"
-                  className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-violet-700 focus:ring-violet-200"
+                  aria-invalid={error.includes("תנאי השימוש")}
+                  aria-describedby={error.includes("תנאי השימוש") ? errorId : undefined}
+                  className="mt-0.5 h-5 w-5 shrink-0 rounded border-slate-300 text-violet-700 focus:ring-violet-200"
                 />
                 <div className="text-sm leading-6 text-slate-700">
                   <label htmlFor={legalId} className="font-semibold text-slate-800">
-                    קראתי את תנאי השימוש ואת מדיניות הפרטיות, ויש אישור להם
+                    קראתי ואישרתי את תנאי השימוש ואת מדיניות הפרטיות
                     <span aria-hidden="true"> *</span>
                     <span className="sr-only"> (חובה)</span>
                   </label>
@@ -340,7 +345,7 @@ export default function AuthForm({
                   type="checkbox"
                   checked={marketingOptIn}
                   onChange={(e) => setMarketingOptIn(e.target.checked)}
-                  className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-violet-700 focus:ring-violet-200"
+                  className="mt-0.5 h-5 w-5 shrink-0 rounded border-slate-300 text-violet-700 focus:ring-violet-200"
                 />
                 <label htmlFor={marketingId} className="text-sm leading-6 text-slate-700">
                   אפשר לשלוח לאימייל עדכונים, הטבות ודיוור שיווקי. אין חובה לאשר,
@@ -407,5 +412,8 @@ function translateAuthError(message: string): string {
     return "הסיסמה הזו מופיעה ברשימת סיסמאות שדלפו. כדאי לבחור סיסמה אחרת.";
   }
   if (m.includes("email not confirmed")) return "יש לאשר קודם את מייל האימות";
-  return message || "אירעה שגיאה. אפשר לנסות שוב.";
+  if (m.includes("rate limit") || m.includes("for security")) {
+    return "בוצעו יותר מדי ניסיונות. אפשר לנסות שוב בעוד כמה דקות.";
+  }
+  return hebrewError({ message }, "אירעה שגיאה. אפשר לנסות שוב.");
 }

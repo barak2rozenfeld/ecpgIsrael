@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { assertAccountQuota, assertHiliReady, requireHiliUser } from "@/lib/hili-access";
+import {
+  assertAccountQuota,
+  assertHiliReady,
+  hiliReportKey,
+  requireHiliUser,
+} from "@/lib/hili-access";
 import {
   applyChanges,
   hasGuidanceContent,
@@ -34,14 +39,15 @@ import {
   HILI_MAX_CONTEXT_MESSAGES,
   HILI_MAX_MESSAGE_CHARS,
   HILI_OFF_TOPIC_REPLY,
-  askHili,
   getAccountHiliUsage,
   israelToday,
+  isProviderOutage,
   markHiliProviderUnavailable,
   recordHiliUsage,
   sanitizeDraft,
   type HiliMessage,
 } from "@/lib/hili";
+import { askHiliInParts } from "@/lib/hili-long";
 import { getProfile } from "@/lib/supabase/user";
 
 export const maxDuration = 60;
@@ -180,6 +186,9 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => null)) as {
     sessionId?: string;
+    /** The report the message is about, and the id of a new one if it starts. */
+    docId?: unknown;
+    nextDocId?: unknown;
     messages?: unknown;
     draft?: unknown;
   } | null;
@@ -204,7 +213,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const quota = await assertAccountQuota(auth.user.id, sessionId);
+  const reportKey = hiliReportKey(body.docId, sessionId);
+  const quota = await assertAccountQuota(auth.user.id, reportKey);
   if (quota instanceof NextResponse) return quota;
 
   let currentDraft = sanitizeDraft(body.draft);
@@ -220,7 +230,7 @@ export async function POST(request: Request) {
   /** A new report starts from an empty form and from this message only. */
   const askAboutNewReport = () => {
     currentDraft = emptyReportForm();
-    return askHili({
+    return askHiliInParts({
       messages: messages.slice(-1),
       draft: currentDraft,
       reports,
@@ -234,7 +244,7 @@ export async function POST(request: Request) {
     let startNew = asksForNewReport(userMessage);
     let result = startNew
       ? await askAboutNewReport()
-      : await askHili({
+      : await askHiliInParts({
           messages,
           draft: currentDraft,
           reports,
@@ -383,18 +393,30 @@ export async function POST(request: Request) {
       changes.length > 0 &&
       Boolean(applyChanges(currentDraft, changes).kindergartenName.trim());
 
+    // A message that opened another report is counted on that report.
+    let billedKey = reportKey;
+    let alreadyCounted = quota.already;
+    if (startNew) {
+      billedKey = hiliReportKey(body.nextDocId, sessionId);
+      if (billedKey !== reportKey) {
+        const next = await assertAccountQuota(auth.user.id, billedKey);
+        if (next instanceof NextResponse) return next;
+        alreadyCounted = next.already;
+      }
+    }
+
     await recordHiliUsage({
       userId: auth.user.id,
       kind: "chat",
-      reportSessionId: sessionId,
+      reportSessionId: billedKey,
       estimatedCostAgorot: 8,
     });
 
-    if (readyForForm && !quota.already) {
+    if (readyForForm && !alreadyCounted) {
       await recordHiliUsage({
         userId: auth.user.id,
         kind: "draft",
-        reportSessionId: sessionId,
+        reportSessionId: billedKey,
       });
     }
 
@@ -416,13 +438,13 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     const code = error instanceof Error ? error.message : "provider_error";
-    if (code === "provider_quota" || code === "provider_error") {
+    if (isProviderOutage(error)) {
       markHiliProviderUnavailable(code);
     }
     await recordHiliUsage({
       userId: auth.user.id,
       kind: "chat",
-      reportSessionId: sessionId,
+      reportSessionId: reportKey,
       errorCode: code,
     });
     return NextResponse.json(

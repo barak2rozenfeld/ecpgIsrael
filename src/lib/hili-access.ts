@@ -4,10 +4,10 @@ import { getUser } from "@/lib/supabase/user";
 import {
   getAccountHiliUsage,
   getHiliProviderState,
-  recentRequestCount,
-  sessionAlreadyCounted,
+  reportAlreadyCounted,
   siteDraftsRemaining,
 } from "@/lib/hili";
+import { withinRateLimit } from "@/lib/rate-limit";
 import type { User } from "@supabase/supabase-js";
 import type { PlanFeatures } from "@/lib/plan-access";
 
@@ -26,7 +26,7 @@ export async function requireHiliUser(): Promise<
   if (!features.canUseHili) {
     return {
       error: NextResponse.json(
-        { error: "הילי הבוטית כלולה במסלול המקצועי ובמסלול הארגוני." },
+        { error: "הילי כלולה במסלול המקצועי ובמסלול הארגוני." },
         { status: 403 }
       ),
     };
@@ -49,8 +49,14 @@ export async function assertHiliReady(userId: string) {
     );
   }
 
-  const recent = await recentRequestCount(userId);
-  if (recent >= 30) {
+  // Counted in one database step, so parallel requests cannot pass the limit.
+  const allowed = await withinRateLimit({
+    scope: "hili",
+    id: userId,
+    windowSeconds: 600,
+    max: 30,
+  });
+  if (!allowed) {
     return NextResponse.json(
       { error: "נשלחו יותר מדי בקשות להילי. אפשר לנסות שוב בעוד כמה דקות." },
       { status: 429 }
@@ -60,9 +66,16 @@ export async function assertHiliReady(userId: string) {
   return null;
 }
 
-export async function assertAccountQuota(userId: string, sessionId: string) {
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The report a request is about, used for counting the monthly allowance. */
+export function hiliReportKey(docId: unknown, sessionId: string) {
+  return typeof docId === "string" && UUID_RE.test(docId) ? docId.toLowerCase() : sessionId;
+}
+
+export async function assertAccountQuota(userId: string, reportKey: string) {
   const usage = await getAccountHiliUsage(userId);
-  const already = await sessionAlreadyCounted(userId, sessionId);
+  const already = await reportAlreadyCounted(userId, reportKey);
   if (!already && usage.reportsRemaining <= 0) {
     return NextResponse.json(
       {

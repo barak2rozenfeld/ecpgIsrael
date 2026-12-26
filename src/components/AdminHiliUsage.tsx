@@ -61,7 +61,7 @@ export default function AdminHiliUsage() {
 
   return (
     <section className="rounded-[2rem] border border-white/80 bg-white/85 p-6 shadow-xl shadow-violet-900/5">
-      <h2 className="text-xl font-extrabold text-slate-900">שימוש הילי הבוטית</h2>
+      <h2 className="text-xl font-extrabold text-slate-900">השימוש בהילי</h2>
       <p className="mt-2 text-sm text-slate-700">
         התקרה לחשבון היא זמנית: עד {data.accountReportsLimit} דוחות בחודש, והקלטה עד{" "}
         {Math.round(data.maxAudioSeconds / 60)} דקות.

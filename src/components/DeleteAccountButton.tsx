@@ -1,5 +1,6 @@
 "use client";
 
+import { hebrewError } from "@/lib/hebrew-error";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { clearPrivateBrowserData } from "@/lib/local-drafts";
@@ -32,7 +33,7 @@ export default function DeleteAccountButton() {
       router.push("/");
       router.refresh();
     } catch (err) {
-      setError((err as Error).message || "לא הצלחנו למחוק את החשבון כרגע.");
+      setError(hebrewError(err, "לא הצלחנו למחוק את החשבון כרגע."));
     } finally {
       setBusy(false);
     }

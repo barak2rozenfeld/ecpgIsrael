@@ -28,7 +28,7 @@ export default async function ManagePage() {
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-5 py-8">
         <h1 className="text-3xl font-extrabold text-slate-900">ניהול האתר</h1>
         <p className="mt-2 text-slate-700">
-          כאן אפשר לראות משתמשים, סוג חשבון, שם וטלפון, הרשמות ומחיקות, את כל קודי הקופון, ליצור קופונים עם הגבלות, לפתוח ארגונים, ולראות את שימוש הילי הבוטית.
+          כאן אפשר לראות משתמשים, סוג חשבון, שם וטלפון, הרשמות ומחיקות, את כל קודי הקופון, ליצור קופונים עם הגבלות, לפתוח ארגונים, ולראות את השימוש בהילי.
         </p>
         <div className="mt-8 space-y-8">
           <AdminOrgPanel />

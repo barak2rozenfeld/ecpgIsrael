@@ -1,5 +1,6 @@
 "use client";
 
+import { hebrewError } from "@/lib/hebrew-error";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -72,7 +73,7 @@ export default function ChangePlanButtons({
       }
       router.refresh();
     } catch (err) {
-      setError((err as Error).message || "לא הצלחנו לשנות את המסלול כרגע.");
+      setError(hebrewError(err, "לא הצלחנו לשנות את המסלול כרגע."));
     } finally {
       setBusy(false);
     }

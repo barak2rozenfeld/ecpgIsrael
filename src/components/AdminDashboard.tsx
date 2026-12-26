@@ -199,7 +199,14 @@ export default function AdminDashboard() {
             מסלול
             <select
               value={form.plan_id}
-              onChange={(e) => setForm({ ...form, plan_id: e.target.value as typeof form.plan_id })}
+              onChange={(e) => {
+                const plan = e.target.value as typeof form.plan_id;
+                setForm({
+                  ...form,
+                  plan_id: plan,
+                  benefit_type: plan === "all" ? "percent" : form.benefit_type,
+                });
+              }}
               className="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3"
             >
               <option value="guide">מקצועי</option>
@@ -214,9 +221,16 @@ export default function AdminDashboard() {
               onChange={(e) => setForm({ ...form, benefit_type: e.target.value as typeof form.benefit_type })}
               className="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3"
             >
-              <option value="intro_price">מחיר לחודשים הראשונים</option>
+              <option value="intro_price" disabled={form.plan_id === "all"}>
+                מחיר לחודשים הראשונים
+              </option>
               <option value="percent">אחוז הנחה</option>
             </select>
+            {form.plan_id === "all" ? (
+              <span className="mt-1 block text-xs font-normal text-slate-600">
+                קופון לשני המסלולים מוגדר באחוזים בלבד.
+              </span>
+            ) : null}
           </label>
           {form.benefit_type === "intro_price" ? (
             <label className="block text-sm font-semibold text-slate-800">
@@ -294,13 +308,13 @@ export default function AdminDashboard() {
           <table className="min-w-full text-right text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-slate-600">
-                <th className="px-3 py-2">קוד</th>
-                <th className="px-3 py-2">מסלול</th>
-                <th className="px-3 py-2">הטבה</th>
-                <th className="px-3 py-2">שימושים</th>
-                <th className="px-3 py-2">סטטוס</th>
-                <th className="px-3 py-2">קופה</th>
-                <th className="px-3 py-2">פעולה</th>
+                <th scope="col" className="px-3 py-2">קוד</th>
+                <th scope="col" className="px-3 py-2">מסלול</th>
+                <th scope="col" className="px-3 py-2">הטבה</th>
+                <th scope="col" className="px-3 py-2">שימושים</th>
+                <th scope="col" className="px-3 py-2">סטטוס</th>
+                <th scope="col" className="px-3 py-2">קופה</th>
+                <th scope="col" className="px-3 py-2">פעולה</th>
               </tr>
             </thead>
             <tbody>

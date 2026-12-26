@@ -3,6 +3,9 @@ import Background from "@/components/Background";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import PricingSection from "@/components/PricingSection";
+import Faq from "@/components/Faq";
+import HiliDemo from "@/components/HiliDemo";
+import SampleReport from "@/components/SampleReport";
 import Reveal from "@/components/Reveal";
 
 function Icon({ path }: { path: React.ReactNode }) {
@@ -25,7 +28,7 @@ function Icon({ path }: { path: React.ReactNode }) {
 const features = [
   {
     title: "עברית מלאה וכיוון מימין לשמאל",
-    text: "הטופס, הדוח וה־PDF כתובים בעברית תקינה, מיושרים לימין, בלי ג׳יבריש.",
+    text: "הטופס, הדוח וה־PDF כתובים בעברית תקינה, מיושרים לימין וקריאים.",
     icon: (
       <>
         <path d="M4 7h16" />
@@ -74,7 +77,7 @@ const steps = [
   {
     n: "2",
     title: "הרשמה והתחברות",
-    text: "אחרי התשלום אפשר לפתוח חשבון עם אותו אימייל. מי שהוזמן לארגון נרשם עם האימייל שהוזמן.",
+    text: "אחרי התשלום אפשר לפתוח חשבון עם אותו אימייל, ולהתחבר.",
   },
   {
     n: "3",
@@ -99,13 +102,13 @@ export default function Home() {
                 דוחות הדרכה לגיל הרך
               </span>
               <h1 className="mt-6 text-4xl font-extrabold leading-[1.15] tracking-tight text-slate-900 sm:text-5xl lg:text-6xl">
-                דוח הדרכה מקצועי
+                מסיימים את הביקור,
                 <br />
-                <span className="gradient-text">בעברית, בדקות.</span>
+                <span className="gradient-text">והדוח כבר בדרך.</span>
               </h1>
               <p className="mt-6 max-w-lg text-lg leading-8 text-slate-700">
-                טופס תיעוד למדריכות ולמדריכים חינוכיים: אפשר למלא את דוח ההדרכה,
-                להפיק PDF מעוצב ולשתף בוואטסאפ, בלי ניירת ובלי כאב ראש.
+                דוח הדרכה למדריכות ולמדריכים בגיל הרך: מספרים להילי מה היה בביקור
+                או ממלאים טופס, מפיקים PDF מעוצב ומשתפים בוואטסאפ.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link
@@ -121,11 +124,15 @@ export default function Home() {
                   איך זה עובד
                 </Link>
               </div>
+              <p className="mt-5 text-sm font-semibold text-slate-700">
+                ביטול בכל עת · החזר מלא בתוך 30 ימים אם השירות לא עמד בציפיות · תשלום
+                מאובטח דרך Paddle
+              </p>
             </div>
           </Reveal>
 
           <Reveal delay={0.15}>
-            <HeroPreview />
+            <HiliDemo />
           </Reveal>
         </section>
 
@@ -189,8 +196,15 @@ export default function Home() {
           </div>
         </section>
 
+        {/* A full example of the document */}
+        <section className="px-5 py-6" aria-label="דוגמה">
+          <SampleReport />
+        </section>
+
         {/* Pricing */}
         <PricingSection />
+
+        <Faq />
 
         {/* CTA */}
         <section className="mx-auto max-w-6xl px-5 py-10">
@@ -202,7 +216,7 @@ export default function Home() {
                 אפשר ליצור עכשיו את הדוח הראשון.
               </h2>
               <p className="relative mx-auto mt-4 max-w-xl text-lg text-white/90">
-                אפשר לבחור מסלול, לשלם ולהירשם עם אותו אימייל. מי שהוזמן לארגון נרשם עם האימייל שהוזמן, ואז אפשר למלא את דוח ההדרכה.
+                אפשר לבחור מסלול, לשלם, להירשם עם אותו אימייל, ולמלא את דוח ההדרכה.
               </p>
               <Link
                 href="/prices"
@@ -217,60 +231,5 @@ export default function Home() {
 
       <Footer />
     </>
-  );
-}
-
-function HeroPreview() {
-  return (
-    <div className="relative animate-float" aria-hidden="true">
-      <div className="absolute inset-0 -z-10 translate-x-6 translate-y-6 rounded-[2rem] gradient-bg opacity-20 blur-2xl" />
-      <div className="rounded-[2rem] border border-white/80 bg-white/90 p-6 shadow-2xl shadow-violet-900/10 backdrop-blur">
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="text-xs font-semibold text-violet-600">
-              דוח הדרכה
-            </div>
-            <div className="text-lg font-extrabold text-slate-900">
-              מעון הדקל
-            </div>
-          </div>
-          <div className="rounded-xl gradient-bg px-3 py-1.5 text-xs font-bold text-white">
-            PDF
-          </div>
-        </div>
-
-        <div className="mt-5 overflow-hidden rounded-2xl border border-slate-100">
-          <div className="grid grid-cols-3 gradient-bg px-3 py-2 text-[11px] font-bold text-white">
-            <span>כיתה</span>
-            <span>רפלקטיבית</span>
-            <span>אופרטיבית</span>
-          </div>
-          {[
-            ["מנהלת", "bg-violet-50"],
-            ["תינוקות", "bg-sky-50"],
-            ["פעוטות", "bg-emerald-50"],
-            ["בוגרים", "bg-amber-50"],
-          ].map(([label, bg]) => (
-            <div
-              key={label}
-              className={`grid grid-cols-3 items-center px-3 py-2.5 text-[11px] text-slate-600 ${bg}`}
-            >
-              <span className="font-bold text-slate-800">{label}</span>
-              <span className="h-1.5 w-12 rounded-full bg-slate-200" />
-              <span className="h-1.5 w-10 rounded-full bg-slate-200" />
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-5 flex items-center gap-2">
-          <div className="h-9 flex-1 rounded-xl bg-emerald-500/90 text-center text-xs font-bold leading-9 text-white">
-            שיתוף בוואטסאפ
-          </div>
-          <div className="h-9 w-24 rounded-xl border border-violet-200 text-center text-xs font-bold leading-9 text-violet-700">
-            הורדה
-          </div>
-        </div>
-      </div>
-    </div>
   );
 }

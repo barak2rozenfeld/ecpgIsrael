@@ -41,6 +41,14 @@ export async function createPaddleDiscount(input: {
   expiresAt: string | null;
   description: string;
 }) {
+  // A fixed shekel discount that is shared by both plans is calculated from the
+  // professional price, so it can make the basic plan free or much cheaper
+  // than the price written on the coupon.
+  if (input.planId === "all" && input.benefitType !== "percent") {
+    throw new Error(
+      "קופון לשני המסלולים אפשר להגדיר רק באחוזים. מחיר קבוע מגדירים לכל מסלול בנפרד."
+    );
+  }
   const paddle = getPaddleInstance();
   const payload =
     input.benefitType === "percent"
@@ -57,7 +65,10 @@ export async function createPaddleDiscount(input: {
   if (payload.type === "flat" && Number(payload.amount) <= 0) {
     throw new Error("מחיר הקופון חייב להיות נמוך ממחיר המסלול");
   }
-  if (payload.type === "percentage" && (!(input.percentOff && input.percentOff > 0))) {
+  if (
+    payload.type === "percentage" &&
+    !(input.percentOff && input.percentOff > 0 && input.percentOff <= 100)
+  ) {
     throw new Error("אחוז ההנחה אינו תקין");
   }
 
@@ -89,7 +100,12 @@ export async function findPaddleDiscountIdByCode(code: string) {
 
 export async function listPaddleDiscounts() {
   const paddle = getPaddleInstance();
-  return paddle.discounts.list({ perPage: 50, status: ["active", "archived"] }).next();
+  const list = paddle.discounts.list({ perPage: 200, status: ["active", "archived"] });
+  const discounts = [];
+  do {
+    discounts.push(...(await list.next()));
+  } while (list.hasMore && discounts.length < 2000);
+  return discounts;
 }
 
 function planIdFromRestrictTo(restrictTo: string[] | null): "basic" | "guide" | "all" {

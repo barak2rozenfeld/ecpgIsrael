@@ -8,10 +8,15 @@ import ChangePlanButtons from "@/components/ChangePlanButtons";
 import DeleteAccountButton from "@/components/DeleteAccountButton";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
+import MarketingChoice from "@/components/MarketingChoice";
 import OrgInviteBanner from "@/components/OrgInviteBanner";
+import ResumeSubscriptionButton from "@/components/ResumeSubscriptionButton";
 import SandboxBanner from "@/components/SandboxBanner";
 import SignOutButton from "@/components/SignOutButton";
 import { getAdminUser } from "@/lib/admin";
+import { refreshBilling } from "@/lib/billing-refresh";
+import { marketingChoice } from "@/lib/legal-consent";
+import { isRetiredPriceId } from "@/lib/paddle-access";
 import { pendingInviteForEmail } from "@/lib/org";
 import { getAccountBilling } from "@/lib/paddle-portal";
 import { getPlanFeatures } from "@/lib/plan-access";
@@ -61,6 +66,7 @@ export default async function SignedInHomePage({
   searchParams: Promise<{ portal?: string; need?: string; cancel?: string }>;
 }) {
   const user = await getUser();
+  if (user?.email) await refreshBilling(user.id, user.email);
   const profile = await getProfile();
   const features = await getPlanFeatures();
   const billing = await getAccountBilling();
@@ -82,8 +88,15 @@ export default async function SignedInHomePage({
       pendingOrgName = (org.name as string) || "ארגון";
     }
   }
+  let marketingOptIn = false;
+  if (user && isAdminConfigured()) {
+    marketingOptIn = await marketingChoice(user.id).catch(() => false);
+  }
   const name = profile?.full_name?.trim();
   const canOpenReport = features.plan !== "none";
+  const canResume =
+    Boolean(billing?.hasPaidAccess) &&
+    billing?.subscription?.scheduled_change_action === "cancel";
   const canCancel =
     Boolean(billing?.subscription) &&
     billing?.hasPaidAccess &&
@@ -208,6 +221,8 @@ export default async function SignedInHomePage({
             initialPhone={profile?.phone?.trim() ?? ""}
           />
 
+          <MarketingChoice initial={marketingOptIn} />
+
           <section id="subscription" className="mt-10 scroll-mt-24 border-t border-violet-100 pt-8">
             <h2 className="text-2xl font-extrabold text-slate-900">מנוי ותשלום</h2>
             <dl className="mt-6 grid gap-4 sm:grid-cols-3">
@@ -299,7 +314,12 @@ export default async function SignedInHomePage({
             {canChangePlan && (features.plan === "basic" || features.plan === "guide") ? (
               <ChangePlanButtons currentPlan={features.plan} />
             ) : null}
-            {canCancel ? <CancelSubscriptionButton /> : null}
+            {canCancel ? (
+              <CancelSubscriptionButton
+                legacyPrice={isRetiredPriceId(billing?.subscription?.price_id)}
+              />
+            ) : null}
+            {canResume ? <ResumeSubscriptionButton /> : null}
             {features.plan === "org" ? (
               <Link
                 href="/org"

@@ -2,11 +2,13 @@ const MAX_EDGE = 480;
 const MAX_DATA_URL_LENGTH = 700_000;
 
 export async function fileToBrandLogo(file: File): Promise<string> {
-  if (!file.type.startsWith("image/")) {
-    throw new Error("אפשר להעלות רק קובץ תמונה");
+  if (file.type !== "image/png" && file.type !== "image/jpeg") {
+    throw new Error("אפשר להעלות רק קובץ PNG או JPEG");
   }
 
-  const bitmap = await createImageBitmap(file);
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error("לא ניתן לפתוח את הקובץ. אפשר לבחור תמונה אחרת");
+  });
   const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
   const width = Math.max(1, Math.round(bitmap.width * scale));
   const height = Math.max(1, Math.round(bitmap.height * scale));

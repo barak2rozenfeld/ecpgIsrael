@@ -16,6 +16,8 @@ const EVENTS = [
   "customer.created",
   "customer.updated",
   "transaction.completed",
+  "adjustment.created",
+  "adjustment.updated",
 ];
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));

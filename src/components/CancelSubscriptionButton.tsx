@@ -1,16 +1,25 @@
 "use client";
 
+import { hebrewError } from "@/lib/hebrew-error";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-export default function CancelSubscriptionButton() {
+export default function CancelSubscriptionButton({
+  legacyPrice = false,
+}: {
+  /** The current price is no longer sold, so coming back costs more. */
+  legacyPrice?: boolean;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   async function cancel() {
     const confirmed = window.confirm(
-      "לבטל את המנוי? לא יתבצע חיוב נוסף. הגישה תישאר עד סוף התקופה שכבר שולמה."
+      "לבטל את המנוי? לא יתבצע חיוב נוסף. הגישה תישאר עד סוף התקופה שכבר שולמה." +
+        (legacyPrice
+          ? " המחיר הנוכחי שלכם, ₪39 לחודש, כבר לא נמכר. הצטרפות מחדש אחרי הביטול תהיה במחיר ₪49 לחודש."
+          : "")
     );
     if (!confirmed) return;
 
@@ -25,7 +34,7 @@ export default function CancelSubscriptionButton() {
       router.push("/home?cancel=scheduled");
       router.refresh();
     } catch (err) {
-      setError((err as Error).message || "לא הצלחנו לבטל את המנוי כרגע.");
+      setError(hebrewError(err, "לא הצלחנו לבטל את המנוי כרגע."));
     } finally {
       setBusy(false);
     }

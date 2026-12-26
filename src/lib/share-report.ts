@@ -1,5 +1,11 @@
 export function reportShareText(kindergartenName: string) {
-  return `שלום,\nמצ"ב דו"ח למעון ${kindergartenName}.\n\nבברכה ובתודה מראש`;
+  // The sentence already says the word, so a name that starts with it does not repeat it.
+  const name = kindergartenName.trim().replace(/^מעון\s+/, "");
+  return `שלום,\nמצ״ב דו״ח למעון ${name}.\n\nבברכה ובתודה מראש`;
+}
+
+export function whatsappLink(text: string) {
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
 export function canSharePdfFile(file: File) {
@@ -26,7 +32,7 @@ export async function pdfFileFromBlob(blob: Blob, name: string) {
   return new File([blob], name, { type: "application/pdf" });
 }
 
-type SharePdfResult = "shared" | "cancelled" | "needs-tap" | "fallback";
+type SharePdfResult = "shared" | "cancelled" | "needs-tap" | "fallback" | "blocked";
 
 export async function sharePreparedPdf(options: {
   file: File;
@@ -50,15 +56,18 @@ export async function sharePreparedPdf(options: {
   }
 
   options.download();
-  window.open(
-    `https://wa.me/?text=${encodeURIComponent(options.text)}`,
-    "_blank"
-  );
+  const opened = window.open(whatsappLink(options.text), "_blank");
+  // A blocked window returns null, and saying that it opened would be wrong.
+  if (!opened) return "blocked";
+  opened.opener = null;
   return "fallback";
 }
 
 export const SHARE_FALLBACK_NOTE =
   "קובץ ה־PDF ירד למכשיר. נפתחה הודעת וואטסאפ, ואפשר לצרף אליה את הקובץ.";
+
+export const SHARE_BLOCKED_NOTE =
+  "קובץ ה־PDF ירד למכשיר, אבל הדפדפן חסם את פתיחת וואטסאפ. אפשר לפתוח אותה מהקישור ולצרף את הקובץ.";
 
 export const SHARE_READY_NOTE =
   "הקובץ מוכן. לחיצה נוספת על שיתוף בוואטסאפ תצרף אותו להודעה.";

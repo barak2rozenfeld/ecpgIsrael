@@ -5,7 +5,7 @@ import {
   subscriptionGrantsPaidAccess,
   type MirroredSubscription,
 } from "@/lib/paddle-access";
-import { saveCustomer, saveSubscription, syncSubscriptionFromPaddle } from "@/lib/paddle-sync";
+import { syncBillingByEmail, syncSubscriptionFromPaddle } from "@/lib/paddle-sync";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 async function subscriptionsForCustomer(customerId: string) {
@@ -18,23 +18,6 @@ async function subscriptionsForCustomer(customerId: string) {
     .eq("customer_id", customerId)
     .order("updated_at", { ascending: false });
   return (data ?? []) as MirroredSubscription[];
-}
-
-async function syncBillingFromPaddle(email: string) {
-  const paddle = getPaddleInstance();
-  const customers = await paddle.customers.list({ email: [email] }).next();
-  const customer = customers[0];
-  if (!customer) return null;
-
-  const now = new Date().toISOString();
-  await saveCustomer(customer, now);
-  const subscriptions = await paddle.subscriptions
-    .list({ customerId: [customer.id] })
-    .next();
-  for (const subscription of subscriptions) {
-    await saveSubscription(subscription, now);
-  }
-  return customer.id;
 }
 
 async function cancelActiveSubscriptions(customerId: string) {
@@ -62,7 +45,7 @@ export async function prepareAccountDeletion(userId: string, email: string) {
   let customerId = billing?.customerId ?? null;
 
   if (!customerId || !billing?.subscription) {
-    customerId = (await syncBillingFromPaddle(email)) ?? customerId;
+    customerId = (await syncBillingByEmail(email)) ?? customerId;
   } else if (
     billing.subscription.status !== "canceled" &&
     billing.subscription.scheduled_change_action !== "cancel"
@@ -110,7 +93,7 @@ export async function deletedAccountBlocksSignup(email: string) {
   if (!hold) return false;
 
   if (hold.customer_id) {
-    await syncBillingFromPaddle(normalized).catch(() => null);
+    await syncBillingByEmail(normalized).catch(() => null);
   }
 
   if (!hold.subscription_id) {

@@ -41,6 +41,8 @@ async function logoutIdle() {
   } catch {
     /* ignore */
   }
+  // A full page load on purpose, so nothing from the old session stays in memory.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.href = "/login?reason=idle";
 }
 
@@ -51,13 +53,26 @@ export default function IdleSession() {
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     const supabase = createClient();
+    // Read before anything writes a new time. The browser may have been closed
+    // for hours, and then the stored time is the only record of it.
+    const storedActivity = readLastActivity();
     supabase.auth.getUser().then(({ data }) => {
-      setSignedIn(Boolean(data.user));
+      const user = data.user;
+      if (!user) return;
+      // A sign-in after the last activity is a new visit, not an idle one.
+      const signedInAt = Date.parse(user.last_sign_in_at ?? "") || 0;
+      const lastSeen = Math.max(storedActivity, signedInAt);
+      if (Date.now() - lastSeen >= IDLE_TIMEOUT_MS) {
+        void logoutIdle();
+        return;
+      }
+      setSignedIn(true);
     });
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      // The first event only repeats the stored session, which is checked above.
+      if (event === "INITIAL_SESSION") return;
       const next = Boolean(session?.user);
       setSignedIn(next);
-      if (next) writeLastActivity();
       if (!next) setWarning(false);
     });
     return () => data.subscription.unsubscribe();
@@ -68,6 +83,7 @@ export default function IdleSession() {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== SIGNED_OUT_KEY || !event.newValue) return;
       discardUnsavedWork();
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.href = "/login";
     };
     window.addEventListener("storage", onStorage);

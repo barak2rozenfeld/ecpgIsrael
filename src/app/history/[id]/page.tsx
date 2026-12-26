@@ -27,13 +27,30 @@ export default async function HistoryReportPage({
 
   const { id } = await params;
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("reports")
     .select("id, kindergarten_name, instructor_name, report_date, created_at, updated_at, data")
     .eq("id", id)
     .eq("user_id", user.id)
     .maybeSingle();
 
+  // 22P02 is an address that is not a report id at all. Any other error is a
+  // failed load, and must not be shown as a report that does not exist.
+  if (error && error.code !== "22P02") {
+    console.error("report load failed", error.message);
+    return (
+      <>
+        <Background />
+        <Navbar />
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-3xl flex-1 px-5 py-16">
+          <p role="alert" className="rounded-2xl bg-rose-50 px-5 py-6 font-semibold text-rose-800">
+            לא הצלחנו לטעון את הדוח כרגע. הדוח לא נמחק. אפשר לרענן את העמוד.
+          </p>
+        </main>
+        <Footer />
+      </>
+    );
+  }
   if (!data) notFound();
 
   return (

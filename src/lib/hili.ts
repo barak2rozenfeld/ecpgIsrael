@@ -11,6 +11,7 @@ import {
   type HiliReportCard,
 } from "@/lib/hili-reports";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 
 export const HILI_OFF_TOPIC_REPLY =
   "אפשר לעזור רק בדוח ההדרכה. אפשר לתאר ביקור, לחפש דוח שמור, או לחזור לטופס הידני.";
@@ -338,6 +339,8 @@ export async function askHili(options: {
   instructorName?: string;
   today?: string;
   timeoutMs?: number;
+  /** The end of the previous part of the same long message. */
+  context?: string;
 }) {
   const headers = {
     ...openaiHeaders(),
@@ -379,6 +382,14 @@ export async function askHili(options: {
             [...new Set(catalog.map((report) => report.kindergartenName).filter(Boolean))]
           )}. אם שם מעון מההודעה מופיע ברשימה, זה מעון קיים. אם לא, זה מעון חדש.`,
         },
+        ...(options.context
+          ? [
+              {
+                role: "system",
+                content: `ההודעה האחרונה היא חלק מתיאור ארוך. כך הסתיים החלק הקודם, להקשר בלבד, ואין למלא ממנו: ${options.context}`,
+              },
+            ]
+          : []),
         ...options.messages.map((message) => ({
           role: message.role,
           content: message.content,
@@ -390,15 +401,7 @@ export async function askHili(options: {
     throw new Error(error.name === "TimeoutError" ? "reply_timeout" : "provider_error");
   });
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    const quota = response.status === 429 || /quota|insufficient/i.test(errorText);
-    const error = new Error(quota ? "provider_quota" : "provider_error") as Error & {
-      status?: number;
-    };
-    error.status = response.status;
-    throw error;
-  }
+  if (!response.ok) throw await providerFailure(response);
 
   const json = (await response.json()) as {
     choices?: { finish_reason?: string; message?: { content?: string } }[];
@@ -427,18 +430,54 @@ async function requestHiliTranscription(file: Blob, filename: string, model: str
     body,
   });
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    const quota = response.status === 429 || /quota|insufficient/i.test(errorText);
-    const error = new Error(quota ? "provider_quota" : "provider_error") as Error & {
-      status?: number;
-    };
-    error.status = response.status;
-    throw error;
-  }
+  if (!response.ok) throw await providerFailure(response);
 
-  const json = (await response.json()) as { text?: string };
-  return (json.text ?? "").trim();
+  const json = (await response.json()) as {
+    text?: string;
+    duration?: number;
+    usage?: { seconds?: number };
+  };
+  return {
+    text: (json.text ?? "").trim(),
+    seconds: Number(json.duration ?? json.usage?.seconds ?? 0) || 0,
+  };
+}
+
+type ProviderError = Error & { status?: number };
+
+/** A request that was only sent too fast is not the same as an empty account. */
+async function providerFailure(response: Response): Promise<ProviderError> {
+  const errorText = await response.text().catch(() => "");
+  const quota = /insufficient_quota|credit_balance|exceeded your current quota/i.test(errorText);
+  const error = new Error(quota ? "provider_quota" : "provider_error") as ProviderError;
+  error.status = response.status;
+  return error;
+}
+
+/**
+ * Whether the failure affects everyone. One broken recording or one bad request
+ * must not close Hili for the other users.
+ */
+export function isProviderOutage(error: unknown) {
+  if (!(error instanceof Error)) return false;
+  if (error.message === "provider_quota") return true;
+  if (error.message !== "provider_error") return false;
+  const status = (error as ProviderError).status;
+  return !status || status === 401 || status === 403 || status >= 500;
+}
+
+/**
+ * The length that is charged against the monthly minutes. The browser reports
+ * it, so it is never accepted below what the file size allows.
+ */
+export function chargedAudioSeconds(claimed: number, bytes: number, type: string) {
+  const mime = type.split(";")[0]?.trim().toLowerCase() ?? "";
+  // The most bytes one second is expected to take in each format.
+  const perSecond = mime.includes("wav") ? 200_000 : mime.includes("mp4") || mime.includes("mpeg") ? 24_000 : 8_000;
+  return Math.min(
+    HILI_MAX_AUDIO_SECONDS,
+    Math.max(1, Math.round(claimed), Math.ceil(bytes / perSecond))
+  );
 }
 
 export async function transcribeHiliAudio(file: Blob, filename: string) {
@@ -485,36 +524,39 @@ export async function recordHiliUsage(event: {
 async function monthEvents() {
   if (!isAdminConfigured()) return { rows: [] as UsageRow[], schemaReady: false };
   const admin = createAdminClient();
-  const { data, error } = await admin
-    .from("hili_usage_events")
-    .select(
-      "user_id, kind, report_session_id, audio_seconds, estimated_cost_agorot, error_code, created_at"
-    )
-    .gte("created_at", monthStartIso())
-    .order("created_at", { ascending: false })
-    .limit(5000);
+  const { data, error } = await fetchAll((from, to) =>
+    admin
+      .from("hili_usage_events")
+      .select(
+        "user_id, kind, report_session_id, audio_seconds, estimated_cost_agorot, error_code, created_at"
+      )
+      .gte("created_at", monthStartIso())
+      .order("created_at", { ascending: false })
+      .range(from, to)
+  );
   if (error) return { rows: [] as UsageRow[], schemaReady: false };
-  return { rows: (data ?? []) as UsageRow[], schemaReady: true };
+  return { rows: data as UsageRow[], schemaReady: true };
 }
 
-function uniqueDraftSessions(rows: UsageRow[], userId?: string) {
-  const sessions = new Set<string>();
-  for (const row of rows) {
-    if (row.kind !== "draft") continue;
-    if (userId && row.user_id !== userId) continue;
-    sessions.add(`${row.user_id}:${row.report_session_id || row.created_at}`);
-  }
-  return sessions.size;
+/** Every draft row is one report that was used from the monthly allowance. */
+function draftCount(rows: UsageRow[]) {
+  return rows.filter((row) => row.kind === "draft").length;
+}
+
+/** Recordings that were transcribed. A failed one does not use up minutes. */
+function transcribed(rows: UsageRow[]) {
+  return rows.filter((row) => row.kind === "transcribe" && !row.error_code);
 }
 
 export async function getAccountHiliUsage(userId: string): Promise<HiliAccountUsage> {
   const { rows } = await monthEvents();
   const mine = rows.filter((row) => row.user_id === userId);
-  const reportsUsed = uniqueDraftSessions(mine, userId);
+  const reportsUsed = draftCount(mine);
   const reportsLimit = hiliAccountReportLimit();
-  const audioSecondsUsed = mine
-    .filter((row) => row.kind === "transcribe")
-    .reduce((sum, row) => sum + Number(row.audio_seconds ?? 0), 0);
+  const audioSecondsUsed = transcribed(mine).reduce(
+    (sum, row) => sum + Number(row.audio_seconds ?? 0),
+    0
+  );
   const audioMinutesLimit = hiliAccountAudioMinutesLimit();
   return {
     reportsUsed,
@@ -530,12 +572,10 @@ export async function getAccountHiliUsage(userId: string): Promise<HiliAccountUs
 export async function getSiteHiliUsage(): Promise<HiliSiteUsage> {
   const { rows, schemaReady } = await monthEvents();
   const monthRequests = rows.filter((row) => row.kind === "chat" || row.kind === "transcribe").length;
-  const monthRecordings = rows.filter((row) => row.kind === "transcribe").length;
+  const monthRecordings = transcribed(rows).length;
   const monthAudioMinutes =
-    rows
-      .filter((row) => row.kind === "transcribe")
-      .reduce((sum, row) => sum + Number(row.audio_seconds ?? 0), 0) / 60;
-  const monthDrafts = uniqueDraftSessions(rows);
+    transcribed(rows).reduce((sum, row) => sum + Number(row.audio_seconds ?? 0), 0) / 60;
+  const monthDrafts = draftCount(rows);
   const estimatedCostAgorot = rows.reduce(
     (sum, row) => sum + Number(row.estimated_cost_agorot ?? 0),
     0
@@ -568,32 +608,33 @@ export async function getSiteHiliUsage(): Promise<HiliSiteUsage> {
   };
 }
 
-export async function recentRequestCount(userId: string, minutes = 10) {
-  if (!isAdminConfigured()) return 0;
-  const admin = createAdminClient();
-  const since = new Date(Date.now() - minutes * 60 * 1000).toISOString();
-  const { count } = await admin
-    .from("hili_usage_events")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .gte("created_at", since);
-  return count ?? 0;
-}
-
 export async function siteDraftsRemaining() {
   const { rows } = await monthEvents();
-  return Math.max(0, hiliSiteReportLimit() - uniqueDraftSessions(rows));
+  return Math.max(0, hiliSiteReportLimit() - draftCount(rows));
 }
 
-export async function sessionAlreadyCounted(userId: string, sessionId: string) {
-  if (!isAdminConfigured() || !sessionId) return false;
+/** Messages about one report that are covered by one unit of the allowance. */
+const MESSAGES_PER_REPORT = 30;
+
+/**
+ * Whether this report was already taken from the allowance. The browser names
+ * the report, so one unit covers a limited number of messages about it.
+ */
+export async function reportAlreadyCounted(userId: string, reportKey: string) {
+  if (!isAdminConfigured() || !reportKey) return false;
   const admin = createAdminClient();
-  const { count } = await admin
-    .from("hili_usage_events")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .eq("kind", "draft")
-    .eq("report_session_id", sessionId)
-    .gte("created_at", monthStartIso());
-  return (count ?? 0) > 0;
+  const countOf = async (kind: "draft" | "chat") => {
+    const { count } = await admin
+      .from("hili_usage_events")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("kind", kind)
+      .eq("report_session_id", reportKey)
+      .is("error_code", null)
+      .gte("created_at", monthStartIso());
+    return count ?? 0;
+  };
+  const drafts = await countOf("draft");
+  if (!drafts) return false;
+  return (await countOf("chat")) < drafts * MESSAGES_PER_REPORT;
 }

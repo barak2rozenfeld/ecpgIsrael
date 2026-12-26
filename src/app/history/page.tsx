@@ -9,6 +9,7 @@ import { getPlanFeatures } from "@/lib/plan-access";
 import { reportToForm } from "@/lib/report-form";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 import { getUser } from "@/lib/supabase/user";
 
 export const metadata: Metadata = {
@@ -53,15 +54,23 @@ export default async function HistoryPage() {
   }
 
   let reports: SavedReport[] = [];
+  let loadFailed = false;
   if (isSupabaseConfigured) {
     const user = await getUser();
     const supabase = await createClient();
-    const { data } = await supabase
-      .from("reports")
-      .select("id, kindergarten_name, instructor_name, report_date, created_at, updated_at, data")
-      .eq("user_id", user?.id ?? "")
-      .order("created_at", { ascending: false });
-    reports = (data ?? []).map((report) => {
+    const { data, error } = await fetchAll((from, to) =>
+      supabase
+        .from("reports")
+        .select("id, kindergarten_name, instructor_name, report_date, created_at, updated_at, data")
+        .eq("user_id", user?.id ?? "")
+        .order("created_at", { ascending: false })
+        .range(from, to)
+    );
+    if (error) {
+      console.error("history load failed", error.message);
+      loadFailed = true;
+    }
+    reports = data.map((report) => {
       const form = reportToForm(report);
       return {
         ...(report as SavedReport),
@@ -95,7 +104,13 @@ export default async function HistoryPage() {
               מילוי דוח חדש
             </Link>
           </div>
-          <HistoryReportList reports={reports} />
+          {loadFailed ? (
+            <p role="alert" className="mt-8 rounded-2xl bg-rose-50 px-5 py-6 font-semibold text-rose-800">
+              לא הצלחנו לטעון את הדוחות כרגע. הדוחות לא נמחקו. אפשר לרענן את העמוד.
+            </p>
+          ) : (
+            <HistoryReportList reports={reports} />
+          )}
           <p className="mt-8">
             <Link
               href="/home"

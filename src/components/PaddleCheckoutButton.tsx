@@ -78,7 +78,8 @@ export default function PaddleCheckoutButton({
         {children}
       </button>
       {error ? (
-        <p role="alert" className="mt-2 text-center text-sm text-red-700">
+        // A light box, so the message is readable on the purple plan card too.
+        <p role="alert" className="mt-2 rounded-xl bg-white px-3 py-2 text-center text-sm font-semibold text-red-800">
           {error}
         </p>
       ) : null}

@@ -1,17 +1,21 @@
 "use client";
 
+import { hebrewError } from "@/lib/hebrew-error";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import ReportDocument from "@/components/ReportDocument";
-import type { PlanFeatures, SavedReport } from "@/components/ReportPlanTools";
-import { reportFileName, reportToForm } from "@/lib/report-form";
+import type { SavedReport } from "@/components/ReportPlanTools";
+import { HILI_REVIEW, reportFileName, reportToForm } from "@/lib/report-form";
 import { buildReportPdf } from "@/lib/report-pdf";
+import { useBrandLogo } from "@/lib/use-brand-logo";
 import {
+  SHARE_BLOCKED_NOTE,
   SHARE_FALLBACK_NOTE,
   SHARE_READY_NOTE,
   pdfFileFromBlob,
   reportShareText,
   sharePreparedPdf,
+  whatsappLink,
 } from "@/lib/share-report";
 
 export default function HistoryReportView({ report }: { report: SavedReport }) {
@@ -21,20 +25,12 @@ export default function HistoryReportView({ report }: { report: SavedReport }) {
     file: File;
     pdf: Awaited<ReturnType<typeof buildReportPdf>>;
   } | null>(null);
-  const [brandLogo, setBrandLogo] = useState<string | null>(null);
+  const { brandLogo, logoReady } = useBrandLogo();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [shareNote, setShareNote] = useState("");
   const [shareNeedsTap, setShareNeedsTap] = useState(false);
-
-  useEffect(() => {
-    fetch("/api/account/plan")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((plan: PlanFeatures | null) => {
-        setBrandLogo(plan?.brandLogo ?? null);
-      })
-      .catch(() => setBrandLogo(null));
-  }, []);
+  const [shareLink, setShareLink] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -64,6 +60,7 @@ export default function HistoryReportView({ report }: { report: SavedReport }) {
   }, [form, brandLogo, report]);
 
   async function ensurePrepared() {
+    await logoReady();
     if (preparedShareRef.current) return preparedShareRef.current;
     const node = reportRef.current;
     if (!node) throw new Error("הדוח לא מוכן לשיתוף");
@@ -79,10 +76,11 @@ export default function HistoryReportView({ report }: { report: SavedReport }) {
     setBusy(true);
     setError("");
     try {
+      await logoReady();
       const pdf = preparedShareRef.current?.pdf ?? (await buildReportPdf(node));
       pdf.save(reportFileName(form));
     } catch (err) {
-      setError((err as Error).message || "הורדת קובץ ה־PDF נכשלה");
+      setError(hebrewError(err, "הורדת קובץ ה־PDF נכשלה"));
     } finally {
       setBusy(false);
     }
@@ -91,6 +89,7 @@ export default function HistoryReportView({ report }: { report: SavedReport }) {
   function sharePdf() {
     setError("");
     setShareNote("");
+    setShareLink("");
     const prepared = preparedShareRef.current;
     const deliver = (
       ready: NonNullable<typeof preparedShareRef.current>
@@ -108,13 +107,17 @@ export default function HistoryReportView({ report }: { report: SavedReport }) {
         }
         setShareNeedsTap(false);
         if (result === "fallback") setShareNote(SHARE_FALLBACK_NOTE);
+        if (result === "blocked") {
+          setShareNote(SHARE_BLOCKED_NOTE);
+          setShareLink(whatsappLink(reportShareText(form.kindergartenName)));
+        }
       });
 
     setBusy(true);
     const work = prepared ? deliver(prepared) : ensurePrepared().then(deliver);
     work
       .catch((err: Error) => {
-        setError(err.message || "השיתוף נכשל");
+        setError(hebrewError(err, "השיתוף נכשל"));
       })
       .finally(() => setBusy(false));
   }
@@ -172,6 +175,19 @@ export default function HistoryReportView({ report }: { report: SavedReport }) {
       {shareNote ? (
         <p role="status" className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">
           {shareNote}
+          {shareLink ? (
+            <>
+              {" "}
+              <a href={shareLink} target="_blank" rel="noopener noreferrer" className="font-bold underline">
+                פתיחת וואטסאפ
+              </a>
+            </>
+          ) : null}
+        </p>
+      ) : null}
+      {form[HILI_REVIEW] === "1" ? (
+        <p className="mt-4 rounded-xl border border-amber-500 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950">
+          חלק מהדוח מולא בידי הילי ועדיין לא אושר. לאישור, פותחים את הדוח בכפתור עריכת הדוח.
         </p>
       ) : null}
       <div

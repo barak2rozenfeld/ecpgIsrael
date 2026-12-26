@@ -146,7 +146,8 @@ async function callApi(method, apiPath, bodyText, forceSandbox) {
         ok: response.ok,
         body: text ? JSON.parse(text) : null,
       },
-      null,
+      // Webhook secrets come back from the notification settings endpoint.
+      (key, value) => (/secret/i.test(key) && value ? "[hidden]" : value),
       2
     )}\n`
   );

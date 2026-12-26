@@ -47,7 +47,7 @@ export default async function OrgReportPage({
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-5 py-8">
         <h1 className="text-3xl font-extrabold text-slate-900">דוח צוות</h1>
         <p className="mt-2 text-slate-700">תצוגת קריאה של דוח שנשמר בארגון.</p>
-        <div className="mt-8 overflow-x-auto rounded-[2rem] border border-white/80 bg-white/85 p-4 shadow-xl shadow-violet-900/5">
+        <div id="report-print-root" className="mt-8 overflow-x-auto rounded-[2rem] border border-white/80 bg-white/85 p-4 shadow-xl shadow-violet-900/5">
           <ReportDocument form={form} />
         </div>
         <p className="mt-8">
