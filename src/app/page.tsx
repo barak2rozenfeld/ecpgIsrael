@@ -190,7 +190,7 @@ export default function Home() {
         </section>
 
         {/* Pricing */}
-        <PricingSection showCoupon={false} />
+        <PricingSection />
 
         {/* CTA */}
         <section className="mx-auto max-w-6xl px-5 py-10">

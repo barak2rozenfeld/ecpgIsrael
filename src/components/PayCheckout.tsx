@@ -34,6 +34,7 @@ export default function PayCheckout({
           settings: {
             displayMode: "overlay",
             variant: "one-page",
+            showAddDiscounts: true,
             ...(checkoutLocale() ? { locale: checkoutLocale() } : {}),
             successUrl: `${window.location.origin}/welcome`,
           },

@@ -7,14 +7,12 @@ import { bindCheckoutEscape, checkoutLocale } from "@/lib/paddle-checkout";
 
 export default function PaddleCheckoutButton({
   priceId,
-  discountCode,
   customerEmail,
   paddleCustomerId,
   className,
   children,
 }: {
   priceId: string;
-  discountCode?: string;
   customerEmail?: string;
   paddleCustomerId?: string;
   className: string;
@@ -44,11 +42,11 @@ export default function PaddleCheckoutButton({
       }
       paddle.Checkout.open({
         items: [{ priceId, quantity: 1 }],
-        ...(discountCode ? { discountCode } : {}),
         ...(customerEmail ? { customer: { email: customerEmail } } : {}),
         settings: {
           displayMode: "overlay",
           variant: "one-page",
+          showAddDiscounts: true,
           // A signed-in buyer pays with the email of the account.
           ...(customerEmail ? { allowLogout: false } : {}),
           ...(checkoutLocale() ? { locale: checkoutLocale() } : {}),

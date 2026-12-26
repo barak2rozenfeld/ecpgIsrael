@@ -1,15 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
-import CouponBox from "@/components/CouponBox";
+import type { ReactNode } from "react";
 import PaddleCheckoutButton from "@/components/PaddleCheckoutButton";
 import Reveal from "@/components/Reveal";
 import SandboxBanner from "@/components/SandboxBanner";
-import {
-  professionalIntroCoupon,
-  type PublicCoupon,
-} from "@/lib/coupons";
 import { isSandbox } from "@/lib/paddle";
 import { tiers, tierPriceId } from "@/lib/tiers";
 
@@ -60,70 +55,17 @@ function Check() {
   );
 }
 
-function couponApplies(coupon: PublicCoupon | null, planId: string) {
-  if (!coupon) return false;
-  if (planId === "org") return false;
-  return coupon.planId === "all" || coupon.planId === planId;
-}
-
-function shekelValue(price: string) {
-  const amount = Number(price.replace(/[^\d.]/g, ""));
-  return Number.isFinite(amount) ? amount : 0;
-}
-
-function formatShekel(amount: number) {
-  return Number.isInteger(amount) ? `₪${amount}` : `₪${amount.toFixed(2)}`;
-}
-
-function couponCardPrice(planPrice: string, coupon: PublicCoupon | null, applies: boolean) {
-  if (!applies || !coupon) return planPrice;
-  if (coupon.benefitType === "intro_price" && coupon.introPrice) {
-    return coupon.introPrice;
-  }
-  if (coupon.benefitType === "percent" && coupon.percentOff != null) {
-    const discounted = shekelValue(planPrice) * (1 - coupon.percentOff / 100);
-    return formatShekel(Math.max(0, Math.round(discounted * 100) / 100));
-  }
-  return planPrice;
-}
-
 export default function Pricing({
   customerEmail,
   paddleCustomerId,
   signedInPlan = "none",
-  showCoupon = true,
 }: {
   countryCode?: string;
   customerEmail?: string;
   paddleCustomerId?: string;
   /** A subscriber changes the plan in the account, and never buys a second one. */
   signedInPlan?: "basic" | "guide" | "org" | "admin" | "none";
-  showCoupon?: boolean;
 }) {
-  const [coupon, setCoupon] = useState<PublicCoupon | null>(null);
-
-  useEffect(() => {
-    if (!showCoupon) return;
-    try {
-      const saved = sessionStorage.getItem("coupon");
-      if (!saved) return;
-      fetch("/api/coupons/validate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: saved }),
-      })
-        .then((res) => res.json())
-        .then((data: { coupon?: PublicCoupon }) => {
-          if (data.coupon) setCoupon(data.coupon);
-        })
-        .catch(() => {
-          /* ignore */
-        });
-    } catch {
-      /* ignore */
-    }
-  }, [showCoupon]);
-
   return (
     <>
       <SandboxBanner />
@@ -139,12 +81,6 @@ export default function Pricing({
 
         <div className="mt-12 grid items-stretch gap-6 lg:grid-cols-3">
           {tiers.map((t, i) => {
-            const showIntro = couponApplies(coupon, t.id);
-            const href =
-              showIntro && coupon
-                ? `${t.cta.href}?coupon=${coupon.code}`
-                : t.cta.href;
-            const introPrice = couponCardPrice(t.price, coupon, showIntro);
             const priceId = tierPriceId(t, "month");
             const hasPlan = signedInPlan === "basic" || signedInPlan === "guide";
             const isCurrentPlan = hasPlan && t.id === signedInPlan;
@@ -181,7 +117,7 @@ export default function Pricing({
                   </p>
 
                   <div className="mt-5 flex items-end gap-2">
-                    <span className="text-4xl font-extrabold">{introPrice}</span>
+                    <span className="text-4xl font-extrabold">{t.price}</span>
                     <span
                       className={`pb-1 text-sm ${
                         t.highlighted ? "text-white" : "text-slate-600"
@@ -190,22 +126,6 @@ export default function Pricing({
                       {t.period}
                     </span>
                   </div>
-                  {showCoupon && t.id === "guide" && (
-                    <p
-                      className={`mt-2 text-sm ${
-                        t.highlighted ? "text-white" : "text-slate-700"
-                      }`}
-                    >
-                      {showIntro && coupon
-                        ? coupon.summary
-                        : `עם קוד קופון: ${professionalIntroCoupon.introPrice} לחודש ל־3 החודשים הראשונים`}
-                    </p>
-                  )}
-                  {showCoupon && showIntro && coupon && t.id !== "guide" && (
-                    <p className="mt-2 text-sm text-slate-700">
-                      {coupon.summary}
-                    </p>
-                  )}
 
                   <ul className="mt-6 flex-1 space-y-3 text-sm">
                     {t.features.map((f) => (
@@ -247,11 +167,6 @@ export default function Pricing({
                     <div className="mt-8">
                       <PaddleCheckoutButton
                         priceId={priceId}
-                        discountCode={
-                          showCoupon && showIntro && coupon
-                            ? coupon.code
-                            : undefined
-                        }
                         customerEmail={customerEmail}
                         paddleCustomerId={paddleCustomerId}
                         className={`block rounded-full px-6 py-3.5 text-center text-base font-bold transition-transform hover:scale-[1.03] ${
@@ -265,7 +180,7 @@ export default function Pricing({
                     </div>
                   ) : (
                     <PlanLink
-                      href={href}
+                      href={t.cta.href}
                       className={`mt-8 rounded-full px-6 py-3.5 text-center text-base font-bold transition-transform hover:scale-[1.03] ${
                         t.highlighted
                           ? "bg-white text-violet-700 shadow-xl"
@@ -291,10 +206,6 @@ export default function Pricing({
             );
           })}
         </div>
-
-        {showCoupon ? (
-          <CouponBox applied={coupon} onApplied={setCoupon} />
-        ) : null}
 
         <p className="mt-8 text-center text-sm text-slate-600">
           המחירים בשקלים. Paddle מחשב מס לפי מדינת הלקוח. בישראל הקופה מציגה מע״מ 0, כי Paddle לא גובה מע״מ ישראלי. חלון התשלום של Paddle מוצג באנגלית.

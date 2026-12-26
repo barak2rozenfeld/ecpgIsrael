@@ -5,11 +5,7 @@ import { getSignedInPaddleCustomerId } from "@/lib/paddle-portal";
 import { getPlanFeatures } from "@/lib/plan-access";
 import { getUser } from "@/lib/supabase/user";
 
-export default async function PricingSection({
-  showCoupon = true,
-}: {
-  showCoupon?: boolean;
-}) {
+export default async function PricingSection() {
   const countryCode = countryFromHeaders(await headers());
   const user = await getUser();
   const paddleCustomerId = user ? await getSignedInPaddleCustomerId() : null;
@@ -21,7 +17,6 @@ export default async function PricingSection({
       customerEmail={user?.email ?? undefined}
       paddleCustomerId={paddleCustomerId ?? undefined}
       signedInPlan={plan}
-      showCoupon={showCoupon}
     />
   );
 }
