@@ -5,6 +5,7 @@ export type Tier = "free" | "guide" | "org";
 export type Profile = {
   id: string;
   full_name: string | null;
+  phone: string | null;
   tier: Tier;
   org_id: string | null;
   role: "admin" | "guide";
@@ -31,11 +32,22 @@ export async function getProfile(): Promise<Profile | null> {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
+  const withPhone = await supabase
+    .from("profiles")
+    .select("id, full_name, phone, tier, org_id, role")
+    .eq("id", user.id)
+    .single();
+
+  if (!withPhone.error) {
+    return (withPhone.data as Profile) ?? null;
+  }
+
   const { data } = await supabase
     .from("profiles")
     .select("id, full_name, tier, org_id, role")
     .eq("id", user.id)
     .single();
 
-  return (data as Profile) ?? null;
+  if (!data) return null;
+  return { ...(data as Omit<Profile, "phone">), phone: null };
 }

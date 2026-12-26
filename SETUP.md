@@ -25,6 +25,7 @@ npm install
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | מפתח ציבורי של Supabase |
 | `SUPABASE_SERVICE_ROLE_KEY` | מפתח שרת של Supabase |
 | `ADMIN_EMAIL` | אימיילים שיכולים לפתוח את `/manage`, מופרדים בפסיק |
+| `TEST_EMAILS` | אימיילים של חשבונות בדיקה לסימון בניהול, מופרדים בפסיק |
 | `NEXT_PUBLIC_PADDLE_ENV` | `sandbox` לבדיקה, `production` לאתר החי |
 | `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN` | אסימון קופה חי |
 | `NEXT_PUBLIC_PADDLE_SANDBOX_CLIENT_TOKEN` | אסימון קופה לבדיקה |
@@ -43,7 +44,7 @@ npm install
 1. `supabase/schema.sql`
 2. `supabase/paddle.sql`
 3. `supabase/admin.sql`
-4. קבצי `supabase/fixes-*.sql` אם הפרויקט כבר קיים וחסר עדכון, כולל `fixes-1-7-0.sql` לשימוש הילי ו־`fixes-1-11-0.sql` לאישורי הרשמה
+4. קבצי `supabase/fixes-*.sql` אם הפרויקט כבר קיים וחסר עדכון, כולל `fixes-1-7-0.sql` לשימוש הילי, `fixes-1-11-0.sql` לאישורי הרשמה, ו־`fixes-1-12-0.sql` לטלפון ולכרטיס קשר בניהול
 
 אחרי שינוי במפתחות מפעילים מחדש את השרת המקומי.
 

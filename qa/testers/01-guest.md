@@ -46,6 +46,7 @@
 - [x] `/terms`, `/privacy`, `/refunds`, `/accessibility` נטענים
 - [x] `/login`, `/signup`, `/forgot-password` נטענים
 - [x] בהרשמה יש אישור חובה לתקנון ולפרטיות, ותיבה נפרדת לדיוור שיווקי
+- [x] בהרשמה שם מלא הוא חובה, וטלפון אינו חובה
 - [x] `POST` אל `/api/auth/signup` בלי אישור תקנון מחזיר 400
 - [x] הפוטר מציג ניווט, יצירת קשר, וגרסה
 
@@ -66,6 +67,8 @@
 - [x] `/api/admin/overview` מחזיר 403
 - [x] `POST` ו־`PATCH` אל `/api/admin/coupons` מחזירים 403, ו־`GET` לא מחזיר נתוני קופון
 - [x] `/api/admin/orgs` מחזיר 403
+- [x] `PATCH` אל `/api/admin/users` מחזיר 403
+- [x] `POST` אל `/api/account/profile` מחזיר 401
 
 ## כשל חוסם
 

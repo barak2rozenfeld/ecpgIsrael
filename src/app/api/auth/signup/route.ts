@@ -3,6 +3,7 @@ import { deletedAccountBlocksSignup } from "@/lib/account-delete";
 import { saveSignupConsent } from "@/lib/legal-consent";
 import { emailCanSignUp, normalizeEmail } from "@/lib/paid-access";
 import { passwordIssue } from "@/lib/password";
+import { normalizeFullName, normalizePhone } from "@/lib/phone";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
@@ -19,13 +20,15 @@ export async function POST(request: Request) {
     email?: string;
     password?: string;
     fullName?: string;
+    phone?: string;
     acceptedLegal?: boolean;
     marketingOptIn?: boolean;
   } | null;
 
   const email = normalizeEmail(body?.email ?? "");
   const password = body?.password ?? "";
-  const fullName = (body?.fullName ?? "").trim();
+  const nameResult = normalizeFullName(body?.fullName ?? "");
+  const phoneResult = normalizePhone(body?.phone ?? "");
   const acceptedLegal = body?.acceptedLegal === true;
   const marketingOptIn = body?.marketingOptIn === true;
 
@@ -35,6 +38,17 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
+
+  if (!nameResult.ok) {
+    return NextResponse.json({ ok: false, error: nameResult.error }, { status: 400 });
+  }
+
+  if (!phoneResult.ok) {
+    return NextResponse.json({ ok: false, error: phoneResult.error }, { status: 400 });
+  }
+
+  const fullName = nameResult.name;
+  const phone = phoneResult.phone;
 
   if (!acceptedLegal) {
     return NextResponse.json(
@@ -90,6 +104,7 @@ export async function POST(request: Request) {
       emailRedirectTo: `${origin}/auth/callback`,
       data: {
         full_name: fullName,
+        phone,
         accepted_legal: true,
         marketing_opt_in: marketingOptIn,
       },
@@ -132,6 +147,14 @@ export async function POST(request: Request) {
         },
         { status: 500 }
       );
+    }
+
+    const { error: profileError } = await createAdminClient()
+      .from("profiles")
+      .update({ full_name: fullName, phone: phone || null })
+      .eq("id", userId);
+    if (profileError) {
+      console.error("Signup profile save failed:", profileError);
     }
   }
 

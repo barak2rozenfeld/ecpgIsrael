@@ -52,7 +52,7 @@
 
 - [ ] בלי התחברות, `/manage` מפנה ל־`/login?next=/manage`
 - [ ] חשבון שאינו ב־`ADMIN_EMAIL` מופנה מ־`/manage` ל־`/home`
-- [ ] `/api/admin/overview`, `/api/admin/coupons`, `/api/admin/orgs` מחזירים 403 למי שאינו מנהל
+- [ ] `/api/admin/overview`, `/api/admin/coupons`, `/api/admin/orgs`, `/api/admin/users` מחזירים 403 למי שאינו מנהל
 - [ ] אחרי שעולה הילי, מנהל האתר רואה ב־`/manage` מצב שימוש ה־API
 - [ ] `/api/admin/hili-usage` מחזיר 403 למי שאינו מנהל
 

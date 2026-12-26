@@ -57,6 +57,7 @@ alter table public.orgs
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   full_name text,
+  phone text,
   tier tier not null default 'guide',
   org_id uuid references public.orgs(id) on delete set null,
   role member_role not null default 'guide',
@@ -66,6 +67,9 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 
+alter table public.profiles
+  add column if not exists phone text;
+
 -- Auto-create a profile row whenever a new auth user signs up.
 create or replace function public.handle_new_user()
 returns trigger
@@ -73,8 +77,12 @@ language plpgsql
 security definer set search_path = public
 as $$
 begin
-  insert into public.profiles (id, full_name)
-  values (new.id, coalesce(new.raw_user_meta_data->>'full_name', ''))
+  insert into public.profiles (id, full_name, phone)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data->>'full_name', ''),
+    nullif(trim(coalesce(new.raw_user_meta_data->>'phone', '')), '')
+  )
   on conflict (id) do nothing;
   return new;
 end;
@@ -280,3 +288,14 @@ create table if not exists public.legal_consents (
 
 alter table public.legal_consents enable row level security;
 revoke all on public.legal_consents from anon, authenticated;
+
+-- Admin CRM notes and manual account kind. Full script also lives in fixes-1-12-0.sql.
+create table if not exists public.crm_contacts (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  kind text not null default 'auto' check (kind in ('auto', 'tester', 'real', 'internal')),
+  note text not null default '',
+  updated_at timestamptz not null default now()
+);
+
+alter table public.crm_contacts enable row level security;
+revoke all on public.crm_contacts from anon, authenticated;

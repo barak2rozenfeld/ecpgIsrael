@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { adminEmails, getAdminUser } from "@/lib/admin";
+import { resolveCrmKind } from "@/lib/crm";
 import {
   couponFromPaddleDiscount,
   listPaddleDiscounts,
@@ -61,11 +62,28 @@ export async function GET() {
     if (data.users.length < 100) break;
   }
 
-  const { data: profiles } = await admin
+  const profilesWithPhone = await admin
     .from("profiles")
-    .select("id, full_name, tier, org_id, created_at");
+    .select("id, full_name, phone, tier, org_id, created_at");
+  const profiles = profilesWithPhone.error
+    ? (
+        await admin
+          .from("profiles")
+          .select("id, full_name, tier, org_id, created_at")
+      ).data
+    : profilesWithPhone.data;
 
   const profileById = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
+
+  const { data: crmRows, error: crmError } = await admin
+    .from("crm_contacts")
+    .select("user_id, kind, note");
+  const crmByUser = new Map(
+    (crmRows ?? []).map((row) => [
+      row.user_id as string,
+      { kind: String(row.kind ?? "auto"), note: String(row.note ?? "") },
+    ])
+  );
   let consentByUser = new Map<
     string,
     { terms_accepted: boolean; marketing_opt_in: boolean; accepted_at: string }
@@ -112,42 +130,57 @@ export async function GET() {
   const syncedCoupons = await syncPaddleCoupons(admin, coupons ?? []);
 
   const schemaReady = !eventsError && !couponsError;
+  const crmReady = !crmError && !profilesWithPhone.error;
   const signedUpLastMonth = users.filter((user) => user.created_at >= since).length;
   const deletedLastMonth = (events ?? []).filter((event) => event.event === "delete").length;
   const signupEventsLastMonth = (events ?? []).filter((event) => event.event === "signup").length;
 
+  const mappedUsers = users
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((user) => {
+      const customerId = customerByEmail.get(user.email.trim().toLowerCase());
+      const subscription = customerId
+        ? subscriptionByCustomer.get(customerId)
+        : undefined;
+      const consent = consentByUser.get(user.id);
+      const profile = profileById.get(user.id);
+      const crm = crmByUser.get(user.id);
+      const crmKind = resolveCrmKind(user.email, crm?.kind ?? "auto");
+      return {
+        ...user,
+        full_name: profile?.full_name ?? "",
+        phone: "phone" in (profile ?? {}) ? String((profile as { phone?: string | null }).phone ?? "") : "",
+        crm_kind: crmKind,
+        crm_kind_override: crm?.kind ?? "auto",
+        crm_note: crm?.note ?? "",
+        tier: profile?.org_id
+          ? "ארגוני"
+          : planLabel(
+              user.email,
+              subscription?.price_id ?? null,
+              subscription?.status ?? null
+            ),
+        terms_accepted: consent?.terms_accepted ?? false,
+        marketing_opt_in: consent?.marketing_opt_in ?? false,
+        consent_at: consent?.accepted_at ?? null,
+      };
+    });
+
   return NextResponse.json({
     schemaReady,
+    crmReady,
     stats: {
       totalUsers: users.length,
       signedUpLastMonth,
       deletedLastMonth: schemaReady ? deletedLastMonth : null,
       signupEventsLastMonth: schemaReady ? signupEventsLastMonth : null,
       activeCoupons: syncedCoupons.filter((coupon) => coupon.active).length,
+      realUsers: mappedUsers.filter((user) => user.crm_kind === "real").length,
+      testerUsers: mappedUsers.filter((user) => user.crm_kind === "tester").length,
+      adminUsers: mappedUsers.filter((user) => user.crm_kind === "admin").length,
+      internalUsers: mappedUsers.filter((user) => user.crm_kind === "internal").length,
     },
-    users: users
-      .sort((a, b) => b.created_at.localeCompare(a.created_at))
-      .map((user) => {
-        const customerId = customerByEmail.get(user.email.trim().toLowerCase());
-        const subscription = customerId
-          ? subscriptionByCustomer.get(customerId)
-          : undefined;
-        const consent = consentByUser.get(user.id);
-        return {
-          ...user,
-          full_name: profileById.get(user.id)?.full_name ?? "",
-          tier: profileById.get(user.id)?.org_id
-            ? "ארגוני"
-            : planLabel(
-                user.email,
-                subscription?.price_id ?? null,
-                subscription?.status ?? null
-              ),
-          terms_accepted: consent?.terms_accepted ?? false,
-          marketing_opt_in: consent?.marketing_opt_in ?? false,
-          consent_at: consent?.accepted_at ?? null,
-        };
-      }),
+    users: mappedUsers,
     coupons: syncedCoupons,
   });
 }

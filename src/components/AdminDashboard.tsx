@@ -1,18 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
-type AdminUser = {
-  id: string;
-  email: string;
-  full_name: string;
-  tier: string;
-  created_at: string;
-  last_sign_in_at: string | null;
-  terms_accepted?: boolean;
-  marketing_opt_in?: boolean;
-  consent_at?: string | null;
-};
+import AdminCrmUsers, { type AdminCrmUser } from "@/components/AdminCrmUsers";
 
 type AdminCoupon = {
   id: string;
@@ -32,13 +21,18 @@ type AdminCoupon = {
 
 type Overview = {
   schemaReady: boolean;
+  crmReady: boolean;
   stats: {
     totalUsers: number;
     signedUpLastMonth: number;
     deletedLastMonth: number | null;
     activeCoupons: number;
+    realUsers: number;
+    testerUsers: number;
+    adminUsers: number;
+    internalUsers: number;
   };
-  users: AdminUser[];
+  users: AdminCrmUser[];
   coupons: AdminCoupon[];
 };
 
@@ -63,11 +57,6 @@ const emptyForm: {
   expires_at: "",
   note: "",
 };
-
-function formatDate(value: string | null) {
-  if (!value) return "אין";
-  return new Date(value).toLocaleString("he-IL");
-}
 
 export default function AdminDashboard() {
   const [data, setData] = useState<Overview | null>(null);
@@ -179,6 +168,9 @@ export default function AdminDashboard() {
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
           ["משתמשים רשומים", data.stats.totalUsers],
+          ["משתמשים אמיתיים", data.stats.realUsers ?? 0],
+          ["חשבונות בדיקה", data.stats.testerUsers ?? 0],
+          ["מנהלי האתר", data.stats.adminUsers ?? 0],
           ["נרשמו ב־30 הימים האחרונים", data.stats.signedUpLastMonth],
           ["נמחקו ב־30 הימים האחרונים", data.stats.deletedLastMonth ?? "יופעל אחרי הרצת היומן"],
           ["קופונים פעילים", data.stats.activeCoupons],
@@ -356,47 +348,7 @@ export default function AdminDashboard() {
         </div>
       </section>
 
-      <section className="rounded-[2rem] border border-white/80 bg-white/85 p-6 shadow-xl shadow-violet-900/5">
-        <h2 className="text-xl font-extrabold text-slate-900">משתמשים</h2>
-        <div className="mt-4 overflow-x-auto">
-          <table className="min-w-full text-right text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 text-slate-600">
-                <th className="px-3 py-2">שם</th>
-                <th className="px-3 py-2">אימייל</th>
-                <th className="px-3 py-2">מסלול</th>
-                <th className="px-3 py-2">תאריך הרשמה</th>
-                <th className="px-3 py-2">אישור תקנון</th>
-                <th className="px-3 py-2">דיוור שיווקי</th>
-                <th className="px-3 py-2">כניסה אחרונה</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.users.map((user) => (
-                <tr key={user.id} className="border-b border-slate-100">
-                  <td className="px-3 py-3">{user.full_name || "אין"}</td>
-                  <td className="px-3 py-3" dir="ltr">{user.email}</td>
-                  <td className="px-3 py-3">{user.tier || "אין מנוי"}</td>
-                  <td className="px-3 py-3">{formatDate(user.created_at)}</td>
-                  <td className="px-3 py-3">
-                    {user.terms_accepted
-                      ? formatDate(user.consent_at ?? user.created_at)
-                      : "אין רשומה"}
-                  </td>
-                  <td className="px-3 py-3">
-                    {user.consent_at
-                      ? user.marketing_opt_in
-                        ? "יש הסכמה"
-                        : "אין הסכמה"
-                      : "אין רשומה"}
-                  </td>
-                  <td className="px-3 py-3">{formatDate(user.last_sign_in_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <AdminCrmUsers users={data.users} crmReady={data.crmReady !== false} onReload={load} />
     </div>
   );
 }

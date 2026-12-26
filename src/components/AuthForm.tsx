@@ -23,6 +23,7 @@ export default function AuthForm({
   const router = useRouter();
   const formId = useId();
   const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [acceptedLegal, setAcceptedLegal] = useState(false);
@@ -34,6 +35,7 @@ export default function AuthForm({
 
   const isSignup = mode === "signup";
   const nameId = `${formId}-name`;
+  const phoneId = `${formId}-phone`;
   const emailId = `${formId}-email`;
   const passwordId = `${formId}-password`;
   const passwordHintId = `${formId}-password-hint`;
@@ -62,6 +64,10 @@ export default function AuthForm({
         setError("כדי להירשם צריך לאשר את תנאי השימוש ואת מדיניות הפרטיות.");
         return;
       }
+      if (fullName.trim().length < 2) {
+        setError("נא למלא שם מלא");
+        return;
+      }
     }
 
     setBusy(true);
@@ -76,6 +82,7 @@ export default function AuthForm({
             email: email.trim(),
             password,
             fullName: fullName.trim(),
+            phone: phone.trim(),
             acceptedLegal,
             marketingOptIn,
           }),
@@ -148,7 +155,8 @@ export default function AuthForm({
           {isSignup && (
             <div>
               <label htmlFor={nameId} className="mb-1.5 block text-sm font-semibold text-slate-800">
-                שם מלא
+                שם מלא <span aria-hidden="true">*</span>
+                <span className="sr-only"> (חובה)</span>
               </label>
               <input
                 id={nameId}
@@ -157,6 +165,26 @@ export default function AuthForm({
                 className={inputCls}
                 placeholder="שם מלא"
                 autoComplete="name"
+                required
+                aria-required="true"
+              />
+            </div>
+          )}
+
+          {isSignup && (
+            <div>
+              <label htmlFor={phoneId} className="mb-1.5 block text-sm font-semibold text-slate-800">
+                טלפון
+              </label>
+              <input
+                id={phoneId}
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className={inputCls}
+                placeholder="לא חובה"
+                autoComplete="tel"
+                dir="ltr"
               />
             </div>
           )}
