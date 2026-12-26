@@ -10,29 +10,29 @@
 
 ### לפני commit
 
-- [ ] בדיקת הפרסום עברה
-- [ ] רצו `git status`, `git diff`, ו־`git log`
-- [ ] נסקרו קבצים ממתינים וקבצים שלא נוספו
-- [ ] `.env.local` לא נכנס ל־commit
-- [ ] סיסמאות, מפתחות, מפתח service-role, וסודות Paddle לא נכנסים ל־commit
-- [ ] `node_modules` ו־`.next` לא נכנסים ל־commit
-- [ ] קובץ התחברות זמני כמו `.admin-login.tmp` לא נכנס ל־commit
+- [x] בדיקת הפרסום עברה
+- [x] רצו `git status`, `git diff`, ו־`git log`
+- [x] נסקרו קבצים ממתינים וקבצים שלא נוספו
+- [x] `.env.local` לא נכנס ל־commit
+- [x] סיסמאות, מפתחות, מפתח service-role, וסודות Paddle לא נכנסים ל־commit
+- [x] `node_modules` ו־`.next` לא נכנסים ל־commit
+- [x] קובץ התחברות זמני כמו `.admin-login.tmp` לא נכנס ל־commit
 
 ### commit ו־push
 
-- [ ] נוספו רק הקבצים של השינוי
-- [ ] הודעת ה־commit מסבירה למה השינוי קיים
-- [ ] לא שונה git config
-- [ ] לא דולגו hooks
-- [ ] לא בוצע force push
-- [ ] `master` עלה ל־`origin`
-- [ ] אחרי ההעלאה הענף תואם ל־`origin/master`
+- [x] נוספו רק הקבצים של השינוי
+- [x] הודעת ה־commit מסבירה למה השינוי קיים
+- [x] לא שונה git config
+- [x] לא דולגו hooks
+- [x] לא בוצע force push
+- [x] `master` עלה ל־`origin`
+- [x] אחרי ההעלאה הענף תואם ל־`origin/master`
 
 ### אם משהו נכשל
 
-- [ ] אם hook דחה את ה־commit, מתקנים ויוצרים commit חדש
-- [ ] אם push נדחה, מדווחים ולא דורסים היסטוריה מרוחקת
-- [ ] אם סוד עמד להיכנס, עוצרים ומשאירים אותו מחוץ ל־commit
+- [x] אם hook דחה את ה־commit, מתקנים ויוצרים commit חדש
+- [x] אם push נדחה, מדווחים ולא דורסים היסטוריה מרוחקת
+- [x] אם סוד עמד להיכנס, עוצרים ומשאירים אותו מחוץ ל־commit
 
 ## כשל חוסם
 
