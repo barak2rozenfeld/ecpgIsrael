@@ -2,12 +2,14 @@ import { NextResponse } from "next/server";
 import { deletedAccountBlocksSignup } from "@/lib/account-delete";
 import { sendSignupSuccessEmail } from "@/lib/email";
 import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal";
+import { saveLegalSignature } from "@/lib/legal-consent";
 import { emailCanSignUp, normalizeEmail } from "@/lib/paid-access";
 import { passwordIssue } from "@/lib/password";
 import { normalizeFullName, normalizePhone } from "@/lib/phone";
 import { clientIp, withinRateLimit } from "@/lib/rate-limit";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { extractSignaturePng } from "@/lib/validate";
 
 /**
  * Every branch here tells the truth: whether this email already paid (or was
@@ -42,6 +44,7 @@ export async function POST(request: Request) {
     phone?: string;
     acceptedLegal?: boolean;
     marketingOptIn?: boolean;
+    signatureDataUrl?: string;
   } | null;
 
   const email = normalizeEmail(body?.email ?? "");
@@ -50,6 +53,7 @@ export async function POST(request: Request) {
   const phoneResult = normalizePhone(body?.phone ?? "");
   const acceptedLegal = body?.acceptedLegal === true;
   const marketingOptIn = body?.marketingOptIn === true;
+  const signaturePng = extractSignaturePng(body?.signatureDataUrl);
 
   if (!email || !password) {
     return respond("error", { ok: false, error: "נא למלא אימייל וסיסמה" });
@@ -71,6 +75,10 @@ export async function POST(request: Request) {
       ok: false,
       error: "כדי להירשם צריך לאשר את תנאי השימוש ואת מדיניות הפרטיות.",
     });
+  }
+
+  if (!signaturePng) {
+    return respond("error", { ok: false, error: "נא לחתום לפני ההרשמה." });
   }
 
   const passwordError = passwordIssue(password);
@@ -156,6 +164,24 @@ export async function POST(request: Request) {
       .eq("id", userId);
     if (profileError) {
       console.error("Signup profile save failed:", profileError);
+    }
+
+    try {
+      await saveLegalSignature({
+        source: "signup",
+        userId,
+        email,
+        fullName,
+        termsVersion: TERMS_VERSION,
+        privacyVersion: PRIVACY_VERSION,
+        signaturePng,
+        ip: clientIp(request),
+        userAgent: request.headers.get("user-agent") ?? undefined,
+      });
+    } catch (signatureError) {
+      // The signature is kept for records; a save failure here must never
+      // undo an account that was already created and already paid for.
+      console.error("Signup signature save failed:", (signatureError as Error).message);
     }
   }
 

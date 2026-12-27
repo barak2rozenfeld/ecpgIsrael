@@ -8,7 +8,10 @@ import { createClient } from "@/lib/supabase/client";
 import { safeNextPath } from "@/lib/after-login";
 import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, passwordIssue } from "@/lib/password";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { formatPhoneAsYouType, normalizePhone } from "@/lib/phone";
+import { emailIssue } from "@/lib/validate";
 import ResendConfirmation from "@/components/ResendConfirmation";
+import LegalCheckbox from "@/components/LegalCheckbox";
 
 type Mode = "login" | "signup";
 
@@ -42,6 +45,10 @@ export default function AuthForm({
   const [password, setPassword] = useState("");
   const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
+  const [signature, setSignature] = useState<string | null>(null);
+  const [signatureError, setSignatureError] = useState("");
+  const [phoneError, setPhoneError] = useState("");
+  const [emailError, setEmailError] = useState("");
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -80,18 +87,38 @@ export default function AuthForm({
       return;
     }
 
+    const emailProblem = emailIssue(email);
+    if (emailProblem) {
+      setEmailError(emailProblem);
+      document.getElementById(emailId)?.focus();
+      return;
+    }
+
+    let normalizedPhone = "";
     if (isSignup) {
       const passwordError = passwordIssue(password);
       if (passwordError) {
         setError(passwordError);
         return;
       }
+      if (fullName.trim().length < 2) {
+        setError("נא למלא שם מלא");
+        return;
+      }
+      const phoneResult = normalizePhone(phone);
+      if (!phoneResult.ok) {
+        setPhoneError(phoneResult.error);
+        document.getElementById(phoneId)?.focus();
+        return;
+      }
+      normalizedPhone = phoneResult.phone;
       if (!acceptedLegal) {
         setError("כדי להירשם צריך לאשר את תנאי השימוש ואת מדיניות הפרטיות.");
         return;
       }
-      if (fullName.trim().length < 2) {
-        setError("נא למלא שם מלא");
+      if (!signature) {
+        setSignatureError("נא לחתום לפני ההרשמה.");
+        document.getElementById(legalId)?.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
       }
     }
@@ -108,9 +135,10 @@ export default function AuthForm({
             email: email.trim(),
             password,
             fullName: fullName.trim(),
-            phone: phone.trim(),
+            phone: normalizedPhone,
             acceptedLegal,
             marketingOptIn,
+            signatureDataUrl: signature,
           }),
         });
         const data = (await response.json()) as {
@@ -228,13 +256,34 @@ export default function AuthForm({
               <input
                 id={phoneId}
                 type="tel"
+                inputMode="tel"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => {
+                  setPhone(formatPhoneAsYouType(e.target.value));
+                  if (phoneError) setPhoneError("");
+                }}
+                onBlur={() => {
+                  const result = normalizePhone(phone);
+                  if (!result.ok) {
+                    setPhoneError(result.error);
+                    return;
+                  }
+                  setPhone(result.phone);
+                  setPhoneError("");
+                }}
+                maxLength={12}
                 className={inputCls}
-                placeholder="לא חובה"
+                placeholder="050-123-4567 (לא חובה)"
                 autoComplete="tel"
                 dir="ltr"
+                aria-invalid={Boolean(phoneError)}
+                aria-describedby={phoneError ? `${phoneId}-error` : undefined}
               />
+              {phoneError ? (
+                <p id={`${phoneId}-error`} role="alert" className="mt-1.5 text-sm font-semibold text-rose-800">
+                  {phoneError}
+                </p>
+              ) : null}
             </div>
           )}
 
@@ -247,16 +296,25 @@ export default function AuthForm({
               id={emailId}
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (emailError) setEmailError("");
+              }}
+              onBlur={() => setEmailError(emailIssue(email))}
               className={inputCls}
               placeholder="אימייל"
               autoComplete="email"
               required
               aria-required="true"
-              aria-invalid={error.includes("אימייל")}
-              aria-describedby={error.includes("אימייל") ? errorId : undefined}
+              aria-invalid={Boolean(emailError) || error.includes("אימייל")}
+              aria-describedby={emailError ? `${emailId}-error` : error.includes("אימייל") ? errorId : undefined}
               dir="ltr"
             />
+            {emailError ? (
+              <p id={`${emailId}-error`} role="alert" className="mt-1.5 text-sm font-semibold text-rose-800">
+                {emailError}
+              </p>
+            ) : null}
           </div>
 
           <div>
@@ -323,45 +381,22 @@ export default function AuthForm({
             </p>
           ) : (
             <div className="space-y-3">
-              <div className="flex items-start gap-3">
-                <input
-                  id={legalId}
-                  type="checkbox"
-                  checked={acceptedLegal}
-                  onChange={(e) => setAcceptedLegal(e.target.checked)}
-                  required
-                  aria-required="true"
-                  aria-invalid={error.includes("תנאי השימוש")}
-                  aria-describedby={error.includes("תנאי השימוש") ? errorId : undefined}
-                  className="mt-0.5 h-5 w-5 shrink-0 rounded border-slate-300 text-violet-700 focus:ring-violet-200"
-                />
-                <div className="text-sm leading-6 text-slate-700">
-                  <label htmlFor={legalId} className="font-semibold text-slate-800">
-                    קראתי ואישרתי את תנאי השימוש ואת מדיניות הפרטיות
-                    <span aria-hidden="true"> *</span>
-                    <span className="sr-only"> (חובה)</span>
-                  </label>
-                  <p className="mt-1">
-                    <Link
-                      href="/terms"
-                      target="_blank"
-                      className="font-semibold text-violet-800 underline-offset-2 hover:underline"
-                    >
-                      תנאי שימוש
-                      <span className="sr-only"> (נפתח בחלון חדש)</span>
-                    </Link>
-                    {" · "}
-                    <Link
-                      href="/privacy"
-                      target="_blank"
-                      className="font-semibold text-violet-800 underline-offset-2 hover:underline"
-                    >
-                      מדיניות פרטיות
-                      <span className="sr-only"> (נפתח בחלון חדש)</span>
-                    </Link>
-                  </p>
-                </div>
-              </div>
+              <LegalCheckbox
+                id={legalId}
+                checked={acceptedLegal}
+                onChange={(checked) => {
+                  setAcceptedLegal(checked);
+                  if (checked) setError("");
+                }}
+                error={error.includes("תנאי השימוש") ? error : undefined}
+                requireSignature
+                signature={signature}
+                onSignatureChange={(dataUrl) => {
+                  setSignature(dataUrl);
+                  if (dataUrl) setSignatureError("");
+                }}
+                signatureError={signatureError}
+              />
               <div className="flex items-start gap-3">
                 <input
                   id={marketingId}

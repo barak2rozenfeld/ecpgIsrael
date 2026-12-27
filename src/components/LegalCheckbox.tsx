@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import SignaturePad from "@/components/SignaturePad";
 
 const linkCls = "font-semibold text-violet-800 underline underline-offset-2";
 
@@ -11,6 +12,10 @@ export default function LegalCheckbox({
   onChange,
   error,
   withRefunds = false,
+  requireSignature = false,
+  signature = null,
+  onSignatureChange,
+  signatureError,
 }: {
   id: string;
   checked: boolean;
@@ -18,6 +23,11 @@ export default function LegalCheckbox({
   error?: string;
   /** Before a payment the refund policy is part of what is approved. */
   withRefunds?: boolean;
+  /** Also asks for a drawn signature below the checkbox. */
+  requireSignature?: boolean;
+  signature?: string | null;
+  onSignatureChange?: (dataUrl: string | null) => void;
+  signatureError?: string;
 }) {
   const errorId = `${id}-error`;
   return (
@@ -65,6 +75,15 @@ export default function LegalCheckbox({
         <p id={errorId} role="alert" className="mt-3 rounded-xl bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-800">
           {error}
         </p>
+      ) : null}
+      {requireSignature ? (
+        <div className="mt-4">
+          <SignaturePad
+            value={signature ?? null}
+            onChange={(dataUrl) => onSignatureChange?.(dataUrl)}
+            error={signatureError}
+          />
+        </div>
       ) : null}
     </div>
   );

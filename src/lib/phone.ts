@@ -1,3 +1,20 @@
+/**
+ * A loose formatter used while someone is still typing, so dashes appear on
+ * their own and the field reads like a phone number as it fills in. It never
+ * rejects input; {@link normalizePhone} is still the one that decides if the
+ * final number is a valid Israeli number.
+ */
+export function formatPhoneAsYouType(raw: string): string {
+  let digits = raw.replace(/[^\d+]/g, "");
+  if (digits.startsWith("+972")) digits = `0${digits.slice(4)}`;
+  else if (digits.startsWith("972")) digits = `0${digits.slice(3)}`;
+  digits = digits.replace(/\D/g, "").slice(0, 10);
+
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+  return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+}
+
 export function normalizePhone(raw: string):
   | { ok: true; phone: string }
   | { ok: false; error: string } {

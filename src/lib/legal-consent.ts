@@ -107,6 +107,38 @@ export async function saveCheckoutApproval(options: {
   if (error && error.code !== "23505") throw new Error(error.message);
 }
 
+/**
+ * The drawn signature from the signup form or the pre-payment approval, kept
+ * as the internal proof of consent alongside the checkbox record above. It is
+ * never shown back to anyone through the site; it only exists for records.
+ */
+export async function saveLegalSignature(options: {
+  source: "signup" | "checkout";
+  userId?: string;
+  email?: string;
+  fullName?: string;
+  transactionId?: string;
+  termsVersion: string;
+  privacyVersion?: string;
+  signaturePng: string;
+  ip?: string;
+  userAgent?: string;
+}) {
+  const { error } = await createAdminClient().from("legal_signatures").insert({
+    source: options.source,
+    user_id: options.userId ?? null,
+    email: options.email ? options.email.trim().toLowerCase() : null,
+    full_name: options.fullName ?? null,
+    transaction_id: options.transactionId ?? null,
+    terms_version: options.termsVersion,
+    privacy_version: options.privacyVersion ?? null,
+    signature_png: options.signaturePng,
+    ip: options.ip ?? null,
+    user_agent: options.userAgent ?? null,
+  });
+  if (error) throw new Error(error.message);
+}
+
 export async function marketingChoice(userId: string) {
   const latest = await latestConsentsByUserIds([userId]);
   return latest.get(userId)?.marketing_opt_in ?? false;

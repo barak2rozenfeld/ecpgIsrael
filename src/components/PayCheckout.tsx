@@ -23,6 +23,8 @@ export default function PayCheckout({
   const [transactionId] = useState(fromAddress);
   const [approved, setApproved] = useState(false);
   const [approvalError, setApprovalError] = useState("");
+  const [signature, setSignature] = useState<string | null>(null);
+  const [signatureError, setSignatureError] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const canPay = isPaddleConfigured && Boolean(transactionId);
@@ -35,8 +37,28 @@ export default function PayCheckout({
       document.getElementById("pay-legal")?.focus();
       return;
     }
+    if (!signature) {
+      setSignatureError("נא לחתום לפני המעבר לתשלום.");
+      document.getElementById("pay-legal")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     setBusy(true);
     try {
+      const approvalData = checkoutApprovalData();
+      const signatureSaved = await fetch("/api/checkout/signature", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          transactionId,
+          signatureDataUrl: signature,
+          termsVersion: approvalData.terms_version,
+          privacyVersion: approvalData.privacy_version,
+        }),
+      }).then((res) => res.ok);
+      if (!signatureSaved) {
+        setError("שמירת החתימה נכשלה. אפשר לנסות שוב.");
+        return;
+      }
       const paddle = await loadPaddle(paddleCustomerId);
       if (!paddle) {
         setError(CHECKOUT_FAILED);
@@ -44,7 +66,7 @@ export default function PayCheckout({
       }
       paddle.Checkout.open({
         transactionId,
-        customData: checkoutApprovalData(),
+        customData: approvalData,
         settings: {
           displayMode: "overlay",
           variant: "one-page",
@@ -80,6 +102,13 @@ export default function PayCheckout({
             }}
             error={approvalError}
             withRefunds
+            requireSignature
+            signature={signature}
+            onSignatureChange={(dataUrl) => {
+              setSignature(dataUrl);
+              if (dataUrl) setSignatureError("");
+            }}
+            signatureError={signatureError}
           />
           <p className="mt-4 text-right text-sm leading-6 text-slate-700">
             המנוי מתחדש ומחויב אוטומטית בכל חודש, עד לביטול. אפשר לבטל בכל עת בעמוד{" "}
