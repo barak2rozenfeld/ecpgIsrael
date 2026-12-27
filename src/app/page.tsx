@@ -129,8 +129,7 @@ export default function Home() {
                 </Link>
               </div>
               <p className="mt-5 text-sm font-semibold text-slate-700">
-                ביטול בכל עת · החזר מלא בתוך 30 ימים אם השירות לא עמד בציפיות · תשלום
-                מאובטח דרך Paddle
+                תשלום מאובטח דרך Paddle
               </p>
             </div>
           </Reveal>
