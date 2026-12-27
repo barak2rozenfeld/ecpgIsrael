@@ -213,6 +213,57 @@ body > div > img[src^="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAA
   }
 }
 
+/* Accessibility toolbar: classes the visitor turns on from the floating button
+   (AccessibilityWidget). Saved only in their own browser, nothing is sent out. */
+html.a11y-grayscale {
+  filter: grayscale(1);
+}
+
+html.a11y-invert {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+/* Inverted twice cancels out, so photos and the Hili illustration read normally
+   while the rest of the page stays inverted. */
+html.a11y-invert img,
+html.a11y-invert video,
+html.a11y-invert svg,
+html.a11y-invert picture {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+html.a11y-invert.a11y-grayscale {
+  filter: invert(1) hue-rotate(180deg) grayscale(1);
+}
+
+html.a11y-invert.a11y-grayscale img,
+html.a11y-invert.a11y-grayscale video,
+html.a11y-invert.a11y-grayscale svg,
+html.a11y-invert.a11y-grayscale picture {
+  filter: invert(1) hue-rotate(180deg) grayscale(1);
+}
+
+html.a11y-underline-links a {
+  text-decoration: underline !important;
+  text-underline-offset: 2px;
+}
+
+/* WCAG 1.4.12 text spacing, for visitors who read more easily with more room. */
+html.a11y-readable body {
+  letter-spacing: 0.02em;
+  line-height: 1.8;
+  word-spacing: 0.05em;
+}
+
+html.a11y-stop-motion *,
+html.a11y-stop-motion *::before,
+html.a11y-stop-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
 @media (forced-colors: active) {
   .gradient-text {
     color: CanvasText;
