@@ -21,6 +21,9 @@
     },
     "vercel": {
       "url": "https://mcp.vercel.com"
+    },
+    "resend": {
+      "url": "https://mcp.resend.com/mcp"
     }
   }
 }
