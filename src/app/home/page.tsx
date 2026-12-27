@@ -18,6 +18,7 @@ import { refreshBilling } from "@/lib/billing-refresh";
 import { hasLegalApproval, marketingChoice } from "@/lib/legal-consent";
 import { isRetiredPriceId } from "@/lib/paddle-access";
 import { pendingInviteForEmail } from "@/lib/org";
+import { userPaidAccess } from "@/lib/paid-access";
 import { getAccountBilling } from "@/lib/paddle-portal";
 import { getPlanFeatures } from "@/lib/plan-access";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
@@ -96,7 +97,8 @@ export default async function SignedInHomePage({
   const name = profile?.full_name?.trim();
   const canOpenReport = features.plan !== "none";
   // Paddle did not answer. That does not mean there is no subscription.
-  const billingUnknown = params.need === "retry" && !canOpenReport;
+  const billingUnknown =
+    !canOpenReport && (params.need === "retry" || (await userPaidAccess()) === "unknown");
   const noPlanText = billingUnknown
     ? "לא הצלחנו לבדוק את המנוי כרגע. אפשר לנסות שוב בעוד כמה דקות."
     : "כדי ליצור דוח צריך מנוי פעיל.";
@@ -251,7 +253,7 @@ export default async function SignedInHomePage({
               <div className="rounded-2xl bg-violet-50 px-4 py-3">
                 <dt className="text-sm font-semibold text-violet-800">המסלול שלי</dt>
                 <dd className="mt-1 text-lg font-bold text-slate-900">
-                  {planLabel(features.plan)}
+                  {billingUnknown ? "לא ידוע כרגע" : planLabel(features.plan)}
                 </dd>
               </div>
               <div className="rounded-2xl bg-violet-50 px-4 py-3">
@@ -259,13 +261,15 @@ export default async function SignedInHomePage({
                 <dd className="mt-1 text-lg font-bold text-slate-900">
                   {features.plan === "org"
                     ? "דרך הארגון"
-                    : statusLabel(billing?.subscription?.status)}
+                    : billingUnknown
+                      ? "לא ידוע כרגע"
+                      : statusLabel(billing?.subscription?.status)}
                 </dd>
               </div>
               <div className="rounded-2xl bg-violet-50 px-4 py-3">
                 <dt className="text-sm font-semibold text-violet-800">גישה לדוח</dt>
                 <dd className="mt-1 text-lg font-bold text-slate-900">
-                  {canOpenReport ? "פתוחה" : "סגורה"}
+                  {canOpenReport ? "פתוחה" : billingUnknown ? "בבדיקה" : "סגורה"}
                 </dd>
               </div>
             </dl>
@@ -288,7 +292,7 @@ export default async function SignedInHomePage({
               </p>
             )}
 
-            {params.need === "retry" && (
+            {(params.need === "retry" || billingUnknown) && (
               <p role="alert" className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950">
                 לא הצלחנו לבדוק את המנוי מול Paddle כרגע. אין צורך לשלם שוב. אפשר לנסות לפתוח
                 את הדוח בעוד כמה דקות.

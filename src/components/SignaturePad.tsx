@@ -10,11 +10,14 @@ const PLACEHOLDER_TEXT = "חתימה כאן";
  * this component; the page that uses it decides what to do with the image.
  */
 export default function SignaturePad({
+  id,
   value,
   onChange,
   error,
   disabled = false,
 }: {
+  /** Lets a form move the focus here when the signature is missing. */
+  id?: string;
   /** The current signature as a PNG data URL, or null when empty. */
   value: string | null;
   onChange: (dataUrl: string | null) => void;
@@ -128,7 +131,14 @@ export default function SignaturePad({
   }
 
   return (
-    <div role="group" aria-labelledby={`${describedById}-label`} className="text-right">
+    <div
+      id={id}
+      tabIndex={-1}
+      role="group"
+      aria-labelledby={`${describedById}-label`}
+      aria-describedby={error ? errorId : undefined}
+      className="text-right"
+    >
       <p id={`${describedById}-label`} className="mb-1.5 text-sm font-semibold text-slate-800">
         חתימה <span aria-hidden="true">*</span>
         <span className="sr-only"> (חובה)</span>

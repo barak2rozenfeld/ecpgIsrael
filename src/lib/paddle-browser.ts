@@ -51,6 +51,7 @@ export function loadPaddle(paddleCustomerId?: string | null) {
         const transactionId = event.data?.transaction_id;
         if (!transactionId) return;
         try {
+          sessionStorage.setItem("dh-paid-txn", transactionId);
           // The signup form opens with the email that paid.
           const paidEmail = event.data?.customer?.email;
           if (paidEmail) sessionStorage.setItem("dh-paid-email", paidEmail);

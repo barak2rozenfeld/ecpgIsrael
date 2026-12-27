@@ -6,6 +6,7 @@ import Logo from "@/components/Logo";
 import AuthForm from "@/components/AuthForm";
 import Footer from "@/components/Footer";
 import { safeNextPath } from "@/lib/after-login";
+import { buyablePlan } from "@/lib/plan-choice";
 import { getUser } from "@/lib/supabase/user";
 
 export const metadata: Metadata = {
@@ -18,10 +19,10 @@ function loginNotice(reason?: string, problem?: string | null) {
     return "החיבור נותק בגלל חוסר פעילות. אם הדוח לא נשמר באתר, הטקסט נשמר בדפדפן הזה, ואחרי ההתחברות אפשר לשחזר אותו במסך הדוח.";
   }
   if (problem === "other_browser") {
-    return "הקישור מהמייל נפתח בדפדפן אחר מזה שבו בוצעה ההרשמה. אם ההרשמה נעשתה במחשב או בטלפון אחר, אפשר להתחבר כאן עם האימייל והסיסמה. אם מופיעה הודעה שהמייל עוד לא אושר, אפשר לשלוח מייל אישור חדש ולפתוח את הקישור החדש באותו דפדפן.";
+    return "הקישור מהמייל נפתח בדפדפן אחר. אפשר להתחבר כאן עם האימייל והסיסמה, או להיכנס עם קוד לאימייל.";
   }
   if (problem === "link") {
-    return "הקישור מהמייל כבר לא תקף. קישור עובד פעם אחת בלבד, לזמן מוגבל, ורק האחרון שנשלח תקף. אם זו הייתה הרשמה שעוד לא אושרה, אפשר לשלוח מייל אישור חדש. אם זה היה קישור לאיפוס סיסמה, אפשר לבקש קישור חדש.";
+    return "הקישור מהמייל כבר לא תקף. קישור עובד פעם אחת בלבד, לזמן מוגבל. אפשר להיכנס עם קוד לאימייל, או לבקש קישור חדש לאיפוס סיסמה.";
   }
   return undefined;
 }
@@ -40,6 +41,9 @@ export default async function LoginPage({
   if (user) {
     redirect(safeNextPath(params.next));
   }
+  // The chosen plan is kept when moving from the password to the emailed code.
+  const plan = buyablePlan(/^\/checkout\?plan=(\w+)$/.exec(params.next ?? "")?.[1]);
+  const codeHref = plan ? `/signup?plan=${plan.id}` : "/signup";
 
   return (
     <>
@@ -50,7 +54,7 @@ export default async function LoginPage({
         </Link>
       </header>
       <main id="main" tabIndex={-1} className="flex-1">
-        <AuthForm mode="login" linkProblem={linkProblem} notice={loginNotice(params.reason, linkProblem)} />
+        <AuthForm notice={loginNotice(params.reason, linkProblem)} codeHref={codeHref} />
       </main>
       <Footer />
     </>

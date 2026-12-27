@@ -26,7 +26,7 @@ Run this skill on **every version** that goes out, and whenever work touches:
 1. Read `LEGAL.md`, `qa/testers/19-legal.md`, `PLANS.md`, `HILI.md`, `ACCESSIBILITY.md`, and `src/lib/site.ts`.
 2. Open `/terms`, `/privacy`, `/refunds`, `/cancel`, and `/accessibility`. Confirm footer links and sitemap entries.
 3. Confirm each page matches the live product: plans, storage, org admin access, Hili, Paddle as Merchant of Record, cancel from `/home`, 30-day refund, consumer rights, and consent before checkout and at signup.
-4. Confirm the checkout stays closed on `/prices` and `/pay` until terms, privacy, and refunds are approved, and that an account without a recorded approval is sent to `/approve`. Confirm signup requires terms and privacy approval, keeps marketing mail optional and unchecked, and stores the consent record.
+4. Confirm account opening requires one approval of terms, privacy, and refunds with a signature, keeps marketing mail optional and unchecked, and stores the consent record. Confirm `/checkout` requires a signed-in account with a recorded approval (otherwise `/approve`), and that a guest payment link on `/pay` stays closed until approval.
 5. Confirm privacy lists collected data, purposes, processors, Hili send and audio deletion, and access, correction, and deletion rights.
 6. Confirm contact details match `site.ts`, and the legal billing name stays `Barak Rozenfeld Yechiel`.
 7. Confirm Hebrew address includes women and men, legal meaning stays intact, and there is no em dash.

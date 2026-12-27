@@ -1,5 +1,5 @@
 import { adminEmails } from "@/lib/admin";
-import { emailHasOrgAccess, emailHasPendingOrgInvite } from "@/lib/org";
+import { emailHasOrgAccess } from "@/lib/org";
 import {
   pickAccessSubscription,
   subscriptionGrantsPaidAccess,
@@ -90,17 +90,6 @@ export async function paidAccessForEmail(email: string): Promise<PaidAccess> {
   if (mirrored.hasPaidAccess) return "paid";
 
   return syncPaidAccessFromPaddle(normalized);
-}
-
-/** True when this email has a catalog subscription or accepted org membership. */
-export async function emailHasPaidAccess(email: string) {
-  return (await paidAccessForEmail(email)) === "paid";
-}
-
-/** Signup stays open for a pending org invite, before the invite is accepted. */
-export async function emailCanSignUp(email: string) {
-  if (await emailHasPaidAccess(email)) return true;
-  return emailHasPendingOrgInvite(email);
 }
 
 export async function userPaidAccess(): Promise<PaidAccess> {

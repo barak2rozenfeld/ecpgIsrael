@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import ActivateSubscription from "@/components/ActivateSubscription";
 import Background from "@/components/Background";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
@@ -9,9 +10,14 @@ import { site } from "@/lib/site";
 import { getUser } from "@/lib/supabase/user";
 
 export const metadata: Metadata = {
-  title: "המשך אחרי תשלום",
+  title: "אחרי התשלום",
   robots: { index: false, follow: false },
 };
+
+const primaryCls =
+  "inline-flex rounded-full gradient-bg px-6 py-3.5 text-base font-bold text-white shadow-lg shadow-violet-500/30";
+const secondaryCls =
+  "inline-flex rounded-full border border-violet-200 bg-white px-6 py-3.5 text-base font-semibold text-violet-800";
 
 export default async function WelcomePage({
   searchParams,
@@ -19,9 +25,10 @@ export default async function WelcomePage({
   searchParams: Promise<{ paid?: string; _ptxn?: string }>;
 }) {
   const params = await searchParams;
-  // A finished transaction is enough. The older links also carried paid=1.
-  const payment = await confirmedPayment(params._ptxn);
+  const transactionId = /^txn_[a-z0-9]+$/i.test(params._ptxn ?? "") ? params._ptxn! : null;
   const user = await getUser();
+  // A guest paid through a payment link. A signed-in buyer is checked by the page.
+  const payment = user ? null : await confirmedPayment(transactionId ?? undefined);
 
   return (
     <>
@@ -30,66 +37,60 @@ export default async function WelcomePage({
       <SandboxBanner />
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-3xl flex-1 px-5 py-16">
         <div className="rounded-[2rem] border border-white/80 bg-white/85 p-8 text-center shadow-xl shadow-violet-900/5">
-          <h1 className="text-3xl font-extrabold text-slate-900">
-            {payment ? "התשלום התקבל" : "המשך להרשמה או להתחברות"}
-          </h1>
-          {payment ? (
-            <div className="mt-4 space-y-3 text-slate-700">
-              <p>
-                עכשיו אפשר להירשם עם אותו אימייל שבו שולם
-                {payment.maskedEmail ? (
-                  <>
-                    {": "}
-                    <span dir="ltr" className="font-semibold text-slate-900">
-                      {payment.maskedEmail}
-                    </span>
-                  </>
-                ) : null}
-                . החשבון נפתח עם האימייל הזה, גם אם הוקלד בקופה אימייל אחר מזה של מי שמשלם.
-              </p>
-              {user ? (
-                <p role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950">
-                  כרגע מחובר חשבון אחר
-                  {user.email ? (
+          {user && (transactionId || params.paid) ? (
+            <ActivateSubscription transactionId={transactionId} />
+          ) : user ? (
+            <>
+              <h1 className="text-3xl font-extrabold text-slate-900">החשבון מחובר</h1>
+              <div className="mt-8">
+                <Link href="/home" className={primaryCls}>
+                  לאזור שלי
+                </Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <h1 className="text-3xl font-extrabold text-slate-900">
+                {/* Only a payment that Paddle confirms is announced as received. */}
+                {payment ? "התשלום התקבל" : "כניסה לחשבון"}
+              </h1>
+              <div className="mt-4 space-y-3 text-slate-700">
+                <p>
+                  {payment || params.paid
+                    ? "כדי להיכנס צריך לקבל קוד לאימייל שבו שולם"
+                    : "אפשר להיכנס עם קוד לאימייל או עם סיסמה"}
+                  {payment?.maskedEmail ? (
                     <>
-                      {", "}
-                      <span dir="ltr">{user.email}</span>
+                      {": "}
+                      <span dir="ltr" className="font-semibold text-slate-900">
+                        {payment.maskedEmail}
+                      </span>
                     </>
                   ) : null}
-                  . כדי להיכנס לחשבון של התשלום צריך לצאת, ואז להירשם או להתחבר עם האימייל שבו שולם.
+                  .{params.paid && !payment ? " אם שולם, אין צורך לשלם שוב." : ""}
                 </p>
-              ) : null}
-              <p className="text-sm">
-                אם ההרשמה לא נפתחת, אפשר לכתוב ל־{" "}
-                <a
-                  href={`mailto:${site.email}?subject=${encodeURIComponent("עזרה אחרי תשלום, דוח הדרכה")}`}
-                  className="font-semibold text-violet-800 underline-offset-2 hover:underline"
-                  dir="ltr"
-                >
-                  {site.email}
-                </a>
-                {" "}ולציין את האימייל שבו שולם.
-              </p>
-            </div>
-          ) : (
-            <p className="mt-4 text-slate-700">
-              אם התשלום הושלם, אפשר להירשם עם אותו אימייל שבו שולם. אם יש הזמנה לארגון, אפשר להירשם עם האימייל שהוזמן. בלי תשלום ובלי הזמנה אי אפשר לפתוח חשבון.
-            </p>
+                <p className="text-sm">
+                  משהו לא עובד? אפשר לכתוב ל־{" "}
+                  <a
+                    href={`mailto:${site.email}?subject=${encodeURIComponent("עזרה אחרי תשלום, דוח הדרכה")}`}
+                    className="font-semibold text-violet-800 underline-offset-2 hover:underline"
+                    dir="ltr"
+                  >
+                    {site.email}
+                  </a>
+                  {payment || params.paid ? " ולציין את האימייל שבו שולם." : "."}
+                </p>
+              </div>
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                <Link href="/signup" className={primaryCls}>
+                  להמשך עם קוד לאימייל
+                </Link>
+                <Link href="/login" className={secondaryCls}>
+                  יש לי סיסמה
+                </Link>
+              </div>
+            </>
           )}
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              href="/signup"
-              className="inline-flex rounded-full gradient-bg px-6 py-3.5 text-base font-bold text-white shadow-lg shadow-violet-500/30"
-            >
-              להרשמה
-            </Link>
-            <Link
-              href="/login"
-              className="inline-flex rounded-full border border-violet-200 bg-white px-6 py-3.5 text-base font-semibold text-violet-800"
-            >
-              כבר יש לי חשבון
-            </Link>
-          </div>
         </div>
       </main>
       <Footer />

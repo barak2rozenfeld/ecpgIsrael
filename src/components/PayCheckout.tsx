@@ -15,8 +15,11 @@ const CHECKOUT_FAILED =
 /** The page that payment links from Paddle open. */
 export default function PayCheckout({
   paddleCustomerId,
+  askApproval,
 }: {
   paddleCustomerId?: string;
+  /** False when the terms were already approved for this payment. */
+  askApproval: boolean;
 }) {
   // Kept from the first render, because the address changes while Paddle loads.
   const fromAddress = useSearchParams().get("_ptxn");
@@ -32,32 +35,34 @@ export default function PayCheckout({
   async function openCheckout() {
     if (!transactionId) return;
     setError("");
-    if (!approved) {
+    if (askApproval && !approved) {
       setApprovalError("כדי להמשיך לתשלום צריך לאשר את התנאים.");
       document.getElementById("pay-legal")?.focus();
       return;
     }
-    if (!signature) {
+    if (askApproval && !signature) {
       setSignatureError("נא לחתום לפני המעבר לתשלום.");
-      document.getElementById("pay-legal")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      document.getElementById("pay-legal-signature")?.focus();
       return;
     }
     setBusy(true);
     try {
-      const approvalData = checkoutApprovalData();
-      const signatureSaved = await fetch("/api/checkout/signature", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          transactionId,
-          signatureDataUrl: signature,
-          termsVersion: approvalData.terms_version,
-          privacyVersion: approvalData.privacy_version,
-        }),
-      }).then((res) => res.ok);
-      if (!signatureSaved) {
-        setError("שמירת החתימה נכשלה. אפשר לנסות שוב.");
-        return;
+      const approvalData = askApproval ? checkoutApprovalData() : null;
+      if (approvalData) {
+        const signatureSaved = await fetch("/api/checkout/signature", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            transactionId,
+            signatureDataUrl: signature,
+            termsVersion: approvalData.terms_version,
+            privacyVersion: approvalData.privacy_version,
+          }),
+        }).then((res) => res.ok);
+        if (!signatureSaved) {
+          setError("שמירת החתימה נכשלה. אפשר לנסות שוב.");
+          return;
+        }
       }
       const paddle = await loadPaddle(paddleCustomerId);
       if (!paddle) {
@@ -66,13 +71,15 @@ export default function PayCheckout({
       }
       paddle.Checkout.open({
         transactionId,
-        customData: approvalData,
+        // Passing data replaces what the payment already carries, so only a
+        // new approval is added.
+        ...(approvalData ? { customData: approvalData } : {}),
         settings: {
           displayMode: "overlay",
           variant: "one-page",
           showAddDiscounts: true,
           ...(checkoutLocale() ? { locale: checkoutLocale() } : {}),
-          successUrl: `${window.location.origin}/welcome`,
+          successUrl: `${window.location.origin}/welcome?paid=1`,
         },
       });
       bindCheckoutEscape(paddle);
@@ -93,23 +100,25 @@ export default function PayCheckout({
       ) : null}
       {canPay ? (
         <div className="mx-auto mt-6 max-w-lg">
-          <LegalCheckbox
-            id="pay-legal"
-            checked={approved}
-            onChange={(checked) => {
-              setApproved(checked);
-              if (checked) setApprovalError("");
-            }}
-            error={approvalError}
-            withRefunds
-            requireSignature
-            signature={signature}
-            onSignatureChange={(dataUrl) => {
-              setSignature(dataUrl);
-              if (dataUrl) setSignatureError("");
-            }}
-            signatureError={signatureError}
-          />
+          {askApproval ? (
+            <LegalCheckbox
+              id="pay-legal"
+              checked={approved}
+              onChange={(checked) => {
+                setApproved(checked);
+                if (checked) setApprovalError("");
+              }}
+              error={approvalError}
+              withRefunds
+              requireSignature
+              signature={signature}
+              onSignatureChange={(dataUrl) => {
+                setSignature(dataUrl);
+                if (dataUrl) setSignatureError("");
+              }}
+              signatureError={signatureError}
+            />
+          ) : null}
           <p className="mt-4 text-right text-sm leading-6 text-slate-700">
             המנוי מתחדש ומחויב אוטומטית בכל חודש, עד לביטול. אפשר לבטל בכל עת בעמוד{" "}
             <Link href="/cancel" className="font-semibold text-violet-800 underline underline-offset-2">

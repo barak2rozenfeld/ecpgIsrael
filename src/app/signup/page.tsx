@@ -1,16 +1,28 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import Background from "@/components/Background";
-import Logo from "@/components/Logo";
-import AuthForm from "@/components/AuthForm";
 import Footer from "@/components/Footer";
+import JoinForm from "@/components/JoinForm";
+import Logo from "@/components/Logo";
+import { buyablePlan } from "@/lib/plan-choice";
+import { getUser } from "@/lib/supabase/user";
 
 export const metadata: Metadata = {
-  title: "הרשמה",
+  title: "הרשמה או כניסה",
+  description: "פתיחת חשבון או כניסה לדוח הדרכה עם קוד לאימייל.",
   alternates: { canonical: "/signup" },
 };
 
-export default function SignupPage() {
+export default async function SignupPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ plan?: string }>;
+}) {
+  const plan = buyablePlan((await searchParams).plan);
+  const target = plan ? `/checkout?plan=${plan.id}` : "/home";
+  if (await getUser()) redirect(target);
+
   return (
     <>
       <Background />
@@ -20,14 +32,14 @@ export default function SignupPage() {
         </Link>
       </header>
       <main id="main" tabIndex={-1} className="flex-1">
-        <p className="mx-auto mb-2 max-w-md px-5 text-center text-sm text-slate-700">
-          אחרי תשלום אפשר להירשם עם אותו אימייל. אם התקבלה הזמנה לארגון, אפשר להירשם עם האימייל שהוזמן.{" "}
-          <Link href="/prices" className="font-semibold text-violet-800 underline-offset-2 hover:underline">
-            לבחירת מסלול במחירון
-          </Link>
-          .
-        </p>
-        <AuthForm mode="signup" />
+        <JoinForm target={target} planName={plan?.name} planPrice={plan?.price} />
+        {plan ? (
+          <p className="pb-6 text-center text-sm">
+            <Link href="/prices" className="font-semibold text-violet-800 underline underline-offset-2">
+              בחירת מסלול אחר
+            </Link>
+          </p>
+        ) : null}
       </main>
       <Footer />
     </>

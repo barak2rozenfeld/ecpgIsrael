@@ -3,10 +3,12 @@
  * each side, and a dot in the domain. Good enough to catch a typo before the
  * request goes to the server, without rejecting a real, unusual address.
  */
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Brackets, commas and quotes are refused: "a<name@x.com>" would reach name@x.com.
+const EMAIL_PATTERN = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]+$/;
 
 export function isValidEmail(raw: string): boolean {
-  return EMAIL_PATTERN.test(raw.trim());
+  const email = raw.trim();
+  return email.length <= 254 && EMAIL_PATTERN.test(email);
 }
 
 /** Empty string when the email is fine, otherwise a Hebrew message to show. */

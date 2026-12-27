@@ -79,6 +79,7 @@ export default function LegalCheckbox({
       {requireSignature ? (
         <div className="mt-4">
           <SignaturePad
+            id={`${id}-signature`}
             value={signature ?? null}
             onChange={(dataUrl) => onSignatureChange?.(dataUrl)}
             error={signatureError}

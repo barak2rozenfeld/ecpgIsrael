@@ -51,6 +51,7 @@ export default function ApproveTerms({ nextPath }: { nextPath: string }) {
           if (checked) setError("");
         }}
         error={error}
+        withRefunds
       />
       <button
         type="submit"

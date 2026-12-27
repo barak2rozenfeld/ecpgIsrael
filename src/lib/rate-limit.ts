@@ -9,13 +9,14 @@ export function clientIp(request: Request) {
 /**
  * Count one attempt and say whether it is still inside the limit. The key is
  * hashed, so no address or email is stored. A database failure never locks
- * people out.
+ * people out, unless the caller asks for that where guessing is the risk.
  */
 export async function withinRateLimit(options: {
   scope: string;
   id: string;
   windowSeconds: number;
   max: number;
+  failClosed?: boolean;
 }) {
   if (!isAdminConfigured()) return true;
   const digest = createHash("sha256").update(options.id).digest("hex").slice(0, 32);
@@ -26,7 +27,7 @@ export async function withinRateLimit(options: {
   });
   if (error) {
     console.error("rate limit check failed", error.message);
-    return true;
+    return !options.failClosed;
   }
   return data !== false;
 }

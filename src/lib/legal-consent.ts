@@ -62,13 +62,18 @@ export async function hasLegalApproval(userId: string) {
 }
 
 /** Approval that was given inside the account. The marketing choice stays. */
-export async function saveLegalApproval(options: { userId: string; email: string }) {
+export async function saveLegalApproval(options: {
+  userId: string;
+  email: string;
+  /** Set when the form also asked about marketing. */
+  marketingOptIn?: boolean;
+}) {
   const { error } = await createAdminClient().from("legal_consents").insert({
     user_id: options.userId,
     email: options.email.trim().toLowerCase(),
     terms_accepted: true,
     privacy_accepted: true,
-    marketing_opt_in: await marketingChoice(options.userId),
+    marketing_opt_in: options.marketingOptIn ?? (await marketingChoice(options.userId)),
     terms_version: TERMS_VERSION,
     privacy_version: PRIVACY_VERSION,
     source: "account",

@@ -69,7 +69,7 @@ Read these before any Paddle write:
 - `src/lib/paddle.ts` — environment and which client token is used
 - `src/lib/tiers.ts` — `liveTiers` and `sandboxTiers`
 - `PLANS.md`
-- `src/components/Pricing.tsx`, `src/components/PaddleCheckoutButton.tsx`, `src/app/welcome/page.tsx`
+- `src/components/Pricing.tsx`, `src/components/CheckoutPanel.tsx`, `src/app/api/checkout/route.ts`, `src/app/welcome/page.tsx`
 
 ### Live catalog
 

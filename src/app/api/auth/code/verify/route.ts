@@ -1,0 +1,75 @@
+import { NextResponse } from "next/server";
+import { findAccount, signInConfirmedAccount } from "@/lib/account-session";
+import { isOwnJsonRequest } from "@/lib/own-request";
+import { isAdminEmail, normalizeEmail } from "@/lib/paid-access";
+import { clientIp, withinRateLimit } from "@/lib/rate-limit";
+import {
+  SIGNUP_CODE_PATTERN,
+  checkSignupCode,
+  codeProblem,
+  deleteSignupCode,
+  guessAllowed,
+} from "@/lib/signup-code";
+import { isAdminConfigured } from "@/lib/supabase/admin";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { isValidEmail } from "@/lib/validate";
+
+function fail(error: string, status: number) {
+  return NextResponse.json({ ok: false, error }, { status });
+}
+
+/**
+ * A correct code signs an existing account in. Otherwise the form continues to
+ * the account details. Nothing about the account is revealed before the code.
+ */
+export async function POST(request: Request) {
+  if (!isSupabaseConfigured || !isAdminConfigured()) {
+    return fail("ההרשמה עדיין לא הופעלה. נפתח אותה בקרוב.", 503);
+  }
+
+  if (!isOwnJsonRequest(request)) return fail("הבקשה לא התקבלה.", 403);
+
+  const body = (await request.json().catch(() => null)) as {
+    email?: unknown;
+    code?: unknown;
+  } | null;
+  const email = normalizeEmail(typeof body?.email === "string" ? body.email : "");
+  const code = typeof body?.code === "string" ? body.code.trim() : "";
+  if (!isValidEmail(email)) return fail("נא למלא אימייל תקין", 400);
+  if (!SIGNUP_CODE_PATTERN.test(code)) return fail("יש להקליד את 6 הספרות מהמייל.", 400);
+
+  const allowed =
+    (await withinRateLimit({
+      scope: "signup-verify-ip",
+      id: clientIp(request),
+      windowSeconds: 3600,
+      max: 60,
+    })) &&
+    (await withinRateLimit({
+      scope: "signup-verify-email",
+      id: email,
+      windowSeconds: 600,
+      max: 10,
+    })) &&
+    (await guessAllowed(email));
+  if (!allowed) return fail("היו יותר מדי ניסיונות. אפשר לנסות שוב מאוחר יותר, או להיכנס עם סיסמה.", 429);
+
+  try {
+    const result = await checkSignupCode(email, code);
+    if (result !== "ok") return fail(codeProblem(result), 400);
+
+    const account = await findAccount(email);
+    if (account?.email_confirmed_at) {
+      // The site admin's account is not opened by an emailed code alone.
+      if (isAdminEmail(email)) return fail("לחשבון הזה נכנסים עם סיסמה.", 403);
+      await signInConfirmedAccount(email);
+      await deleteSignupCode(email);
+      return NextResponse.json({ ok: true, status: "signed-in" });
+    }
+  } catch (error) {
+    console.error("Signup code check failed:", (error as Error).message);
+    return fail("לא הצלחנו לבדוק את הקוד כרגע. אפשר לנסות שוב בעוד רגע.", 500);
+  }
+
+  return NextResponse.json({ ok: true, status: "details" });
+}

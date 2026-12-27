@@ -46,9 +46,10 @@ espgisrael/
 | `prices/` | `/prices` | מחירון |
 | `pay/` | `/pay` | המשך תשלום |
 | `approve/` | `/approve` | אישור התנאים בחשבון שאין בו אישור רשום |
+| `checkout/` | `/checkout` | סיכום ותשלום לחשבון מחובר |
 | `checkout/success/` | `/checkout/success` | חזרה מהקופה |
-| `welcome/` | `/welcome` | אחרי תשלום |
-| `signup/` | `/signup` | הרשמה |
+| `welcome/` | `/welcome` | אחרי תשלום: הפעלת המנוי |
+| `signup/` | `/signup` | פתיחת חשבון או כניסה עם קוד לאימייל |
 | `login/` | `/login` | כניסה |
 | `forgot-password/` | `/forgot-password` | שחזור סיסמה |
 | `reset-password/` | `/reset-password` | סיסמה חדשה |
@@ -68,7 +69,8 @@ espgisrael/
 
 | נתיב | תפקיד |
 | --- | --- |
-| `auth/signup` | הרשמה |
+| `auth/code/send` `auth/code/verify` `auth/code/complete` | קוד לאימייל, כניסה, ופתיחת חשבון |
+| `checkout` `checkout/activate` `checkout/signature` | פתיחת קופה, הפעלה אחרי תשלום, וחתימה בקישור תשלום |
 | `reports` | שמירה וקריאה של דוחות |
 | `kindergartens` | מעונות מתוך דוחות קודמים |
 | `account/plan` `account/plan-change` `account/cancel` `account/resume` `account/delete` `account/brand` `account/marketing` `account/approve` `account/profile` | חשבון, מסלול, ביטול וחידוש, מחיקה, לוגו, דיוור, אישור התנאים ופרטים |
@@ -90,9 +92,9 @@ espgisrael/
 | קובץ | תפקיד |
 | --- | --- |
 | `Navbar.tsx` `Footer.tsx` `Logo.tsx` `Background.tsx` | מעטפת האתר |
-| `AuthForm.tsx` `ForgotPasswordForm.tsx` `ResetPasswordForm.tsx` | התחברות וסיסמה |
-| `Pricing.tsx` `PricingSection.tsx` `PayCheckout.tsx` `PaddleCheckoutButton.tsx` | מחירון וקופה |
-| `LegalCheckbox.tsx` `ApproveTerms.tsx` | אישור התנאים לפני תשלום ובחשבון קיים |
+| `JoinForm.tsx` `AuthForm.tsx` `ForgotPasswordForm.tsx` `ResetPasswordForm.tsx` | קוד לאימייל, התחברות וסיסמה |
+| `Pricing.tsx` `PricingSection.tsx` `CheckoutPanel.tsx` `PayCheckout.tsx` `ActivateSubscription.tsx` | מחירון, קופה והפעלה |
+| `LegalCheckbox.tsx` `ApproveTerms.tsx` | אישור התנאים בפתיחת חשבון, בקישור תשלום ובחשבון קיים |
 | `HiliDemo.tsx` `SampleReport.tsx` `Faq.tsx` | דוגמת הילי, דוח לדוגמה ושאלות נפוצות בדף הבית |
 | `HiliNotice.tsx` | הודעה לפני השימוש הראשון בהילי |
 | `HebrewValidation.tsx` | הודעות טפסים בעברית |
@@ -114,7 +116,7 @@ espgisrael/
 | `legal.ts` `legal-consent.ts` `checkout-approval.ts` | גרסאות התקנון, שמירת אישורים, והאישור שעובר עם התשלום |
 | `tiers.ts` | טקסט המסלולים והמחירים |
 | `plan-access.ts` `paid-access.ts` `require-app-access.ts` | מי רשאי להיכנס ומה פתוח בכל מסלול |
-| `session.ts` `after-login.ts` `password.ts` | התחברות וסיסמה |
+| `session.ts` `after-login.ts` `password.ts` `signup-code.ts` `account-session.ts` `plan-choice.ts` `own-request.ts` | התחברות, סיסמה, קוד אימות ובחירת מסלול |
 | `supabase/` | חיבור ל־Supabase בצד הלקוח, בשרת, ובניהול |
 | `report-form.ts` `report-doc.ts` `report-pdf.ts` `report-dates.ts` `share-report.ts` | שמירה, טופס, PDF ושיתוף |
 | `hili.ts` `hili-access.ts` `hili-reports.ts` `hili-bridge.ts` `hili-long.ts` `hili-recorder.ts` | הילי: ספק, תקרה, טיוטה, חיפוש דוחות שמורים, גשר לטופס, ובדיקת מסלול |
@@ -135,7 +137,7 @@ espgisrael/
 | `schema.sql` | טבלאות בסיס: פרופילים, דוחות, ארגונים |
 | `paddle.sql` | לקוחות ומנויים מ־Paddle |
 | `admin.sql` | ניהול, קופונים ויומן מחיקות |
-| `fixes-*.sql` | עדכונים לפי גרסה, כולל אישורי הרשמה ב־`fixes-1-11-0.sql`, ואישור לפני תשלום ותקרת הילי ב־`fixes-1-15-0.sql` |
+| `fixes-*.sql` | עדכונים לפי גרסה, כולל אישורי הרשמה ב־`fixes-1-11-0.sql`, ואישור לפני תשלום ותקרת הילי ב־`fixes-1-15-0.sql`. קוד אימות ותיקון מחיקת חשבון ב־`fixes-1-20-0.sql`, ספירת ניסיונות הקוד ב־`fixes-1-20-0-attempts.sql`, וסגירת פתיחת חשבון בלי קוד ב־`fixes-1-20-0-after-deploy.sql` |
 | `live-schema.sql` | צילום של המסד החי, לשחזור |
 
 את הקבצים מריצים ב־Supabase, ב־SQL Editor.

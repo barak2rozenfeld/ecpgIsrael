@@ -112,7 +112,7 @@ export function clearPrivateBrowserData() {
     const keys: string[] = [];
     for (let index = 0; index < sessionStorage.length; index += 1) {
       const key = sessionStorage.key(index);
-      if (key?.startsWith("hili-") || key === "dh-paid-email") keys.push(key);
+      if (key?.startsWith("hili-") || key === "dh-paid-email" || key === "dh-paid-txn") keys.push(key);
     }
     keys.forEach((key) => sessionStorage.removeItem(key));
   } catch {

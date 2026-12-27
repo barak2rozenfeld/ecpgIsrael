@@ -17,13 +17,14 @@ function resendClient() {
 }
 
 /**
- * Best-effort send. A failure here never blocks the action that triggered it
- * (signup, payment, ...), so callers should not await this for correctness.
+ * Returns false when the message was not sent. Nothing is thrown, so a mail
+ * problem never breaks an action, and a caller that depends on the message
+ * checks the result.
  */
 export async function sendEmail(options: { to: string; subject: string; html: string }) {
   if (!isEmailConfigured()) {
     console.warn("Email not sent (RESEND_API_KEY or EMAIL_FROM missing):", options.subject);
-    return;
+    return false;
   }
   try {
     const { error } = await resendClient().emails.send({
@@ -32,40 +33,29 @@ export async function sendEmail(options: { to: string; subject: string; html: st
       subject: options.subject,
       html: options.html,
     });
-    if (error) console.error("Email send failed:", error.message);
+    if (error) {
+      console.error("Email send failed:", error.message);
+      return false;
+    }
+    return true;
   } catch (error) {
     console.error("Email send failed:", (error as Error).message);
+    return false;
   }
 }
 
-/**
- * Sent right after signup, before the account can be used. The link proves
- * the signer controls this inbox; clicking it confirms the email and signs
- * the browser in at `/auth/confirm`.
- */
-export async function sendSignupConfirmationEmail(options: {
-  to: string;
-  fullName: string;
-  confirmUrl: string;
-}) {
-  const firstName = options.fullName.trim().split(/\s+/)[0] || "";
-  const greeting = firstName ? `שלום ${firstName},` : "שלום,";
-  await sendEmail({
+/** The code that proves control of the inbox, typed on the signup screen. */
+export async function sendSignupCodeEmail(options: { to: string; code: string }) {
+  return sendEmail({
     to: options.to,
-    subject: `אישור ההרשמה ל${site.name}`,
+    subject: `${options.code} הוא קוד האימות ל${site.name}`,
     html: `
       <div dir="rtl" style="font-family: Arial, Helvetica, sans-serif; font-size: 16px; color: #1e1b2e; line-height: 1.7;">
-        <p>${greeting}</p>
-        <p>נשאר שלב אחד לפני שהחשבון ב${site.name} נפתח: אישור כתובת האימייל הזו.</p>
-        <p>
-          <a href="${options.confirmUrl}" style="display: inline-block; background: #6d28d9; color: #ffffff; padding: 12px 24px; border-radius: 999px; text-decoration: none; font-weight: bold;">
-            אישור האימייל וכניסה לחשבון
-          </a>
-        </p>
-        <p>אם הכפתור לא נפתח, אפשר להעתיק את הקישור הזה לדפדפן:<br />
-          <a href="${options.confirmUrl}">${options.confirmUrl}</a>
-        </p>
-        <p>אפשר להתעלם מהמייל הזה, אם לא נשלחה בקשת הרשמה כזו.</p>
+        <p>שלום,</p>
+        <p>זה קוד האימות ל${site.name}:</p>
+        <p dir="ltr" style="font-size: 32px; font-weight: bold; letter-spacing: 8px; margin: 16px 0;">${options.code}</p>
+        <p>אפשר להקליד אותו בעמוד שבו ביקשת אותו. הוא תקף ל־15 דקות.</p>
+        <p>אפשר להתעלם מהמייל הזה, אם לא ביקשת קוד.</p>
         <p>בברכה,<br />${site.name}</p>
       </div>
     `,
@@ -77,11 +67,11 @@ export async function sendSignupSuccessEmail(options: { to: string; fullName: st
   const firstName = options.fullName.trim().split(/\s+/)[0] || "";
   await sendEmail({
     to: options.to,
-    subject: `ברוכים הבאים ל${site.name}`,
+    subject: `ברוכות וברוכים הבאים ל${site.name}`,
     html: `
       <div dir="rtl" style="font-family: Arial, Helvetica, sans-serif; font-size: 16px; color: #1e1b2e; line-height: 1.7;">
         <p>שלום ${firstName ? firstName : ""},</p>
-        <p>ההרשמה ל${site.name} הושלמה בהצלחה, והחשבון פתוח לשימוש.</p>
+        <p>החשבון ב${site.name} נפתח. כדי למלא דוח צריך מנוי פעיל או שיוך לארגון. אם התשלום כבר בוצע, אין צורך לשלם שוב.</p>
         <p>אפשר להתחבר בכל עת בכתובת
           <a href="https://ecpgisrael.space/login">ecpgisrael.space/login</a>.
         </p>
