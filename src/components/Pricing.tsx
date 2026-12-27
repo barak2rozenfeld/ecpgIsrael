@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import LegalCheckbox from "@/components/LegalCheckbox";
 import PaddleCheckoutButton from "@/components/PaddleCheckoutButton";
 import Reveal from "@/components/Reveal";
@@ -72,13 +72,40 @@ export default function Pricing({
 }) {
   const [approved, setApproved] = useState(false);
   const [approvalError, setApprovalError] = useState("");
+  const [pendingPriceId, setPendingPriceId] = useState<string | null>(null);
+  const [approvedPriceId, setApprovedPriceId] = useState<string | null>(null);
+  const [openRequest, setOpenRequest] = useState(0);
   const canBuy = signedInPlan === "none" && !billingUnknown;
 
-  function askForApproval() {
-    setApprovalError("כדי להמשיך לתשלום צריך לאשר את התנאים.");
-    const box = document.getElementById("pricing-legal");
-    box?.scrollIntoView({ block: "center" });
-    box?.focus({ preventScroll: true });
+  function askForApproval(priceId: string) {
+    setPendingPriceId(priceId);
+    setApprovalError("");
+  }
+
+  function closeApproval() {
+    setPendingPriceId(null);
+    setApprovalError("");
+  }
+
+  useEffect(() => {
+    if (!pendingPriceId) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") closeApproval();
+    }
+    window.addEventListener("keydown", onKey);
+    document.getElementById("pricing-legal")?.focus();
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pendingPriceId]);
+
+  function continueAfterApproval() {
+    if (!approved) {
+      setApprovalError("כדי להמשיך לתשלום צריך לאשר את התנאים.");
+      document.getElementById("pricing-legal")?.focus();
+      return;
+    }
+    setApprovedPriceId(pendingPriceId);
+    setOpenRequest((current) => current + 1);
+    setPendingPriceId(null);
   }
 
   return (
@@ -116,16 +143,9 @@ export default function Pricing({
                 </>
               )}
             </p>
-            <LegalCheckbox
-              id="pricing-legal"
-              checked={approved}
-              onChange={(checked) => {
-                setApproved(checked);
-                if (checked) setApprovalError("");
-              }}
-              error={approvalError}
-              withRefunds
-            />
+            <p className="text-right text-sm leading-6 text-slate-600">
+              תנאי השימוש, הפרטיות וההחזרים נמצאים בפוטר. אחרי בחירת מסלול, לפני התשלום, מופיע אישור קצר שלהם.
+            </p>
           </div>
         ) : null}
 
@@ -226,7 +246,8 @@ export default function Pricing({
                         customerEmail={customerEmail}
                         paddleCustomerId={paddleCustomerId}
                         approved={approved}
-                        onNeedApproval={askForApproval}
+                        onNeedApproval={() => askForApproval(priceId)}
+                        openRequest={approvedPriceId === priceId ? openRequest : 0}
                         className={`block rounded-full px-6 py-3.5 text-center text-base font-bold transition-transform hover:scale-[1.03] ${
                           t.highlighted
                             ? "bg-white text-violet-700 shadow-xl"
@@ -281,6 +302,51 @@ export default function Pricing({
           המחירים בשקלים. בישראל הקופה של Paddle מציגה מע״מ 0, כי Paddle לא גובה מע״מ ישראלי. חלון התשלום אינו זמין בעברית, ומוצג באנגלית או בשפת הדפדפן.
         </p>
       </section>
+      {pendingPriceId ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 p-4 sm:items-center">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pricing-legal-title"
+            className="w-full max-w-lg rounded-[2rem] border border-white/80 bg-white p-6 text-right shadow-2xl shadow-violet-900/20"
+          >
+            <h2 id="pricing-legal-title" className="text-xl font-extrabold text-slate-900">
+              אישור לפני התשלום
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-slate-700">
+              אחרי הבחירה נשאר רק לאשר את התנאים. המסמכים עצמם פתוחים בפוטר, ואפשר לקרוא אותם בחלון חדש.
+            </p>
+            <div className="mt-5">
+              <LegalCheckbox
+                id="pricing-legal"
+                checked={approved}
+                onChange={(checked) => {
+                  setApproved(checked);
+                  if (checked) setApprovalError("");
+                }}
+                error={approvalError}
+                withRefunds
+              />
+            </div>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row-reverse">
+              <button
+                type="button"
+                onClick={continueAfterApproval}
+                className="rounded-full gradient-bg px-6 py-3 text-center text-base font-bold text-white shadow-lg shadow-violet-500/30"
+              >
+                המשך לתשלום
+              </button>
+              <button
+                type="button"
+                onClick={closeApproval}
+                className="rounded-full border border-slate-200 px-6 py-3 text-center text-base font-bold text-slate-800"
+              >
+                חזרה למחירון
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }

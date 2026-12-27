@@ -15,6 +15,7 @@ export default function PaddleCheckoutButton({
   paddleCustomerId,
   approved,
   onNeedApproval,
+  openRequest = 0,
   className,
   children,
 }: {
@@ -24,6 +25,8 @@ export default function PaddleCheckoutButton({
   /** The terms were approved on this screen. The checkout stays closed without it. */
   approved: boolean;
   onNeedApproval: () => void;
+  /** Incremented after the buyer approves, so this button can open checkout. */
+  openRequest?: number;
   className: string;
   children: ReactNode;
 }) {
@@ -34,6 +37,13 @@ export default function PaddleCheckoutButton({
     // Loaded ahead of time. A failure is shown only when the button is used.
     if (isPaddleConfigured) loadPaddle(paddleCustomerId).catch(() => {});
   }, [paddleCustomerId]);
+
+  useEffect(() => {
+    if (!openRequest || !approved) return;
+    void openCheckout();
+    // Open only when the parent asks, after the terms step.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openRequest]);
 
   async function openCheckout() {
     setError("");
