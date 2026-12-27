@@ -47,6 +47,7 @@ export default function AuthForm({
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [unconfirmed, setUnconfirmed] = useState(false);
+  const [accountExists, setAccountExists] = useState(false);
 
   const isSignup = mode === "signup";
   const nameId = `${formId}-name`;
@@ -72,6 +73,7 @@ export default function AuthForm({
     e.preventDefault();
     setError("");
     setInfo("");
+    setAccountExists(false);
 
     if (!isSupabaseConfigured) {
       setError("ההרשמה עדיין לא הופעלה. נפתח אותה בקרוב.");
@@ -113,16 +115,33 @@ export default function AuthForm({
         });
         const data = (await response.json()) as {
           ok?: boolean;
+          code?: "created" | "needs-payment" | "account-exists" | "blocked" | "error";
           error?: string;
-          message?: string;
+          redirect?: string;
         };
+
+        if (data.code === "needs-payment") {
+          router.push(`${data.redirect || "/prices"}?from=signup`);
+          return;
+        }
+        if (data.code === "account-exists") {
+          setAccountExists(true);
+          setError(data.error || "כבר יש חשבון עם האימייל הזה.");
+          return;
+        }
         if (!response.ok || !data.ok) {
           throw new Error(data.error || "signup failed");
         }
-        setInfo(
-          data.message ||
-            "נשלח מייל אימות לכתובת האימייל. יש לאשר את המייל כדי להשלים את ההרשמה."
-        );
+
+        // The account is already confirmed, so signing in now goes straight in.
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+        if (signInError) throw signInError;
+        const next = new URLSearchParams(window.location.search).get("next");
+        router.push(safeNextPath(next));
+        router.refresh();
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
@@ -364,6 +383,17 @@ export default function AuthForm({
               {error}
             </p>
           )}
+          {accountExists ? (
+            <p className="rounded-xl bg-violet-50 px-4 py-2.5 text-sm font-semibold text-violet-950">
+              <Link href="/login" className="underline-offset-2 hover:underline">
+                מעבר להתחברות
+              </Link>
+              {" · "}
+              <Link href="/forgot-password" className="underline-offset-2 hover:underline">
+                שכחתי סיסמה
+              </Link>
+            </p>
+          ) : null}
           {info && (
             <p id={infoId} role="status" className="rounded-xl bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800">
               {info}

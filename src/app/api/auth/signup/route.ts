@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { deletedAccountBlocksSignup } from "@/lib/account-delete";
+import { sendSignupSuccessEmail } from "@/lib/email";
 import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal";
 import { emailCanSignUp, normalizeEmail } from "@/lib/paid-access";
 import { passwordIssue } from "@/lib/password";
@@ -7,25 +8,31 @@ import { normalizeFullName, normalizePhone } from "@/lib/phone";
 import { clientIp, withinRateLimit } from "@/lib/rate-limit";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { createClient } from "@/lib/supabase/server";
 
 /**
- * The same answer for every address, so the form never tells whether an email
- * paid, was invited, or already has an account.
+ * Every branch here tells the truth: whether this email already paid (or was
+ * invited), whether it already has an account, or whether the account was
+ * just created. The signup form decides what to show from `code`.
  */
-const SIGNUP_ANSWER =
-  "אם יש תשלום או הזמנה לכתובת הזו, ואין עדיין חשבון, נשלח אליה מייל אימות. מי ששילמו עכשיו יכולים לחכות כמה דקות ולנסות שוב עם אותו אימייל. מי שכבר יש להם חשבון יכולים להתחבר, או לבחור סיסמה חדשה דרך שכחתי סיסמה.";
+type SignupCode = "created" | "needs-payment" | "account-exists" | "blocked" | "error";
 
-function answer() {
-  return NextResponse.json({ ok: true, message: SIGNUP_ANSWER });
+function respond(
+  code: SignupCode,
+  options: { ok: boolean; error?: string; redirect?: string; status?: number }
+) {
+  return NextResponse.json(
+    { ok: options.ok, code, error: options.error, redirect: options.redirect },
+    { status: options.status ?? (options.ok ? 200 : 400) }
+  );
 }
 
 export async function POST(request: Request) {
   if (!isSupabaseConfigured || !isAdminConfigured()) {
-    return NextResponse.json(
-      { ok: false, error: "ההרשמה עדיין לא הופעלה. נפתח אותה בקרוב." },
-      { status: 503 }
-    );
+    return respond("error", {
+      ok: false,
+      error: "ההרשמה עדיין לא הופעלה. נפתח אותה בקרוב.",
+      status: 503,
+    });
   }
 
   const body = (await request.json().catch(() => null)) as {
@@ -45,36 +52,30 @@ export async function POST(request: Request) {
   const marketingOptIn = body?.marketingOptIn === true;
 
   if (!email || !password) {
-    return NextResponse.json(
-      { ok: false, error: "נא למלא אימייל וסיסמה" },
-      { status: 400 }
-    );
+    return respond("error", { ok: false, error: "נא למלא אימייל וסיסמה" });
   }
 
   if (!nameResult.ok) {
-    return NextResponse.json({ ok: false, error: nameResult.error }, { status: 400 });
+    return respond("error", { ok: false, error: nameResult.error });
   }
 
   if (!phoneResult.ok) {
-    return NextResponse.json({ ok: false, error: phoneResult.error }, { status: 400 });
+    return respond("error", { ok: false, error: phoneResult.error });
   }
 
   const fullName = nameResult.name;
   const phone = phoneResult.phone;
 
   if (!acceptedLegal) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: "כדי להירשם צריך לאשר את תנאי השימוש ואת מדיניות הפרטיות.",
-      },
-      { status: 400 }
-    );
+    return respond("error", {
+      ok: false,
+      error: "כדי להירשם צריך לאשר את תנאי השימוש ואת מדיניות הפרטיות.",
+    });
   }
 
   const passwordError = passwordIssue(password);
   if (passwordError) {
-    return NextResponse.json({ ok: false, error: passwordError }, { status: 400 });
+    return respond("error", { ok: false, error: passwordError });
   }
 
   const allowed =
@@ -91,53 +92,65 @@ export async function POST(request: Request) {
       max: 5,
     }));
   if (!allowed) {
-    return NextResponse.json(
-      { ok: false, error: "היו יותר מדי ניסיונות הרשמה. אפשר לנסות שוב בעוד שעה." },
-      { status: 429 }
-    );
+    return respond("error", {
+      ok: false,
+      error: "היו יותר מדי ניסיונות הרשמה. אפשר לנסות שוב בעוד שעה.",
+      status: 429,
+    });
   }
 
-  if ((await deletedAccountBlocksSignup(email)) || !(await emailCanSignUp(email))) {
-    return answer();
+  if (await deletedAccountBlocksSignup(email)) {
+    return respond("blocked", {
+      ok: false,
+      error:
+        "אי אפשר להירשם כרגע עם האימייל הזה. אפשר לפנות אלינו דרך פרטי הקשר באתר.",
+    });
   }
 
-  const origin = new URL(request.url).origin;
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({
+  // Signup stays gated on payment or a pending org invite. This is the only
+  // check that decides whether an account gets created at all.
+  if (!(await emailCanSignUp(email))) {
+    return respond("needs-payment", {
+      ok: false,
+      redirect: "/prices",
+      error:
+        "לא נמצא תשלום או הזמנה לארגון עבור האימייל הזה. אפשר לבחור מסלול במחירון ולשלם, ואז לחזור ולהירשם עם אותו אימייל.",
+    });
+  }
+
+  const admin = createAdminClient();
+  const { data, error } = await admin.auth.admin.createUser({
     email,
     password,
-    options: {
-      emailRedirectTo: `${origin}/auth/callback`,
-      // The database records the approval from these fields, together with the account.
-      data: {
-        full_name: fullName,
-        phone,
-        accepted_legal: true,
-        marketing_opt_in: marketingOptIn,
-        terms_version: TERMS_VERSION,
-        privacy_version: PRIVACY_VERSION,
-      },
+    email_confirm: true, // Paid access was already proven above, so no verification link is needed.
+    user_metadata: {
+      full_name: fullName,
+      phone,
+      accepted_legal: true,
+      marketing_opt_in: marketingOptIn,
+      terms_version: TERMS_VERSION,
+      privacy_version: PRIVACY_VERSION,
     },
   });
 
   if (error) {
-    const detail = error.message.toLowerCase();
-    if (
-      detail.includes("signup_not_allowed") ||
-      detail.includes("database error saving new user")
-    ) {
-      return answer();
+    if (error.code === "email_exists" || error.message.toLowerCase().includes("already been registered")) {
+      return respond("account-exists", {
+        ok: false,
+        error:
+          "כבר יש חשבון עם האימייל הזה. אפשר להתחבר, או לבחור סיסמה חדשה דרך שכחתי סיסמה.",
+      });
     }
-    return NextResponse.json(
-      { ok: false, error: "ההרשמה לא הצליחה כרגע. אפשר לנסות שוב בעוד רגע." },
-      { status: 400 }
-    );
+    console.error("Signup failed:", error.message);
+    return respond("error", {
+      ok: false,
+      error: "ההרשמה לא הצליחה כרגע. אפשר לנסות שוב בעוד רגע.",
+    });
   }
 
-  // Supabase hides an existing account behind a user with no identities.
   const userId = data.user?.id;
-  if (userId && (data.user?.identities ?? []).length > 0) {
-    const { error: profileError } = await createAdminClient()
+  if (userId) {
+    const { error: profileError } = await admin
       .from("profiles")
       .update({ full_name: fullName, phone: phone || null })
       .eq("id", userId);
@@ -146,5 +159,10 @@ export async function POST(request: Request) {
     }
   }
 
-  return answer();
+  // Best-effort only: a mail problem never fails the signup itself.
+  void sendSignupSuccessEmail({ to: email, fullName }).catch((sendError) => {
+    console.error("Signup success email failed:", (sendError as Error).message);
+  });
+
+  return respond("created", { ok: true });
 }
