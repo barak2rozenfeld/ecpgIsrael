@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 
 const inputCls =
   "w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 outline-none focus:border-violet-700 focus:ring-4 focus:ring-violet-200";
@@ -25,23 +24,30 @@ export default function ResendConfirmation({ email }: { email: string }) {
     setError("");
     setMessage("");
     try {
-      const supabase = createClient();
-      const { error: resendError } = await supabase.auth.resend({
-        type: "signup",
-        email: address,
-        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      const response = await fetch("/api/auth/resend-confirmation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: address }),
       });
-      if (resendError) throw resendError;
+      const data = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+      } | null;
+      if (!response.ok || !data?.ok) {
+        setError(
+          response.status === 429
+            ? "היו יותר מדי ניסיונות. אפשר לנסות שוב בעוד שעה."
+            : data?.error || "לא הצלחנו לשלוח את המייל כרגע. אפשר לנסות שוב."
+        );
+        return;
+      }
       setMessage(
-        "אם החשבון עוד לא אושר, יישלח אליו מייל אישור חדש. יש לפתוח את הקישור החדש באותו דפדפן."
+        data.message ||
+          "אם האימייל הזה ממתין לאישור, יישלח אליו מייל חדש עם קישור. יש לפתוח את הקישור באותו דפדפן שבו נרשמת."
       );
-    } catch (err) {
-      const detail = ((err as Error).message || "").toLowerCase();
-      setError(
-        detail.includes("rate") || detail.includes("seconds")
-          ? "אפשר לשלוח מייל אישור פעם אחת בדקה. נא לנסות שוב בעוד רגע."
-          : "לא הצלחנו לשלוח את המייל כרגע. אפשר לנסות שוב."
-      );
+    } catch {
+      setError("לא הצלחנו לשלוח את המייל כרגע. אפשר לנסות שוב.");
     } finally {
       setBusy(false);
     }

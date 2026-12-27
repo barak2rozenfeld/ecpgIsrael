@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { deletedAccountBlocksSignup } from "@/lib/account-delete";
-import { sendSignupSuccessEmail } from "@/lib/email";
+import { isEmailConfigured, sendSignupConfirmationEmail } from "@/lib/email";
 import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal";
 import { saveLegalSignature } from "@/lib/legal-consent";
 import { emailCanSignUp, normalizeEmail } from "@/lib/paid-access";
@@ -16,14 +16,14 @@ import { extractSignaturePng } from "@/lib/validate";
  * invited), whether it already has an account, or whether the account was
  * just created. The signup form decides what to show from `code`.
  */
-type SignupCode = "created" | "needs-payment" | "account-exists" | "blocked" | "error";
+type SignupCode = "check-email" | "needs-payment" | "account-exists" | "blocked" | "error";
 
 function respond(
   code: SignupCode,
-  options: { ok: boolean; error?: string; redirect?: string; status?: number }
+  options: { ok: boolean; error?: string; redirect?: string; status?: number; email?: string }
 ) {
   return NextResponse.json(
-    { ok: options.ok, code, error: options.error, redirect: options.redirect },
+    { ok: options.ok, code, error: options.error, redirect: options.redirect, email: options.email },
     { status: options.status ?? (options.ok ? 200 : 400) }
   );
 }
@@ -126,18 +126,36 @@ export async function POST(request: Request) {
     });
   }
 
+  if (!isEmailConfigured()) {
+    // Without a mail provider, no one could ever click the confirmation
+    // link, so the account would be created but permanently unreachable.
+    console.error("Signup blocked: RESEND_API_KEY or EMAIL_FROM is not set.");
+    return respond("error", {
+      ok: false,
+      error: "ההרשמה עדיין לא הופעלה. נפתח אותה בקרוב.",
+      status: 503,
+    });
+  }
+
   const admin = createAdminClient();
-  const { data, error } = await admin.auth.admin.createUser({
+  const origin = new URL(request.url).origin;
+
+  // generateLink creates the account (still unconfirmed) and returns a link
+  // instead of sending one, so the confirmation email keeps the site's own
+  // Hebrew wording and goes out through the site's own mail provider.
+  const { data, error } = await admin.auth.admin.generateLink({
+    type: "signup",
     email,
     password,
-    email_confirm: true, // Paid access was already proven above, so no verification link is needed.
-    user_metadata: {
-      full_name: fullName,
-      phone,
-      accepted_legal: true,
-      marketing_opt_in: marketingOptIn,
-      terms_version: TERMS_VERSION,
-      privacy_version: PRIVACY_VERSION,
+    options: {
+      data: {
+        full_name: fullName,
+        phone,
+        accepted_legal: true,
+        marketing_opt_in: marketingOptIn,
+        terms_version: TERMS_VERSION,
+        privacy_version: PRIVACY_VERSION,
+      },
     },
   });
 
@@ -185,10 +203,27 @@ export async function POST(request: Request) {
     }
   }
 
-  // Best-effort only: a mail problem never fails the signup itself.
-  void sendSignupSuccessEmail({ to: email, fullName }).catch((sendError) => {
-    console.error("Signup success email failed:", (sendError as Error).message);
-  });
+  const confirmUrl = new URL("/auth/confirm", origin);
+  confirmUrl.searchParams.set("token_hash", data.properties.hashed_token);
+  confirmUrl.searchParams.set("type", "signup");
+  confirmUrl.searchParams.set("next", "/home");
 
-  return respond("created", { ok: true });
+  try {
+    await sendSignupConfirmationEmail({
+      to: email,
+      fullName,
+      confirmUrl: confirmUrl.toString(),
+    });
+  } catch (sendError) {
+    // The account exists but is unconfirmed and unreachable without this
+    // mail, so a send failure must be reported, not swallowed like the old
+    // best-effort welcome email was.
+    console.error("Signup confirmation email failed:", (sendError as Error).message);
+    return respond("error", {
+      ok: false,
+      error: "החשבון נפתח, אבל שליחת מייל האישור נכשלה כרגע. אפשר לנסות שוב בעוד רגע.",
+    });
+  }
+
+  return respond("check-email", { ok: true, email });
 }

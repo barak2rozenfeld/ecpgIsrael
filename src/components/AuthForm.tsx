@@ -55,6 +55,8 @@ export default function AuthForm({
   const [info, setInfo] = useState("");
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [accountExists, setAccountExists] = useState(false);
+  /** Signup created the account; it still needs the emailed link clicked. */
+  const [confirmEmail, setConfirmEmail] = useState("");
 
   const isSignup = mode === "signup";
   const nameId = `${formId}-name`;
@@ -143,9 +145,10 @@ export default function AuthForm({
         });
         const data = (await response.json()) as {
           ok?: boolean;
-          code?: "created" | "needs-payment" | "account-exists" | "blocked" | "error";
+          code?: "check-email" | "needs-payment" | "account-exists" | "blocked" | "error";
           error?: string;
           redirect?: string;
+          email?: string;
         };
 
         if (data.code === "needs-payment") {
@@ -161,15 +164,9 @@ export default function AuthForm({
           throw new Error(data.error || "signup failed");
         }
 
-        // The account is already confirmed, so signing in now goes straight in.
-        const { error: signInError } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-        });
-        if (signInError) throw signInError;
-        const next = new URLSearchParams(window.location.search).get("next");
-        router.push(safeNextPath(next));
-        router.refresh();
+        // The account exists but is unconfirmed until the email link is
+        // clicked, so there is nothing to sign into yet.
+        setConfirmEmail(data.email || email.trim());
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
@@ -189,6 +186,27 @@ export default function AuthForm({
     } finally {
       setBusy(false);
     }
+  }
+
+  if (confirmEmail) {
+    return (
+      <div className="mx-auto flex max-w-md flex-col items-center px-5 py-14">
+        <div className="w-full rounded-[2rem] border border-white/80 bg-white/85 p-8 text-center shadow-2xl shadow-violet-900/10 backdrop-blur">
+          <h1 className="text-2xl font-extrabold text-slate-900">נשאר רק לאשר את האימייל</h1>
+          <p className="mt-3 leading-7 text-slate-700">
+            שלחנו מייל אישור לכתובת{" "}
+            <span dir="ltr" className="font-semibold text-slate-900">
+              {confirmEmail}
+            </span>
+            . אחרי לחיצה על הקישור שבמייל ייפתח חשבון מחובר.
+          </p>
+          <p className="mt-3 text-sm text-slate-600">המייל לא הגיע תוך כמה דקות? כדאי לבדוק גם בתיקיית הספאם.</p>
+          <div className="mt-5">
+            <ResendConfirmation email={confirmEmail} />
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (

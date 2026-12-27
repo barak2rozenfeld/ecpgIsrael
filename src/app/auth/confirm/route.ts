@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/auth-js";
 import { AFTER_LOGIN_PATH, safeNextPath } from "@/lib/after-login";
+import { sendSignupSuccessEmail } from "@/lib/email";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 const TYPES = new Set<EmailOtpType>([
@@ -25,11 +26,26 @@ export async function GET(request: NextRequest) {
   if (tokenHash && type && TYPES.has(type) && isSupabaseConfigured) {
     const { createClient } = await import("@/lib/supabase/server");
     const supabase = await createClient();
-    const { error } = await supabase.auth.verifyOtp({
+    const { data, error } = await supabase.auth.verifyOtp({
       type,
       token_hash: tokenHash,
     });
-    if (!error) return NextResponse.redirect(new URL(next, origin));
+    if (!error) {
+      // The account just went from unconfirmed to usable. Best-effort only:
+      // a mail problem here must never block the redirect that follows.
+      if (type === "signup" && data.user) {
+        const fullName =
+          typeof data.user.user_metadata?.full_name === "string"
+            ? data.user.user_metadata.full_name
+            : "";
+        void sendSignupSuccessEmail({ to: data.user.email ?? "", fullName }).catch(
+          (sendError) => {
+            console.error("Signup success email failed:", (sendError as Error).message);
+          }
+        );
+      }
+      return NextResponse.redirect(new URL(next, origin));
+    }
   }
 
   const login = new URL("/login", origin);
