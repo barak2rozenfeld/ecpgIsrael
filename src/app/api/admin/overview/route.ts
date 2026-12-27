@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { adminEmails, getAdminUser } from "@/lib/admin";
+import { billingTotals, summarizeAccountBilling } from "@/lib/admin-billing";
 import { resolveCrmKind } from "@/lib/crm";
 import {
   couponFromPaddleDiscount,
@@ -9,26 +10,18 @@ import { latestConsentsByUserIds } from "@/lib/legal-consent";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { unsubscribePath } from "@/lib/unsubscribe";
+import { subscriptionGrantsPaidAccess, type MirroredSubscription } from "@/lib/paddle-access";
 
-const BASIC_PRICE_IDS = new Set([
-  "pri_01mafmrqrje4dhx9kxegaf3tg4",
-  "pri_01maftwc86d5avy27xdtt8bptv",
-]);
-const GUIDE_PRICE_IDS = new Set([
-  "pri_01mafmrr0qxc6rw4385rta9pac",
-  "pri_01maftwcr6dta4t4whsy6ajtr1",
-  "pri_01mammnyqrbh2j5mtv6vafzdev",
-  "pri_01mammp5gje3qytx87626mdhjj",
-]);
-
-function planLabel(email: string, priceId: string | null, status: string | null) {
-  if (adminEmails().includes(email.trim().toLowerCase())) return "ניהול";
-  if (status !== "active" && status !== "trialing" && status !== "past_due") {
-    return "אין מנוי";
-  }
-  if (priceId && GUIDE_PRICE_IDS.has(priceId)) return "מקצועי";
-  if (priceId && BASIC_PRICE_IDS.has(priceId)) return "בסיסי";
-  return "מנוי פעיל";
+function planLabel(
+  isAdmin: boolean,
+  inActiveOrg: boolean,
+  paidPlan: "basic" | "guide" | null
+) {
+  if (isAdmin) return "ניהול";
+  if (inActiveOrg) return "ארגוני";
+  if (paidPlan === "guide") return "מקצועי";
+  if (paidPlan === "basic") return "בסיסי";
+  return "אין מנוי";
 }
 
 function daysAgo(days: number) {
@@ -68,23 +61,29 @@ export async function GET() {
   const profilesWithPhone = await fetchAll((from, to) =>
     admin
       .from("profiles")
-      .select("id, full_name, phone, tier, org_id, created_at")
+      .select("id, full_name, phone, tier, org_id, paddle_customer_id, created_at")
       .order("id")
       .range(from, to)
   );
-  const profiles = profilesWithPhone.error
-    ? (
-        await fetchAll((from, to) =>
-          admin
-            .from("profiles")
-            .select("id, full_name, tier, org_id, created_at")
-            .order("id")
-            .range(from, to)
-        )
-      ).data
-    : profilesWithPhone.data;
+  const profilesResult = profilesWithPhone.error
+    ? await fetchAll((from, to) =>
+        admin
+          .from("profiles")
+          .select("id, full_name, tier, org_id, paddle_customer_id, created_at")
+          .order("id")
+          .range(from, to)
+      )
+    : profilesWithPhone;
+  const profiles = profilesResult.data;
 
   const profileById = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
+
+  const { data: orgs, error: orgsError } = await fetchAll((from, to) =>
+    admin.from("orgs").select("id, active").order("id").range(from, to)
+  );
+  const closedOrgIds = new Set(
+    (orgs ?? []).filter((org) => org.active === false).map((org) => org.id as string)
+  );
 
   const { data: crmRows, error: crmError } = await fetchAll((from, to) =>
     admin.from("crm_contacts").select("user_id, kind, note").order("user_id").range(from, to)
@@ -105,33 +104,38 @@ export async function GET() {
     console.error("Legal consent lookup failed:", consentError);
   }
 
-  const { data: customers } = await fetchAll((from, to) =>
+  const { data: customers, error: customersError } = await fetchAll((from, to) =>
     admin.from("customers").select("customer_id, email").order("customer_id").range(from, to)
   );
-  const { data: subscriptions } = await fetchAll((from, to) =>
+  const { data: subscriptions, error: subscriptionsError } = await fetchAll((from, to) =>
     admin
       .from("subscriptions")
-      .select("customer_id, status, price_id, updated_at")
+      .select(
+        "subscription_id, customer_id, status, price_id, product_id, scheduled_change_action, scheduled_change_at, updated_at"
+      )
       .order("updated_at", { ascending: false })
+      .order("subscription_id")
       .range(from, to)
   );
+  // A failed read must show as "not available", never as zero subscribers.
+  const billingReady =
+    !customersError && !subscriptionsError && !profilesResult.error && !orgsError;
 
-  const customerByEmail = new Map(
-    (customers ?? []).map((customer) => [
-      String(customer.email ?? "").trim().toLowerCase(),
-      customer.customer_id as string,
-    ])
-  );
-  const subscriptionByCustomer = new Map<string, { status: string; price_id: string }>();
-  for (const subscription of subscriptions ?? []) {
-    const customerId = subscription.customer_id as string;
-    if (!subscriptionByCustomer.has(customerId)) {
-      subscriptionByCustomer.set(customerId, {
-        status: subscription.status as string,
-        price_id: subscription.price_id as string,
-      });
-    }
+  const knownCustomerIds = new Set<string>();
+  const customerIdsByEmail = new Map<string, string[]>();
+  for (const customer of customers ?? []) {
+    const customerId = customer.customer_id as string;
+    const email = String(customer.email ?? "").trim().toLowerCase();
+    knownCustomerIds.add(customerId);
+    customerIdsByEmail.set(email, [...(customerIdsByEmail.get(email) ?? []), customerId]);
   }
+  const subscriptionsByCustomer = new Map<string, MirroredSubscription[]>();
+  for (const subscription of (subscriptions ?? []) as MirroredSubscription[]) {
+    const list = subscriptionsByCustomer.get(subscription.customer_id) ?? [];
+    list.push(subscription);
+    subscriptionsByCustomer.set(subscription.customer_id, list);
+  }
+  const matchedCustomerIds = new Set<string>();
 
   const { data: events, error: eventsError } = await fetchAll((from, to) =>
     admin
@@ -157,14 +161,26 @@ export async function GET() {
   const mappedUsers = users
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .map((user) => {
-      const customerId = customerByEmail.get(user.email.trim().toLowerCase());
-      const subscription = customerId
-        ? subscriptionByCustomer.get(customerId)
-        : undefined;
+      const email = user.email.trim().toLowerCase();
       const consent = consentByUser.get(user.id);
       const profile = profileById.get(user.id);
       const crm = crmByUser.get(user.id);
       const crmKind = resolveCrmKind(user.email, crm?.kind ?? "auto");
+
+      const customerIds = new Set(customerIdsByEmail.get(email) ?? []);
+      const linked = profile?.paddle_customer_id as string | null | undefined;
+      if (linked && knownCustomerIds.has(linked)) customerIds.add(linked);
+      for (const customerId of customerIds) matchedCustomerIds.add(customerId);
+
+      const isAdmin = adminEmails().includes(email);
+      const orgId = profile?.org_id as string | null | undefined;
+      const inActiveOrg = Boolean(orgId) && !closedOrgIds.has(orgId as string);
+      const billing = summarizeAccountBilling({
+        isAdmin,
+        inActiveOrg,
+        subscriptions: [...customerIds].flatMap((id) => subscriptionsByCustomer.get(id) ?? []),
+      });
+
       return {
         ...user,
         full_name: profile?.full_name ?? "",
@@ -172,13 +188,8 @@ export async function GET() {
         crm_kind: crmKind,
         crm_kind_override: crm?.kind ?? "auto",
         crm_note: crm?.note ?? "",
-        tier: profile?.org_id
-          ? "ארגוני"
-          : planLabel(
-              user.email,
-              subscription?.price_id ?? null,
-              subscription?.status ?? null
-            ),
+        tier: planLabel(isAdmin, inActiveOrg, billing.paid_plan),
+        ...billing,
         terms_accepted: consent?.terms_accepted ?? false,
         marketing_opt_in: consent?.marketing_opt_in ?? false,
         consent_at: consent?.accepted_at ?? null,
@@ -186,9 +197,24 @@ export async function GET() {
       };
     });
 
+  const paidWithoutAccount = new Set(
+    (customers ?? [])
+      .filter(
+        (customer) =>
+          !matchedCustomerIds.has(customer.customer_id as string) &&
+          (subscriptionsByCustomer.get(customer.customer_id as string) ?? []).some(
+            subscriptionGrantsPaidAccess
+          )
+      )
+      .map((customer) => String(customer.email ?? "").trim().toLowerCase())
+  ).size;
+
   return NextResponse.json({
     schemaReady,
     crmReady,
+    billing: billingReady
+      ? { ...billingTotals(mappedUsers), paidWithoutAccount }
+      : null,
     stats: {
       totalUsers: users.length,
       signedUpLastMonth,

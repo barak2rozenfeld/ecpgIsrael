@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import AdminPagination, { usePagination } from "@/components/AdminPagination";
 
 type OrgRow = {
   id: string;
@@ -21,6 +22,7 @@ export default function AdminOrgPanel() {
   const [seatLimit, setSeatLimit] = useState("5");
   const [inviteNote, setInviteNote] = useState("");
   const [mailto, setMailto] = useState("");
+  const { pageItems, ...pagination } = usePagination(orgs);
 
   async function load() {
     const res = await fetch("/api/admin/orgs");
@@ -151,21 +153,28 @@ export default function AdminOrgPanel() {
           יצירת ארגון
         </button>
       </form>
-      <div className="mt-6 overflow-x-auto">
+      <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200">
         <table className="min-w-full text-right text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 text-slate-600">
-              <th className="px-3 py-2">שם</th>
-              <th className="px-3 py-2">אימייל</th>
-              <th className="px-3 py-2">מקומות</th>
-              <th className="px-3 py-2">גישה</th>
+          <thead className="bg-slate-50 text-slate-700">
+            <tr>
+              <th scope="col" className="px-3 py-3">שם</th>
+              <th scope="col" className="px-3 py-3">אימייל</th>
+              <th scope="col" className="px-3 py-3">מקומות</th>
+              <th scope="col" className="px-3 py-3">גישה</th>
             </tr>
           </thead>
           <tbody>
-            {orgs.map((org) => (
-              <tr key={org.id} className="border-b border-slate-100">
-                <td className="px-3 py-3">{org.name}</td>
-                <td className="px-3 py-3" dir="ltr">{org.contactEmail || "אין"}</td>
+            {orgs.length === 0 ? (
+              <tr>
+                <td className="px-3 py-6 text-center text-slate-600" colSpan={4}>
+                  אין ארגונים עדיין.
+                </td>
+              </tr>
+            ) : null}
+            {pageItems.map((org) => (
+              <tr key={org.id} className="border-t border-slate-100 hover:bg-slate-50">
+                <td className="px-3 py-3 font-bold">{org.name}</td>
+                <td className="px-3 py-3 text-right" dir="ltr">{org.contactEmail || "אין"}</td>
                 <td className="px-3 py-3">
                   {org.seatsUsed} מתוך {org.seatLimit}
                 </td>
@@ -202,6 +211,7 @@ export default function AdminOrgPanel() {
           </tbody>
         </table>
       </div>
+      <AdminPagination label="דפדוף ברשימת הארגונים" {...pagination} />
     </section>
   );
 }
