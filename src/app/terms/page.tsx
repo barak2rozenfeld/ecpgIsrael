@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import CancellationRule from "@/components/CancellationRule";
 import Background from "@/components/Background";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -70,6 +71,7 @@ export default function TermsPage() {
               ארגוני השימוש בהילי מוגבל בכל חודש לעד 40 דוחות, 320 דקות הקלטה ו־1,200 הודעות לכל
               חשבון. יש גם תקרה חודשית כללית לכל האתר. מעבר לתקרה אפשר להמשיך למלא בטופס הידני.
             </p>
+            <CancellationRule />
             <p>
               תהליך ההזמנה מתבצע באמצעות המשווק המקוון
               Paddle.com. Paddle.com הוא ה־Merchant of Record לכל ההזמנות,

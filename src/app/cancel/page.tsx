@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Background from "@/components/Background";
+import CancellationRule from "@/components/CancellationRule";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { site, whatsappLink } from "@/lib/site";
@@ -35,6 +36,7 @@ export default function CancelPage() {
         <article className="rounded-[2rem] border border-white/80 bg-white/85 p-8 shadow-xl shadow-violet-900/5 backdrop-blur sm:p-10">
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">ביטול עסקה</h1>
           <div className="mt-6 space-y-5 text-[15px] leading-7 text-slate-700">
+            <CancellationRule />
             <p>אפשר לבטל את המנוי בכל עת, בלי לתת סיבה, באחת מהדרכים האלה:</p>
             <ul className="list-disc space-y-3 pe-0 ps-5">
               <li>
@@ -42,8 +44,7 @@ export default function CancelPage() {
                 <Link href="/home" className={link}>
                   אזור שלי
                 </Link>{" "}
-                ובוחרים בביטול המנוי. לא יהיה חיוב נוסף, והגישה נשארת עד סוף התקופה ששולמה.
-                אם יש תשלום באיחור על התקופה הנוכחית, Paddle עשוי להמשיך לנסות לגבות אותו עד סוף התקופה.
+                ובוחרים בביטול המנוי. אם יש תשלום באיחור על התקופה הנוכחית, Paddle עשוי להמשיך לנסות לגבות אותו עד סוף התקופה.
               </li>
               <li>
                 <strong>במייל:</strong>{" "}

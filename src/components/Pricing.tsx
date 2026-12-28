@@ -236,7 +236,8 @@ export default function Pricing({
         </div>
 
         <p className="mx-auto mt-8 max-w-3xl text-center text-sm leading-6 text-slate-700">
-          המנוי מתחדש ומחויב אוטומטית בכל חודש, עד לביטול. אפשר לבטל בכל עת מהאזור שלי או בעמוד{" "}
+          המנוי מתחדש ומחויב אוטומטית בכל חודש, עד לביטול. ביטול המנוי חל מהחיוב הבא. אפשר
+          לבטל בכל עת מהאזור שלי או בעמוד{" "}
           <Link href="/cancel" className="font-semibold text-violet-800 underline underline-offset-2">
             ביטול עסקה
           </Link>

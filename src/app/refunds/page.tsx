@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Background from "@/components/Background";
+import CancellationRule from "@/components/CancellationRule";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { site } from "@/lib/site";
@@ -41,9 +42,14 @@ export default function RefundsPage() {
               <Link href="/cancel" className="font-semibold text-violet-800 underline underline-offset-2">
                 ביטול עסקה
               </Link>
-              . בביטול מהאזור שלי לא יתבצע חיוב נוסף, והגישה למסלול תסתיים בתום
-              התקופה ששולמה. ביטול בהודעה נכנס לתוקף בתוך 3 ימי עסקים לכל היותר,
-              ולא יתבצע חיוב אחרי מועד זה. אם יש תשלום באיחור על התקופה הנוכחית, Paddle עשוי להמשיך לנסות לגבות אותו עד סוף התקופה.
+              .
+            </p>
+            <CancellationRule />
+            <p>
+              זה לא גורע מזכות הביטול לפי חוק הגנת הצרכן, כמפורט בהמשך. ביטול בהודעה
+              נכנס לתוקף בתוך 3 ימי עסקים לכל היותר, ולא יתבצע חיוב אחרי מועד זה. אם יש
+              תשלום באיחור על התקופה הנוכחית, Paddle עשוי להמשיך לנסות לגבות אותו עד סוף
+              התקופה.
             </p>
             <p>
               מחיקת החשבון מבטלת מנוי פעיל מיד, והדוחות השמורים נמחקים. אין החזר
