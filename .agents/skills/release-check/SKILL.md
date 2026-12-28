@@ -1,6 +1,6 @@
 ---
 name: release-check
-description: Runs the pre-publish checks for this site, then requires a version bump, GitHub push, live footer check, and a final test report table. Use before every commit or publish, and when the user asks to verify, לבדוק, or לוודא שהכול תקין.
+description: Runs the pre-publish checks for this site, then requires a version bump, GitHub push, and live footer check. Use before every commit or publish, and when the user asks to verify, לבדוק, or לוודא שהכול תקין.
 ---
 
 # Release check
@@ -29,7 +29,6 @@ Run this before every GitHub publish.
 9. Add the new version notes at the top of `CHANGELOG.md`.
 10. Publish with `.cursor/skills/git-commit/SKILL.md`, including the version tag and GitHub Release.
 11. After deploy, open `https://ecpgisrael.space` and confirm the footer version.
-12. End the session with the agent work table and the test report table from `TESTING.md`.
 
 ## Blocking failures
 
