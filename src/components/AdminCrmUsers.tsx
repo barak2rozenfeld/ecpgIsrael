@@ -33,6 +33,7 @@ export type UserFilters = {
 };
 
 export const ALL_USERS: UserFilters = { query: "", kind: "all", plan: "all", billing: "all" };
+export const DEFAULT_USERS: UserFilters = { query: "", kind: "all", plan: "all", billing: "paid" };
 
 const BILLING_BADGES: Record<BillingState, { label: string; className: string }> = {
   paid: { label: "בתשלום", className: "bg-emerald-100 text-emerald-900" },
@@ -90,7 +91,7 @@ export default function AdminCrmUsers({
   }, [users, filters]);
 
   const { pageItems, ...pagination } = usePagination(filtered, JSON.stringify(filters));
-  const isFiltered = JSON.stringify(filters) !== JSON.stringify(ALL_USERS);
+  const isFiltered = JSON.stringify(filters) !== JSON.stringify(DEFAULT_USERS);
 
   function setFilter(key: keyof UserFilters, value: string) {
     onFiltersChange({ ...filters, [key]: value });
@@ -156,7 +157,7 @@ export default function AdminCrmUsers({
     <section className="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-xl shadow-violet-900/5 sm:p-6">
       <h2 className="text-xl font-extrabold text-slate-900">משתמשים וקשר</h2>
       <p className="mt-1 text-sm text-slate-700">
-        מי נרשם, מי בתשלום, ופרטי הקשר. לחיצה על &quot;פרטים&quot; פותחת את כרטיס הקשר.
+        הרשימה נפתחת על מי שבתשלום. אפשר לבחור הכול כדי לראות גם את שאר החשבונות. לחיצה על &quot;פרטים&quot; פותחת את כרטיס הקשר.
       </p>
 
       {!crmReady ? (
@@ -216,7 +217,7 @@ export default function AdminCrmUsers({
       {isFiltered ? (
         <button
           type="button"
-          onClick={() => onFiltersChange(ALL_USERS)}
+          onClick={() => onFiltersChange(DEFAULT_USERS)}
           className="mt-3 min-h-8 text-sm font-semibold text-violet-800 underline"
         >
           ניקוי הסינון

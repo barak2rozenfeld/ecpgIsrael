@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import AdminCoupons, { type AdminCoupon } from "@/components/AdminCoupons";
-import AdminCrmUsers, { ALL_USERS, type AdminCrmUser, type UserFilters } from "@/components/AdminCrmUsers";
+import AdminCrmUsers, { ALL_USERS, DEFAULT_USERS, type AdminCrmUser, type UserFilters } from "@/components/AdminCrmUsers";
 import AdminHiliUsage from "@/components/AdminHiliUsage";
 import AdminOrgPanel from "@/components/AdminOrgPanel";
 
@@ -50,7 +50,7 @@ export default function AdminDashboard() {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<TabId>("users");
-  const [filters, setFilters] = useState<UserFilters>(ALL_USERS);
+  const [filters, setFilters] = useState<UserFilters>(DEFAULT_USERS);
 
   async function load() {
     const res = await fetch("/api/admin/overview");
