@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { deletedAccountBlocksSignup } from "@/lib/account-delete";
 import { findAccount, signInConfirmedAccount } from "@/lib/account-session";
 import { sendSignupSuccessEmail } from "@/lib/email";
+import { isSignupDemoEmail } from "@/lib/signup-demo";
 import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal";
 import { saveLegalApproval, saveLegalSignature } from "@/lib/legal-consent";
 import { isOwnJsonRequest } from "@/lib/own-request";
@@ -153,7 +154,9 @@ export async function POST(request: Request) {
     }
 
     await deleteSignupCode(email);
-    await sendSignupSuccessEmail({ to: email, fullName });
+    if (!isSignupDemoEmail(email)) {
+      await sendSignupSuccessEmail({ to: email, fullName });
+    }
     return NextResponse.json({ ok: true, status: "created" });
   } catch (error) {
     console.error("Signup failed:", (error as Error).message);

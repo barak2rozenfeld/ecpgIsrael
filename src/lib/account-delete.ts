@@ -7,6 +7,7 @@ import {
   type MirroredSubscription,
 } from "@/lib/paddle-access";
 import { syncBillingByEmail, syncSubscriptionFromPaddle } from "@/lib/paddle-sync";
+import { isSignupDemoEmail } from "@/lib/signup-demo";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 async function subscriptionsForCustomer(customerId: string) {
@@ -88,6 +89,10 @@ export async function writeDeletedAccountHold(options: {
 export async function deletedAccountBlocksSignup(email: string) {
   const admin = createAdminClient();
   const normalized = email.trim().toLowerCase();
+  if (isSignupDemoEmail(normalized)) {
+    await admin.from("deleted_account_holds").delete().eq("email", normalized);
+    return false;
+  }
   const { data: hold } = await admin
     .from("deleted_account_holds")
     .select("email, customer_id, subscription_id")

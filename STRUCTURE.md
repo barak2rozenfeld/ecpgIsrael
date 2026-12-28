@@ -116,7 +116,7 @@ espgisrael/
 | `legal.ts` `legal-consent.ts` `checkout-approval.ts` | גרסאות התקנון, שמירת אישורים, והאישור שעובר עם התשלום |
 | `tiers.ts` | טקסט המסלולים והמחירים |
 | `plan-access.ts` `paid-access.ts` `require-app-access.ts` | מי רשאי להיכנס ומה פתוח בכל מסלול |
-| `session.ts` `after-login.ts` `password.ts` `signup-code.ts` `account-session.ts` `plan-choice.ts` `own-request.ts` | התחברות, סיסמה, קוד אימות ובחירת מסלול |
+| `session.ts` `after-login.ts` `password.ts` `signup-code.ts` `signup-demo.ts` `account-session.ts` `plan-choice.ts` `own-request.ts` | התחברות, סיסמה, קוד אימות ובחירת מסלול |
 | `supabase/` | חיבור ל־Supabase בצד הלקוח, בשרת, ובניהול |
 | `report-form.ts` `report-doc.ts` `report-pdf.ts` `report-dates.ts` `share-report.ts` | שמירה, טופס, PDF ושיתוף |
 | `hili.ts` `hili-access.ts` `hili-reports.ts` `hili-bridge.ts` `hili-long.ts` `hili-recorder.ts` | הילי: ספק, תקרה, טיוטה, חיפוש דוחות שמורים, גשר לטופס, ובדיקת מסלול |

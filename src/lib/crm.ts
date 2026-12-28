@@ -1,5 +1,6 @@
 import { adminEmails } from "@/lib/admin";
 import type { CrmKind } from "@/lib/crm-labels";
+import { isSignupDemoEmail } from "@/lib/signup-demo";
 
 export const CRM_KINDS = ["auto", "tester", "real", "internal"] as const;
 export type CrmKindOverride = (typeof CRM_KINDS)[number];
@@ -25,7 +26,7 @@ export function resolveCrmKind(
   if (override === "tester" || override === "real" || override === "internal") {
     return override;
   }
-  if (testEmails().includes(normalized)) return "tester";
+  if (testEmails().includes(normalized) || isSignupDemoEmail(normalized)) return "tester";
   return "real";
 }
 

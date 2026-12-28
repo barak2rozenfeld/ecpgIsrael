@@ -10,6 +10,7 @@ import {
   deleteSignupCode,
   guessAllowed,
 } from "@/lib/signup-code";
+import { isSignupDemoEmail } from "@/lib/signup-demo";
 import { isAdminConfigured } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { isValidEmail } from "@/lib/validate";
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
   if (!isValidEmail(email)) return fail("נא למלא אימייל תקין", 400);
   if (!SIGNUP_CODE_PATTERN.test(code)) return fail("יש להקליד את 6 הספרות מהמייל.", 400);
 
+  const demo = isSignupDemoEmail(email);
   const allowed =
     (await withinRateLimit({
       scope: "signup-verify-ip",
@@ -45,12 +47,13 @@ export async function POST(request: Request) {
       windowSeconds: 3600,
       max: 60,
     })) &&
-    (await withinRateLimit({
-      scope: "signup-verify-email",
-      id: email,
-      windowSeconds: 600,
-      max: 10,
-    })) &&
+    (demo ||
+      (await withinRateLimit({
+        scope: "signup-verify-email",
+        id: email,
+        windowSeconds: 600,
+        max: 10,
+      }))) &&
     (await guessAllowed(email));
   if (!allowed) return fail("היו יותר מדי ניסיונות. אפשר לנסות שוב מאוחר יותר, או להיכנס עם סיסמה.", 429);
 

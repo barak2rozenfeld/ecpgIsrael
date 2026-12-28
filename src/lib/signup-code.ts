@@ -1,5 +1,6 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { withinRateLimit } from "@/lib/rate-limit";
+import { isSignupDemoEmail, signupDemoCode } from "@/lib/signup-demo";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -20,7 +21,9 @@ function hashCode(email: string, code: string) {
 
 export async function createSignupCode(email: string) {
   const admin = createAdminClient();
-  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  const code = isSignupDemoEmail(email)
+    ? signupDemoCode()
+    : String(randomInt(0, 1_000_000)).padStart(6, "0");
   await admin
     .from("signup_codes")
     .delete()
@@ -93,6 +96,7 @@ export async function allowAccountCreation(email: string) {
  * A database failure closes the door rather than opening it.
  */
 export function guessAllowed(email: string) {
+  if (isSignupDemoEmail(email)) return Promise.resolve(true);
   return withinRateLimit({
     scope: "signup-guess-email",
     id: email,
