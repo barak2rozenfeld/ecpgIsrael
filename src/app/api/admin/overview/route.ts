@@ -190,6 +190,8 @@ export async function GET() {
         crm_note: crm?.note ?? "",
         tier: planLabel(isAdmin, inActiveOrg, billing.paid_plan),
         ...billing,
+        // Paddle creates a customer once the email is entered at the checkout.
+        opened_checkout: customerIds.size > 0,
         terms_accepted: consent?.terms_accepted ?? false,
         marketing_opt_in: consent?.marketing_opt_in ?? false,
         consent_at: consent?.accepted_at ?? null,

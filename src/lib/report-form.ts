@@ -35,6 +35,7 @@ export const HILI_REVIEW = "hiliReview";
 export function emptyReportForm(): ReportForm {
   const form: ReportForm = {
     kindergartenName: "",
+    kindergartenAddress: "",
     kindergartenSymbol: "",
     authority: "",
     reportDate: "",
@@ -132,6 +133,41 @@ export function reportToForm(report: {
   }
   if (!form.reportDate.trim()) {
     form.reportDate = report.report_date ?? "";
+  }
+  return form;
+}
+
+/** "למעון הדקל", also when the typed name already starts with "מעון". */
+export function forKindergarten(name: string) {
+  return `למעון ${name.trim().replace(/^מעון\s+/, "")}`;
+}
+
+/** The details of the place. They stay the same from one visit to the next. */
+const PLACE_FIELDS = [
+  "kindergartenName",
+  "kindergartenAddress",
+  "kindergartenSymbol",
+  "authority",
+  "instructorName",
+] as const;
+
+/**
+ * A new and empty report for a kindergarten that already has reports: the
+ * details of the place and the name of the instructor, with no staff names and
+ * no text of an earlier visit. Each detail comes from the newest report of
+ * that kindergarten that has it. The reports are ordered newest first.
+ */
+export function newVisitForm(
+  source: Parameters<typeof reportToForm>[0],
+  reports: Parameters<typeof reportToForm>[0][]
+): ReportForm {
+  const same = reports.filter((report) =>
+    sameKindergarten(report.kindergarten_name ?? "", source.kindergarten_name ?? "")
+  );
+  const forms = (same.length ? same : [source]).map(reportToForm);
+  const form = emptyReportForm();
+  for (const field of PLACE_FIELDS) {
+    form[field] = forms.map((item) => item[field]?.trim()).find(Boolean) ?? "";
   }
   return form;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { hebrewError } from "@/lib/hebrew-error";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, passwordIssue } from "@/lib/password";
 import { createClient } from "@/lib/supabase/client";
@@ -10,7 +10,12 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 const inputCls =
   "w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition-colors focus:border-violet-700 focus:ring-4 focus:ring-violet-200";
 
-export default function ResetPasswordForm() {
+/** The token of the emailed link, kept after the "#" of the address. */
+function linkToken() {
+  return new URLSearchParams(window.location.hash.slice(1)).get("token");
+}
+
+export default function ResetPasswordForm({ signedIn }: { signedIn: boolean }) {
   const router = useRouter();
   const formId = useId();
   const passwordId = `${formId}-password`;
@@ -18,6 +23,12 @@ export default function ResetPasswordForm() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // The token works once, so a second try must not send it again.
+  const verified = useRef(false);
+
+  useEffect(() => {
+    if (!signedIn && !linkToken()) router.replace("/forgot-password?reason=expired");
+  }, [router, signedIn]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -37,6 +48,20 @@ export default function ResetPasswordForm() {
     setBusy(true);
     try {
       const supabase = createClient();
+      // Verified only now, on the button, so a mail scanner that opens the
+      // link does not use it up.
+      const token = linkToken();
+      if (token && !verified.current) {
+        const { error: tokenError } = await supabase.auth.verifyOtp({
+          type: "recovery",
+          token_hash: token,
+        });
+        if (tokenError) {
+          router.replace("/forgot-password?reason=expired");
+          return;
+        }
+        verified.current = true;
+      }
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
       router.push("/home");
@@ -46,7 +71,9 @@ export default function ResetPasswordForm() {
       setError(
         message.toLowerCase().includes("password should be")
           ? "הסיסמה חייבת להיות לפחות 8 תווים, עם אות ומספר"
-          : hebrewError(err, "אירעה שגיאה. אפשר לנסות שוב.")
+          : message.toLowerCase().includes("different from the old")
+            ? "צריך לבחור סיסמה שונה מהקודמת."
+            : hebrewError(err, "אירעה שגיאה. אפשר לנסות שוב.")
       );
     } finally {
       setBusy(false);

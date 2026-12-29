@@ -6,7 +6,8 @@ import {
   type MirroredSubscription,
 } from "@/lib/paddle-access";
 
-export type BillingState = "paid" | "org" | "none" | "admin";
+/** "none" registered and never paid. "ended" had a subscription that gives no access now. */
+export type BillingState = "paid" | "org" | "none" | "ended" | "admin";
 
 export type AccountBillingSummary = {
   billing: BillingState;
@@ -40,7 +41,8 @@ export function summarizeAccountBilling({
       cancel_scheduled: subscription.scheduled_change_action === "cancel",
     };
   }
-  return { billing: inActiveOrg ? "org" : "none", ...none };
+  if (inActiveOrg) return { billing: "org", ...none };
+  return { billing: subscription ? "ended" : "none", ...none };
 }
 
 /** Totals count real users only, so test, internal and admin accounts do not inflate them. */
@@ -54,6 +56,7 @@ export function billingTotals(users: (AccountBillingSummary & { crm_kind: CrmKin
     paidBasic: paid.filter((user) => user.paid_plan === "basic").length,
     orgUsers: real.filter((user) => user.billing === "org").length,
     unpaidUsers: real.filter((user) => user.billing === "none").length,
+    endedUsers: real.filter((user) => user.billing === "ended").length,
     pastDue: paid.filter((user) => user.past_due).length,
     cancelScheduled: paid.filter((user) => user.cancel_scheduled).length,
   };

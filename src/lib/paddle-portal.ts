@@ -32,6 +32,8 @@ type Billing = {
 
 const NO_BILLING: Billing = { customerId: null, customerIds: [], subscriptions: [] };
 
+const CUSTOMER_ID = /^ctm_[a-z\d]{26}$/;
+
 /**
  * Every Paddle customer of this account, with their subscriptions. One email can
  * have more than one customer. The one whose subscription gives access is used,
@@ -107,12 +109,26 @@ export async function mintPortalUrlForSignedInUser() {
     return { error: "unauthenticated" as const };
   }
 
-  const customerId = await resolveCustomerId(user.id, user.email);
-  if (!customerId) {
+  const billing = isAdminConfigured() ? await readBilling(user.id, user.email) : NO_BILLING;
+  const candidates = [...new Set([billing.customerId, ...billing.customerIds])].filter(
+    (id): id is string => Boolean(id && CUSTOMER_ID.test(id))
+  );
+  if (!candidates.length) {
     return { error: "no_customer" as const };
   }
 
+  // The customer with the subscription is first. Another one is tried only if
+  // Paddle refuses it.
   const paddle = getPaddleInstance();
-  const session = await paddle.customerPortalSessions.create(customerId, []);
-  return { url: session.urls.general.overview };
+  let failure: unknown;
+  for (const customerId of candidates) {
+    try {
+      const session = await paddle.customerPortalSessions.create(customerId, []);
+      return { url: session.urls.general.overview };
+    } catch (error) {
+      console.error("Portal refused customer", customerId, (error as Error).message);
+      failure = error;
+    }
+  }
+  throw failure;
 }

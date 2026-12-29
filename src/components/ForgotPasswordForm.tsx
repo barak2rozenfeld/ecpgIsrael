@@ -1,8 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { hebrewError } from "@/lib/hebrew-error";
 
 const inputCls =
   "w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition-colors focus:border-violet-700 focus:ring-4 focus:ring-violet-200";
@@ -20,28 +19,23 @@ export default function ForgotPasswordForm() {
     setError("");
     setInfo("");
 
-    if (!isSupabaseConfigured) {
-      setError("שחזור הסיסמה עדיין לא הופעל.");
-      return;
-    }
-
     setBusy(true);
     try {
-      const supabase = createClient();
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+      const response = await fetch("/api/auth/password-reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
       });
-      if (error) throw error;
+      const data = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+      } | null;
+      if (!response.ok || !data?.ok) throw new Error(data?.error);
       setInfo(
-        "אם החשבון קיים, יישלח לאימייל קישור לבחירת סיסמה חדשה. הקישור עובד פעם אחת בלבד."
+        "אם החשבון קיים, יישלח לאימייל קישור לבחירת סיסמה חדשה. הקישור עובד פעם אחת. אם הוא לא הגיע תוך דקה, כדאי לבדוק בספאם."
       );
     } catch (err) {
-      const message = ((err as Error).message || "").toLowerCase();
-      setError(
-        message.includes("rate limit") || message.includes("for security")
-          ? "נשלחו יותר מדי בקשות. אפשר לנסות שוב בעוד כמה דקות."
-          : "לא הצלחנו לשלוח את הקישור כרגע. אפשר לנסות שוב."
-      );
+      setError(hebrewError(err, "לא הצלחנו לשלוח את הקישור כרגע. אפשר לנסות שוב."));
     } finally {
       setBusy(false);
     }

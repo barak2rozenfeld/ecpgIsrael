@@ -8,6 +8,7 @@ const TAIL_CHARS = 400;
 
 const SINGLE_VALUE = new Set([
   "kindergartenName",
+  "kindergartenAddress",
   "kindergartenSymbol",
   "authority",
   "reportDate",

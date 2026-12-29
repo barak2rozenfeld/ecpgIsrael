@@ -116,6 +116,16 @@ export default async function SignedInHomePage({
     billing?.subscription?.status !== "past_due" &&
     billing?.subscription?.scheduled_change_action !== "cancel";
 
+  // Why the plan button is missing, for a subscriber who looks for it.
+  const changeBlocked =
+    (features.plan === "basic" || features.plan === "guide") && billing?.hasPaidAccess
+      ? billing.subscription?.scheduled_change_action === "cancel"
+        ? "כדי להחליף מסלול, קודם לוחצים על ״ביטול הביטול והמשך המנוי״."
+        : billing.subscription?.status === "past_due"
+          ? "אפשר להחליף מסלול אחרי שהתשלום יוסדר."
+          : ""
+      : "";
+
   return (
     <>
       <Background />
@@ -383,6 +393,9 @@ export default async function SignedInHomePage({
               <SignOutButton className="rounded-full border border-violet-200 bg-white px-6 py-3 text-base font-semibold text-violet-800" />
               {!admin ? <DeleteAccountButton /> : null}
             </div>
+            {changeBlocked ? (
+              <p className="mt-4 text-sm font-semibold text-slate-700">{changeBlocked}</p>
+            ) : null}
             <p className="mt-6 text-sm text-slate-600">
               במחשב משותף כדאי לצאת בסיום העבודה. בלי פעילות החיבור מתנתק אחרי 30 דקות.
             </p>

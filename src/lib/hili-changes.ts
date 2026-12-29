@@ -25,6 +25,7 @@ const FIELDS = new Set(Object.keys(emptyReportForm()));
 const MODES = new Set(["append", "replace", "clear", "fill"]);
 const DETAILS = new Set([
   "kindergartenName",
+  "kindergartenAddress",
   "kindergartenSymbol",
   "authority",
   "reportDate",
@@ -45,7 +46,7 @@ function contains(value: string, part: string) {
  * are common in the description of a visit, so they count only together with
  * something that belongs to the report.
  */
-const PART = "(?:את |ב)?(?:ה)?(?:שם|תאריך|נוסח|ניסוח|טקסט|משפט|שדה|סמל|רשות|מה שכתוב|מה שנכתב|מה שרשום)";
+const PART = "(?:את |ב)?(?:ה)?(?:שם|תאריך|נוסח|ניסוח|טקסט|משפט|שדה|כתובת|סמל|רשות|מה שכתוב|מה שנכתב|מה שרשום)";
 const CORRECTION = new RegExp(
   [
     "(?:^|\\s)(?:תקני|תקנו|תתקני|תשני|שני את|החליפי|תחליפי|טעיתי|התכוונתי)",
@@ -83,6 +84,7 @@ export function hasGuidanceContent(form: ReportForm) {
 export function isBlankReport(form: ReportForm) {
   return (
     !form.kindergartenName?.trim() &&
+    !form.kindergartenAddress?.trim() &&
     !form.kindergartenSymbol?.trim() &&
     !form.authority?.trim() &&
     !hasGuidanceContent(form)
@@ -142,7 +144,9 @@ export function readChanges(
       // These details are not shown in the suggestion card, so they replace
       // typed text only when the user said the new value.
       if (
-        (field === "kindergartenSymbol" || field === "authority") &&
+        (field === "kindergartenAddress" ||
+          field === "kindergartenSymbol" ||
+          field === "authority") &&
         change.mode === "replace" &&
         !mayReplace &&
         !contains(userMessage, change.text)

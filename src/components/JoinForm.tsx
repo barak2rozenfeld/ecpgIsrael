@@ -23,6 +23,7 @@ async function post(url: string, body: unknown) {
   const data = (await response.json().catch(() => null)) as {
     ok?: boolean;
     status?: "signed-in" | "details" | "created";
+    again?: boolean;
     error?: string;
   } | null;
   if (!response.ok || !data?.ok) {
@@ -47,6 +48,8 @@ export default function JoinForm({
 }) {
   const id = useId();
   const [step, setStep] = useState<Step>("email");
+  /** An earlier registration with this email was never paid for. */
+  const [again, setAgain] = useState(false);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [fullName, setFullName] = useState("");
@@ -163,6 +166,7 @@ export default function JoinForm({
         window.location.assign(target);
         return;
       }
+      setAgain(Boolean(data.again));
       setStep("details");
     });
   }
@@ -311,6 +315,11 @@ export default function JoinForm({
                 {email.trim()}
               </span>
             </p>
+            {again ? (
+              <p className="rounded-xl bg-amber-50 px-4 py-2.5 text-center text-sm font-semibold leading-6 text-amber-950">
+                ההרשמה הקודמת עם האימייל הזה לא הושלמה בתשלום. הפרטים והסיסמה שיוזנו כאן יחליפו את הקודמים.
+              </p>
+            ) : null}
             {/* For password managers, so they save the email with the password. */}
             <input
               type="text"

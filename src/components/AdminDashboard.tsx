@@ -16,6 +16,7 @@ type Overview = {
     paidBasic: number;
     orgUsers: number;
     unpaidUsers: number;
+    endedUsers: number;
     pastDue: number;
     cancelScheduled: number;
     paidWithoutAccount: number;
@@ -202,10 +203,12 @@ function Summary({ data, onShowUsers }: { data: Overview; onShowUsers: (billing:
         },
         {
           billing: "none",
-          label: "בלי תשלום",
+          label: "נרשמו ולא שילמו",
           value: billing.unpaidUsers,
-          hint: "נרשמו ואין להם מנוי",
-          dot: "bg-slate-400",
+          hint: billing.endedUsers
+            ? `ועוד ${billing.endedUsers} עם מנוי לא פעיל`
+            : "אין להם גישה לדוחות",
+          dot: "bg-amber-500",
         },
         {
           billing: "org",
@@ -218,7 +221,7 @@ function Summary({ data, onShowUsers }: { data: Overview; onShowUsers: (billing:
           billing: "all",
           label: "משתמשים אמיתיים",
           value: billing.realUsers,
-          hint: "בתשלום, בלי תשלום ודרך ארגון",
+          hint: "בתשלום, בלי מנוי ודרך ארגון",
           dot: "bg-violet-600",
         },
       ]

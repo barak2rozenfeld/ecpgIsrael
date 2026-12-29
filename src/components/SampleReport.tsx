@@ -4,6 +4,7 @@ import { emptyReportForm } from "@/lib/report-form";
 const sample = {
   ...emptyReportForm(),
   kindergartenName: "מעון הדקל (שם בדוי)",
+  kindergartenAddress: "רחוב לדוגמה 1, עיר לדוגמה",
   kindergartenSymbol: "000000",
   authority: "רשות לדוגמה",
   reportDate: "12.11.2026",

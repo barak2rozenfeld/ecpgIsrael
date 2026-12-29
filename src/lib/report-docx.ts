@@ -226,6 +226,9 @@ export async function buildReportDocx(form: ReportForm, brandLogo?: string | nul
           box(
             [
               detail("שם המעון", form.kindergartenName),
+              ...(form.kindergartenAddress?.trim()
+                ? [detail("כתובת", form.kindergartenAddress)]
+                : []),
               detail("סמל מעון", form.kindergartenSymbol),
               detail("רשות", form.authority),
               detail("תאריך", form.reportDate),

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import Background from "@/components/Background";
 import Footer from "@/components/Footer";
 import Logo from "@/components/Logo";
@@ -14,7 +13,6 @@ export const metadata: Metadata = {
 
 export default async function ResetPasswordPage() {
   const user = await getUser();
-  if (!user) redirect("/forgot-password?reason=expired");
 
   return (
     <>
@@ -33,7 +31,7 @@ export default async function ResetPasswordPage() {
             <p className="mt-2 text-center text-sm text-slate-700">
               אחרי השמירה אפשר להמשיך לחשבון ולבדוק את סטטוס המנוי.
             </p>
-            <ResetPasswordForm />
+            <ResetPasswordForm signedIn={Boolean(user)} />
           </div>
         </div>
       </main>

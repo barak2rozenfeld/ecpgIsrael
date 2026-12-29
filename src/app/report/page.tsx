@@ -19,7 +19,9 @@ import {
   REPORT_ROWS,
   emptyReportForm,
   fillEmptyFields,
+  forKindergarten,
   kindergartenKey,
+  newVisitForm,
   reportFileName,
   reportToForm,
   sameReportForm,
@@ -108,6 +110,7 @@ function ReportPageInner() {
   const searchParams = useSearchParams();
   const openReportId = searchParams.get("id");
   const copyFromId = searchParams.get("from");
+  const visitId = searchParams.get("visit");
   const restoreId = searchParams.get("restore");
   const [userId, setUserId] = useState<string | null>(null);
   const [checking, setChecking] = useState(isSupabaseConfigured);
@@ -164,10 +167,11 @@ function ReportPageInner() {
         ) : userId ? (
           // Another user or another report always starts from a clean form.
           <ReportForm
-            key={[userId, openReportId, copyFromId, restoreId].join("|")}
+            key={[userId, openReportId, copyFromId, visitId, restoreId].join("|")}
             userId={userId}
             openReportId={openReportId}
             copyFromId={copyFromId}
+            visitId={visitId}
             restoreId={restoreId}
           />
         ) : isSupabaseConfigured ? (
@@ -203,11 +207,14 @@ function ReportForm({
   userId,
   openReportId,
   copyFromId,
+  visitId,
   restoreId,
 }: {
   userId: string;
   openReportId: string | null;
   copyFromId: string | null;
+  /** A new, empty report for the kindergarten of this saved report. */
+  visitId: string | null;
   restoreId: string | null;
 }) {
   const router = useRouter();
@@ -229,13 +236,16 @@ function ReportForm({
   const [undoForm, setUndoForm] = useState<FormState | null>(null);
   const [drafts, setDrafts] = useState<LocalDraft[]>([]);
   const [startStep, setStartStep] = useState<"ask" | "pick" | "form">("form");
-  const isNewReport = !openReportId && !copyFromId;
-  const backHref = openReportId
-    ? `/history/${encodeURIComponent(openReportId)}`
-    : copyFromId
-      ? `/history/${encodeURIComponent(copyFromId)}`
+  /** The kindergarten of the new, empty report that was just opened. */
+  const [newVisitName, setNewVisitName] = useState("");
+  const isNewReport = !openReportId && !copyFromId && !visitId;
+  const sourceReportId = openReportId || copyFromId;
+  const backHref = sourceReportId
+    ? `/history/${encodeURIComponent(sourceReportId)}`
+    : visitId
+      ? "/history"
       : "/home";
-  const backLabel = openReportId || copyFromId ? "חזרה לדוח" : "חזרה לאזור שלי";
+  const backLabel = sourceReportId ? "חזרה לדוח" : visitId ? "חזרה לדוחות שלי" : "חזרה לאזור שלי";
   const reportRef = useRef<HTMLDivElement>(null);
   const formRef = useRef(form);
   /** The open report. It owns the id, the version, and the save queue. */
@@ -324,6 +334,7 @@ function ReportForm({
     setFormError("");
     setSourceError("");
     setNotice("");
+    setNewVisitName("");
     setUndoForm(null);
     if (edited) doc.edit(next);
     (previous?.flush() ?? Promise.resolve())
@@ -345,6 +356,13 @@ function ReportForm({
         ? newSource()
         : { id: report.id, isNew: false, updatedAt: report.updated_at }
     );
+  }
+
+  /** A new report. It is saved by itself, and the earlier ones are not touched. */
+  function openNewVisit(source: SavedReport, all: SavedReport[]) {
+    const next: FormState = { ...newVisitForm(source, all), reportDate: israelToday() };
+    openDoc(next, newSource());
+    setNewVisitName(next.kindergartenName);
   }
 
   function restoreDraft(draft: LocalDraft) {
@@ -483,7 +501,7 @@ function ReportForm({
       const handoff = takeHandoff(userId);
       if (handoff) return runHandoff(handoff);
 
-      const sourceId = plan.canSaveHistory ? openReportId || copyFromId : null;
+      const sourceId = plan.canSaveHistory ? openReportId || copyFromId || visitId : null;
       if (sourceId) {
         const report = await fetchReport(sourceId);
         if (cancelled) return;
@@ -491,7 +509,8 @@ function ReportForm({
           openDoc(emptyForm(), newSource());
           setSourceError("לא ניתן לטעון את הדוח הקודם. נפתח כאן דוח חדש וריק.");
         } else if (openReportId) openFromAddress(report);
-        else applyReport(report, true);
+        else if (copyFromId) applyReport(report, true);
+        else openNewVisit(report, loaded);
         return;
       }
 
@@ -617,7 +636,7 @@ function ReportForm({
   }
 
   function startExistingKindergarten(report: SavedReport) {
-    applyReport(report, true);
+    openNewVisit(report, reports);
   }
 
   function continueLastVisit(report: SavedReport) {
@@ -861,7 +880,7 @@ function ReportForm({
           </Link>
         </p>
         <p role="status" className="rounded-[2rem] border border-white/80 bg-white/85 px-6 py-16 text-center text-sm text-slate-700">
-          {openReportId || copyFromId ? "טעינת הדוח הקודם" : "טעינה"}
+          {openReportId || copyFromId ? "טעינת הדוח הקודם" : visitId ? "פתיחת דוח חדש" : "טעינה"}
         </p>
       </div>
     );
@@ -914,7 +933,7 @@ function ReportForm({
             <>
               <h1 className="text-2xl font-extrabold text-slate-900">בחירת מעון קיים</h1>
               <p className="mt-2 text-sm text-slate-700">
-                הטופס ייפתח עם הפרטים מהביקור האחרון במעון, ואפשר לערוך את מה שהשתנה.
+                ייפתח דוח חדש וריק עם פרטי המעון בלבד. הדוחות הקודמים נשארים שמורים.
               </p>
               <ul className="mt-6 space-y-2">
                 {existingKindergartens.map((report) => (
@@ -976,6 +995,11 @@ function ReportForm({
         {copyFromId && !openReportId && !sourceError ? (
           <p className="mt-4 rounded-xl bg-violet-50 px-4 py-3 text-sm font-semibold text-violet-950">
             הטופס מולא לפי הדוח הקודם, כולל הפרטים, שמות הצוות וההערות לביקור הבא. אפשר לערוך את מה שהשתנה, וההעתק נשמר כדוח חדש אחרי השינוי הראשון.
+          </p>
+        ) : null}
+        {newVisitName && !sourceError ? (
+          <p role="status" className="mt-4 rounded-xl bg-violet-50 px-4 py-3 text-sm font-semibold text-violet-950">
+            נפתח דוח חדש {forKindergarten(newVisitName)}. הדוחות הקודמים נשארים שמורים. הדוח החדש נשמר אחרי שמתחילים לכתוב.
           </p>
         ) : null}
         {sourceError ? (
@@ -1079,6 +1103,14 @@ function ReportForm({
               aria-required="true"
               aria-invalid={Boolean(formError) && !form.kindergartenName.trim()}
               aria-describedby={formError ? "report-form-error" : undefined}
+            />
+          </Field>
+          <Field label="כתובת">
+            <input
+              value={form.kindergartenAddress}
+              onChange={(e) => set("kindergartenAddress", e.target.value)}
+              className={inputCls}
+              placeholder="רחוב, מספר ועיר"
             />
           </Field>
           <Field label="סמל מעון">

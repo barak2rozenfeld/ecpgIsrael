@@ -109,6 +109,7 @@ function pickReportId(
 
 const STABLE_KINDERGARTEN_FIELDS = [
   "kindergartenName",
+  "kindergartenAddress",
   "kindergartenSymbol",
   "authority",
   "managerStaff",

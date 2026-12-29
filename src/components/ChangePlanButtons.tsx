@@ -27,6 +27,7 @@ export default function ChangePlanButtons({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const nextPlan = currentPlan === "basic" ? "guide" : "basic";
   const label =
     nextPlan === "guide" ? "שדרוג למסלול מקצועי" : "מעבר למסלול בסיסי";
@@ -34,6 +35,7 @@ export default function ChangePlanButtons({
   async function changePlan() {
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       const previewResponse = await fetch("/api/account/plan-change", {
         method: "POST",
@@ -67,9 +69,12 @@ export default function ChangePlanButtons({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ plan: nextPlan }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string };
+      const data = (await response.json()) as { ok?: boolean; error?: string; pending?: boolean };
       if (!response.ok || !data.ok) {
         throw new Error(data.error || "plan change failed");
+      }
+      if (data.pending) {
+        setNotice("המסלול הוחלף. העדכון יופיע כאן תוך כמה דקות, ואין צורך לשלם שוב.");
       }
       router.refresh();
     } catch (err) {
@@ -89,6 +94,11 @@ export default function ChangePlanButtons({
       >
         {busy ? "עדכון המסלול" : label}
       </button>
+      {notice ? (
+        <p role="status" className="mt-2 text-sm font-semibold text-emerald-800">
+          {notice}
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" className="mt-2 text-sm font-semibold text-rose-800">
           {error}

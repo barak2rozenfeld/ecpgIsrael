@@ -35,7 +35,7 @@ export default async function ForgotPasswordPage({
             </p>
             {params.reason === "expired" ? (
               <p role="alert" className="mt-3 rounded-xl bg-amber-50 px-4 py-2.5 text-center text-sm font-semibold text-amber-950">
-                הקישור לאיפוס הסיסמה כבר לא תקף. אפשר לבקש כאן קישור חדש, ולפתוח אותו באותו דפדפן שבו מבקשים אותו.
+                הקישור לאיפוס הסיסמה כבר לא תקף. אפשר לבקש כאן קישור חדש.
               </p>
             ) : null}
             <ForgotPasswordForm />

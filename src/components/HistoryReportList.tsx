@@ -11,6 +11,7 @@ import { reportDateInRange } from "@/lib/report-dates";
 import {
   HILI_REVIEW,
   emptyReportForm,
+  forKindergarten,
   reportFileName,
   reportToForm,
   type ReportForm,
@@ -403,6 +404,14 @@ export default function HistoryReportList({
                     className="rounded-full border border-amber-500 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-950 hover:bg-amber-100"
                   >
                     בדיקה ואישור
+                  </Link>
+                ) : null}
+                {report.kindergarten_name.trim() ? (
+                  <Link
+                    href={`/report?visit=${encodeURIComponent(report.id)}`}
+                    className="rounded-full gradient-bg px-4 py-2 text-sm font-bold text-white"
+                  >
+                    דוח חדש {forKindergarten(report.kindergarten_name)}
                   </Link>
                 ) : null}
                 <Link

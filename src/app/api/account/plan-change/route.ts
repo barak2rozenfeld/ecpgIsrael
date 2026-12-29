@@ -87,33 +87,44 @@ export async function POST(request: Request) {
         },
       });
     } catch (error) {
-      console.error("Subscription plan preview failed:", error);
-      return NextResponse.json(
-        { ok: false, error: "לא הצלחנו לחשב את השינוי כרגע." },
-        { status: 502 }
-      );
+      return planChangeFailed("preview", error, "לא הצלחנו לחשב את השינוי כרגע.");
     }
   }
 
   try {
-    await paddle.subscriptions.update(subscription.subscription_id, {
-      items: [{ priceId: catalogPriceIdForPlan(plan), quantity: 1 }],
-      prorationBillingMode:
-        subscription.status === "trialing" ? "do_not_bill" : "prorated_immediately",
-    });
-    await syncSubscriptionFromPaddle(
-      subscription.subscription_id,
-      new Date().toISOString()
-    );
-    return NextResponse.json({ ok: true });
+    await paddle.subscriptions.update(subscription.subscription_id, updateBody);
   } catch (error) {
-    console.error("Subscription plan change failed:", error);
-    return NextResponse.json(
-      {
-        ok: false,
-        error: "לא הצלחנו לשנות את המסלול כרגע. אפשר לנסות שוב בעוד רגע.",
-      },
-      { status: 502 }
+    return planChangeFailed(
+      "update",
+      error,
+      "לא הצלחנו לשנות את המסלול כרגע. אפשר לנסות שוב בעוד רגע."
     );
   }
+
+  // The plan is already changed and charged in Paddle. A failure to copy it
+  // here is not a failed change, and the webhook copies it too.
+  try {
+    await syncSubscriptionFromPaddle(subscription.subscription_id, new Date().toISOString());
+  } catch (error) {
+    console.error("Plan changed, but the local copy was not updated:", error);
+    return NextResponse.json({ ok: true, pending: true });
+  }
+  return NextResponse.json({ ok: true });
+}
+
+const PADDLE_ERRORS: Record<string, string> = {
+  subscription_payment_declined:
+    "התשלום נדחה, והמסלול לא השתנה. אפשר לעדכן אמצעי תשלום ב״ניהול מנוי וחשבוניות״ ולנסות שוב.",
+  subscription_payment_attempt_pending:
+    "יש תשלום קודם שעדיין בבדיקה. אפשר לנסות שוב בעוד כמה דקות.",
+  subscription_outstanding_transaction:
+    "יש תשלום פתוח במנוי. אפשר להסדיר אותו ב״ניהול מנוי וחשבוניות״ ולנסות שוב.",
+  subscription_missing_payment_method_cannot_update:
+    "אין אמצעי תשלום שמור. אפשר להוסיף אחד ב״ניהול מנוי וחשבוניות״.",
+};
+
+function planChangeFailed(step: string, error: unknown, fallback: string) {
+  const code = (error as { code?: string } | null)?.code ?? "";
+  console.error(`Subscription plan ${step} failed:`, code, error);
+  return NextResponse.json({ ok: false, error: PADDLE_ERRORS[code] ?? fallback }, { status: 502 });
 }

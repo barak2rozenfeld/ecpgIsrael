@@ -6,7 +6,7 @@ import Link from "next/link";
 import EmailReportDialog from "@/components/EmailReportDialog";
 import ReportDocument, { UnapprovedPrintNote } from "@/components/ReportDocument";
 import type { SavedReport } from "@/components/ReportPlanTools";
-import { HILI_REVIEW, reportFileName, reportToForm } from "@/lib/report-form";
+import { HILI_REVIEW, forKindergarten, reportFileName, reportToForm } from "@/lib/report-form";
 import { downloadReportDocx } from "@/lib/report-docx";
 import { buildReportPdf } from "@/lib/report-pdf";
 import { useBrandLogo } from "@/lib/use-brand-logo";
@@ -163,6 +163,14 @@ export default function HistoryReportView({ report }: { report: SavedReport }) {
             בדקתי, אפשר להפיק
           </button>
         </div>
+      ) : null}
+      {form.kindergartenName.trim() ? (
+        <Link
+          href={`/report?visit=${encodeURIComponent(report.id)}`}
+          className="mb-3 inline-flex rounded-full gradient-bg px-6 py-3 text-base font-bold text-white shadow-lg shadow-violet-500/30"
+        >
+          דוח חדש {forKindergarten(form.kindergartenName)}
+        </Link>
       ) : null}
       <div className="flex flex-wrap gap-3">
         <button

@@ -21,6 +21,7 @@ import {
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
+import { isUnpaidRegistration } from "@/lib/unpaid-registration";
 import { extractSignaturePng, isValidEmail } from "@/lib/validate";
 
 function fail(error: string, status: number) {
@@ -89,7 +90,11 @@ export async function POST(request: Request) {
     const admin = createAdminClient();
     const existing = await findAccount(email);
     const demo = isSignupDemoEmail(email);
-    if (existing?.email_confirmed_at && !demo) {
+    if (
+      existing?.email_confirmed_at &&
+      !demo &&
+      !(await isUnpaidRegistration(existing.id, email))
+    ) {
       if (isAdminEmail(email)) return fail("לחשבון הזה נכנסים עם סיסמה.", 403);
       await signInConfirmedAccount(email);
       await deleteSignupCode(email);
@@ -106,8 +111,8 @@ export async function POST(request: Request) {
 
     let userId: string;
     if (existing) {
-      // An unconfirmed account, or the demo account opened again. The person
-      // who just proved the inbox decides the name and the password.
+      // An unconfirmed or never paid account, or the demo account opened again.
+      // The person who just proved the inbox decides the name and the password.
       const { error } = await admin.auth.admin.updateUserById(existing.id, {
         password,
         email_confirm: true,

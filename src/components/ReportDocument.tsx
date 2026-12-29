@@ -73,6 +73,9 @@ const ReportDocument = forwardRef<
         }}
       >
         <LineItem label="שם המעון" value={form.kindergartenName} />
+        {form.kindergartenAddress?.trim() ? (
+          <LineItem label="כתובת" value={form.kindergartenAddress} />
+        ) : null}
         <LineItem label="סמל מעון" value={form.kindergartenSymbol} />
         <LineItem label="רשות" value={form.authority} />
         <LineItem label="תאריך" value={form.reportDate} />

@@ -15,6 +15,7 @@ export type AdminCrmUser = {
   crm_note: string;
   tier: string;
   billing: BillingState;
+  opened_checkout?: boolean;
   past_due: boolean;
   cancel_scheduled: boolean;
   created_at: string;
@@ -38,9 +39,22 @@ export const DEFAULT_USERS: UserFilters = { query: "", kind: "all", plan: "all",
 const BILLING_BADGES: Record<BillingState, { label: string; className: string }> = {
   paid: { label: "בתשלום", className: "bg-emerald-100 text-emerald-900" },
   org: { label: "דרך ארגון", className: "bg-sky-100 text-sky-900" },
-  none: { label: "בלי תשלום", className: "bg-slate-100 text-slate-800" },
+  none: { label: "נרשם ולא שילם", className: "bg-amber-100 text-amber-900" },
+  ended: { label: "המנוי לא פעיל", className: "bg-slate-200 text-slate-800" },
   admin: { label: "ניהול", className: "bg-violet-100 text-violet-900" },
 };
+
+const BILLING_VIEWS: [string, string][] = [
+  ["paid", "בתשלום"],
+  ["none", "נרשמו ולא שילמו"],
+  ["ended", "מנוי לא פעיל"],
+  ["org", "דרך ארגון"],
+  ["all", "הכול"],
+];
+
+function unpaidStage(user: AdminCrmUser) {
+  return user.opened_checkout ? "פתח קופה ולא שילם" : "לא הגיע לקופה";
+}
 
 function formatDate(value: string | null) {
   if (!value) return "אין";
@@ -76,19 +90,26 @@ export default function AdminCrmUsers({
     {}
   );
 
-  const filtered = useMemo(() => {
+  // Everything but the payment view, so each view button can show its count.
+  const matching = useMemo(() => {
     const needle = filters.query.trim().toLowerCase();
     return users.filter((user) => {
       if (filters.kind !== "all" && user.crm_kind !== filters.kind) return false;
       if (filters.plan !== "all" && user.tier !== filters.plan) return false;
-      if (filters.billing !== "all" && user.billing !== filters.billing) return false;
       if (!needle) return true;
       return [user.full_name, user.email, user.phone, user.crm_note]
         .join(" ")
         .toLowerCase()
         .includes(needle);
     });
-  }, [users, filters]);
+  }, [users, filters.query, filters.kind, filters.plan]);
+  const filtered = useMemo(
+    () =>
+      filters.billing === "all"
+        ? matching
+        : matching.filter((user) => user.billing === filters.billing),
+    [matching, filters.billing]
+  );
 
   const { pageItems, ...pagination } = usePagination(filtered, JSON.stringify(filters));
   const isFiltered = JSON.stringify(filters) !== JSON.stringify(DEFAULT_USERS);
@@ -157,7 +178,7 @@ export default function AdminCrmUsers({
     <section className="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-xl shadow-violet-900/5 sm:p-6">
       <h2 className="text-xl font-extrabold text-slate-900">משתמשים וקשר</h2>
       <p className="mt-1 text-sm text-slate-700">
-        הרשימה נפתחת על מי שבתשלום. אפשר לבחור הכול כדי לראות גם את שאר החשבונות. לחיצה על &quot;פרטים&quot; פותחת את כרטיס הקשר.
+        הרשימה נפתחת על מי שבתשלום. הכפתורים למטה מחליפים בין בתשלום, לא שילמו ושאר החשבונות. לחיצה על &quot;פרטים&quot; פותחת את כרטיס הקשר.
       </p>
 
       {!crmReady ? (
@@ -172,7 +193,37 @@ export default function AdminCrmUsers({
         </p>
       ) : null}
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div role="group" aria-label="סינון לפי תשלום" className="mt-5 flex flex-wrap gap-2">
+        {BILLING_VIEWS.map(([value, label]) => {
+          const selected = filters.billing === value;
+          const count =
+            value === "all"
+              ? matching.length
+              : matching.filter((user) => user.billing === value).length;
+          return (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => setFilter("billing", value)}
+              className={`min-h-11 rounded-full border px-4 text-sm font-bold ${
+                selected
+                  ? "border-violet-800 bg-violet-800 text-white"
+                  : "border-slate-300 bg-white text-slate-800 hover:bg-violet-50"
+              }`}
+            >
+              {label} ({count})
+            </button>
+          );
+        })}
+      </div>
+      {filters.billing === "none" ? (
+        <p className="mt-3 text-sm text-slate-700">
+          חשבונות בלי מנוי אף פעם. הגישה לדוחות חסומה להם, והרשמה חוזרת עם אותו אימייל מחליפה את הפרטים.
+        </p>
+      ) : null}
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
         <label className="block text-sm font-semibold text-slate-800">
           חיפוש
           <input
@@ -182,15 +233,6 @@ export default function AdminCrmUsers({
             className={fieldClass}
             placeholder="שם, אימייל או טלפון"
           />
-        </label>
-        <label className="block text-sm font-semibold text-slate-800">
-          תשלום
-          <select value={filters.billing} onChange={(e) => setFilter("billing", e.target.value)} className={fieldClass}>
-            <option value="all">הכול</option>
-            <option value="paid">בתשלום</option>
-            <option value="none">בלי תשלום</option>
-            <option value="org">דרך ארגון</option>
-          </select>
         </label>
         <label className="block text-sm font-semibold text-slate-800">
           מסלול
@@ -269,6 +311,9 @@ export default function AdminCrmUsers({
                       <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${badge.className}`}>
                         {badge.label}
                       </span>
+                      {user.billing === "none" ? (
+                        <p className="mt-1 text-xs font-semibold text-slate-700">{unpaidStage(user)}</p>
+                      ) : null}
                       {user.past_due ? <p className="mt-1 text-xs font-semibold text-rose-800">החיוב נכשל</p> : null}
                       {user.cancel_scheduled ? (
                         <p className="mt-1 text-xs font-semibold text-amber-800">ביטול מתוזמן</p>

@@ -89,6 +89,24 @@ export async function sendReportEmail(options: {
   });
 }
 
+/** A link to choose a new password. It works once, on any device. */
+export async function sendPasswordResetEmail(options: { to: string; link: string }) {
+  return sendEmail({
+    to: options.to,
+    subject: `בחירת סיסמה חדשה ל${site.name}`,
+    html: `
+      <div dir="rtl" style="font-family: Arial, Helvetica, sans-serif; font-size: 16px; color: #1e1b2e; line-height: 1.7;">
+        <p>שלום,</p>
+        <p>ביקשו לבחור סיסמה חדשה לחשבון שלך ב${site.name}.</p>
+        <p><a href="${options.link}" style="display: inline-block; background: #6d28d9; color: #ffffff; padding: 12px 24px; border-radius: 12px; font-weight: bold; text-decoration: none;">לבחירת סיסמה חדשה</a></p>
+        <p>הקישור עובד פעם אחת, לזמן מוגבל.</p>
+        <p>אם לא ביקשת, אפשר להתעלם מהמייל הזה. הסיסמה לא תשתנה.</p>
+        <p>בברכה,<br />${site.name}</p>
+      </div>
+    `,
+  });
+}
+
 /** The code that proves control of the inbox, typed on the signup screen. */
 export async function sendSignupCodeEmail(options: { to: string; code: string }) {
   return sendEmail({

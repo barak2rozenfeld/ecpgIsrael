@@ -13,6 +13,7 @@ import {
 import { isSignupDemoEmail } from "@/lib/signup-demo";
 import { isAdminConfigured } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { isUnpaidRegistration } from "@/lib/unpaid-registration";
 import { isValidEmail } from "@/lib/validate";
 
 function fail(error: string, status: number) {
@@ -20,8 +21,8 @@ function fail(error: string, status: number) {
 }
 
 /**
- * A correct code signs an existing account in. Otherwise the form continues to
- * the account details. The demo address always continues to the details, so a
+ * A correct code signs an existing account in. A new email, or an account that
+ * was never paid for, continues to the account details. The demo address always continues to the details, so a
  * repeated check follows the same path as a new registration. Nothing about
  * the account is revealed before the code.
  */
@@ -67,6 +68,11 @@ export async function POST(request: Request) {
     if (account?.email_confirmed_at && !demo) {
       // The site admin's account is not opened by an emailed code alone.
       if (isAdminEmail(email)) return fail("לחשבון הזה נכנסים עם סיסמה.", 403);
+      // A registration that was never paid for is filled in again, and the
+      // new details replace the old ones.
+      if (await isUnpaidRegistration(account.id, email)) {
+        return NextResponse.json({ ok: true, status: "details", again: true });
+      }
       await signInConfirmedAccount(email);
       await deleteSignupCode(email);
       return NextResponse.json({ ok: true, status: "signed-in" });
