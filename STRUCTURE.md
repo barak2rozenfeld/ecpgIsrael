@@ -92,7 +92,7 @@ espgisrael/
 | קובץ | תפקיד |
 | --- | --- |
 | `Navbar.tsx` `Footer.tsx` `Logo.tsx` `Background.tsx` | מעטפת האתר |
-| `JoinForm.tsx` `AuthForm.tsx` `ForgotPasswordForm.tsx` `ResetPasswordForm.tsx` | קוד לאימייל, התחברות וסיסמה |
+| `JoinForm.tsx` `AuthForm.tsx` `ForgotPasswordForm.tsx` `ResetPasswordForm.tsx` | קוד לאימייל, פרטי חשבון, סיכום הרשמה, התחברות וסיסמה |
 | `Pricing.tsx` `PricingSection.tsx` `CheckoutPanel.tsx` `PayCheckout.tsx` `ActivateSubscription.tsx` | מחירון, קופה והפעלה |
 | `LegalCheckbox.tsx` `ApproveTerms.tsx` | אישור התנאים בפתיחת חשבון, בקישור תשלום ובחשבון קיים |
 | `HiliDemo.tsx` `SampleReport.tsx` `Faq.tsx` | דוגמת הילי, דוח לדוגמה ושאלות נפוצות בדף הבית |

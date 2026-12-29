@@ -6,7 +6,7 @@ import LegalCheckbox from "@/components/LegalCheckbox";
 import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, passwordIssue } from "@/lib/password";
 import { emailIssue } from "@/lib/validate";
 
-type Step = "email" | "code" | "details";
+type Step = "email" | "code" | "details" | "summary";
 
 const inputCls =
   "w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition-colors focus:border-violet-700 focus:ring-4 focus:ring-violet-200";
@@ -33,7 +33,8 @@ async function post(url: string, body: unknown) {
 
 /**
  * One screen for new and returning people: email, a code from the inbox, and
- * for a new account a name, a password, and the one approval of the terms.
+ * for a new account a name, a password, the one approval of the terms, and a
+ * summary before the account is opened.
  */
 export default function JoinForm({
   target,
@@ -132,6 +133,13 @@ export default function JoinForm({
     setInfo("");
   }
 
+  function detailsProblem() {
+    if (fullName.trim().length < 2) return { field: "name" as const, message: "נא למלא שם מלא" };
+    const passwordProblem = passwordIssue(password);
+    if (passwordProblem) return { field: "password" as const, message: passwordProblem };
+    return null;
+  }
+
   async function sendCode(event?: FormEvent) {
     event?.preventDefault();
     const problem = emailIssue(email);
@@ -167,19 +175,15 @@ export default function JoinForm({
     });
   }
 
-  async function createAccount(event: FormEvent) {
+  function reviewDetails(event: FormEvent) {
     event.preventDefault();
     setError("");
     setErrorField("");
     setLegalError("");
     setSignatureError("");
-    if (fullName.trim().length < 2) {
-      fieldError("name", "נא למלא שם מלא");
-      return;
-    }
-    const passwordProblem = passwordIssue(password);
-    if (passwordProblem) {
-      fieldError("password", passwordProblem);
+    const problem = detailsProblem();
+    if (problem) {
+      fieldError(problem.field, problem.message);
       return;
     }
     if (!approved) {
@@ -190,6 +194,15 @@ export default function JoinForm({
     if (!signature) {
       setSignatureError("נא לחתום לפני ההמשך.");
       document.getElementById(`${id}-legal-signature`)?.focus();
+      return;
+    }
+    setStep("summary");
+  }
+
+  async function createAccount() {
+    const problem = detailsProblem();
+    if (problem || !approved || !signature) {
+      setStep("details");
       return;
     }
     await run(async () => {
@@ -207,8 +220,15 @@ export default function JoinForm({
   }
 
   const title =
-    step === "email" ? "מה האימייל שלך?" : step === "code" ? "הקוד מהמייל" : "פתיחת החשבון";
+    step === "email"
+      ? "מה האימייל שלך?"
+      : step === "code"
+        ? "הקוד מהמייל"
+        : step === "details"
+          ? "פתיחת החשבון"
+          : "סיכום ההרשמה";
   const loginHref = `/login?next=${encodeURIComponent(target)}`;
+  const finishLabel = planName ? "המשך לתשלום" : "פתיחת החשבון";
 
   return (
     <div className="mx-auto flex max-w-md flex-col items-center px-5 py-8">
@@ -304,7 +324,7 @@ export default function JoinForm({
         ) : null}
 
         {step === "details" ? (
-          <form onSubmit={createAccount} noValidate className="mt-6 space-y-4">
+          <form onSubmit={reviewDetails} noValidate className="mt-6 space-y-4">
             <p className="text-center text-sm leading-6 text-slate-700">
               האימייל אומת:{" "}
               <span dir="ltr" className="font-semibold text-slate-900">
@@ -399,7 +419,7 @@ export default function JoinForm({
               </label>
             </div>
             <button type="submit" disabled={busy} className={buttonCls}>
-              {busy ? "רגע…" : planName ? "המשך לתשלום" : "פתיחת החשבון"}
+              המשך לסיכום
             </button>
             {/* The way back when the code expired while the form was filled. */}
             <div className="flex justify-between gap-3 text-sm">
@@ -416,6 +436,81 @@ export default function JoinForm({
               </button>
             </div>
           </form>
+        ) : null}
+
+        {step === "summary" ? (
+          <div className="mt-6 space-y-4">
+            <p className="text-center text-sm leading-6 text-slate-700">
+              אפשר לבדוק את הפרטים. אם משהו לא נכון, אפשר לחזור ולתקן.
+            </p>
+            <dl className="space-y-2 rounded-2xl bg-violet-50 px-5 py-4 text-slate-800">
+              {planName ? (
+                <>
+                  <div className="flex justify-between gap-3">
+                    <dt className="font-semibold">מסלול</dt>
+                    <dd>{planName}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="font-semibold">מחיר</dt>
+                    <dd>{planPrice} לחודש</dd>
+                  </div>
+                </>
+              ) : null}
+              <div className="flex flex-wrap justify-between gap-x-3">
+                <dt className="font-semibold">אימייל</dt>
+                <dd dir="ltr" className="break-all">
+                  {email.trim()}
+                </dd>
+              </div>
+              <div className="flex flex-wrap justify-between gap-x-3">
+                <dt className="font-semibold">שם מלא</dt>
+                <dd>{fullName.trim()}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="font-semibold">סיסמה</dt>
+                <dd>נבחרה</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="font-semibold">תנאים</dt>
+                <dd>אושרו</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="font-semibold">דיוור שיווקי</dt>
+                <dd>{marketingOptIn ? "אושר" : "לא אושר"}</dd>
+              </div>
+            </dl>
+            {signature ? (
+              <div>
+                <p className="mb-1.5 text-sm font-semibold text-slate-800">חתימה</p>
+                {/* The drawing stays in this browser until the account is opened. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={signature}
+                  alt="החתימה שנמסרה בטופס"
+                  className="h-24 w-full rounded-xl border border-slate-200 bg-white object-contain"
+                />
+              </div>
+            ) : null}
+            <button type="button" onClick={() => createAccount()} disabled={busy} className={buttonCls}>
+              {busy ? "רגע…" : finishLabel}
+            </button>
+            <div className="flex justify-between gap-3 text-sm">
+              <button
+                type="button"
+                onClick={() => {
+                  setError("");
+                  setStep("details");
+                }}
+                disabled={busy}
+                className={linkCls}
+              >
+                חזרה לפרטים
+              </button>
+              <button type="button" onClick={changeEmail} className={linkCls}>
+                החלפת אימייל
+              </button>
+            </div>
+          </div>
         ) : null}
 
         {error ? (

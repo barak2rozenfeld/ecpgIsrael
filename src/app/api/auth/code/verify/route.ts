@@ -21,7 +21,9 @@ function fail(error: string, status: number) {
 
 /**
  * A correct code signs an existing account in. Otherwise the form continues to
- * the account details. Nothing about the account is revealed before the code.
+ * the account details. The demo address always continues to the details, so a
+ * repeated check follows the same path as a new registration. Nothing about
+ * the account is revealed before the code.
  */
 export async function POST(request: Request) {
   if (!isSupabaseConfigured || !isAdminConfigured()) {
@@ -62,7 +64,7 @@ export async function POST(request: Request) {
     if (result !== "ok") return fail(codeProblem(result), 400);
 
     const account = await findAccount(email);
-    if (account?.email_confirmed_at) {
+    if (account?.email_confirmed_at && !demo) {
       // The site admin's account is not opened by an emailed code alone.
       if (isAdminEmail(email)) return fail("לחשבון הזה נכנסים עם סיסמה.", 403);
       await signInConfirmedAccount(email);

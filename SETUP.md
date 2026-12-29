@@ -26,7 +26,7 @@ npm install
 | `SUPABASE_SERVICE_ROLE_KEY` | מפתח שרת של Supabase |
 | `ADMIN_EMAIL` | אימיילים שיכולים לפתוח את `/manage`, מופרדים בפסיק |
 | `TEST_EMAILS` | אימיילים של חשבונות בדיקה לסימון בניהול, מופרדים בפסיק |
-| `SIGNUP_DEMO_EMAIL` | אימייל אחד שאפשר לפתוח איתו חשבון שוב ושוב. נשאר בסביבה ולא נכנס ל־Git |
+| `SIGNUP_DEMO_EMAIL` | אימייל אחד שאפשר לפתוח איתו חשבון שוב ושוב, כולל הזנת הפרטים והסיכום. נשאר בסביבה ולא נכנס ל־Git |
 | `SIGNUP_DEMO_CODE` | קוד בן 6 ספרות לאימייל הזה. לא נשלח במייל. נשאר בסביבה ולא נכנס ל־Git |
 | `NEXT_PUBLIC_PADDLE_ENV` | `sandbox` לבדיקה, `production` לאתר החי |
 | `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN` | אסימון קופה חי |

@@ -30,6 +30,8 @@ function fail(error: string, status: number) {
 /**
  * Creates the account, already confirmed, after the inbox was proved by code,
  * and signs this browser in. The one approval of the terms is recorded here.
+ * The demo address can finish this form again: the existing account is updated
+ * with the details just entered, instead of signing in without them.
  */
 export async function POST(request: Request) {
   if (!isSupabaseConfigured || !isAdminConfigured()) {
@@ -86,7 +88,8 @@ export async function POST(request: Request) {
 
     const admin = createAdminClient();
     const existing = await findAccount(email);
-    if (existing?.email_confirmed_at) {
+    const demo = isSignupDemoEmail(email);
+    if (existing?.email_confirmed_at && !demo) {
       if (isAdminEmail(email)) return fail("לחשבון הזה נכנסים עם סיסמה.", 403);
       await signInConfirmedAccount(email);
       await deleteSignupCode(email);
@@ -103,8 +106,8 @@ export async function POST(request: Request) {
 
     let userId: string;
     if (existing) {
-      // An account that was opened and never confirmed. The person who just
-      // proved the inbox decides the password, whoever opened it.
+      // An unconfirmed account, or the demo account opened again. The person
+      // who just proved the inbox decides the name and the password.
       const { error } = await admin.auth.admin.updateUserById(existing.id, {
         password,
         email_confirm: true,
@@ -154,7 +157,7 @@ export async function POST(request: Request) {
     }
 
     await deleteSignupCode(email);
-    if (!isSignupDemoEmail(email)) {
+    if (!demo) {
       await sendSignupSuccessEmail({ to: email, fullName });
     }
     return NextResponse.json({ ok: true, status: "created" });
