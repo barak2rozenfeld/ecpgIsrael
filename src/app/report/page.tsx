@@ -53,6 +53,7 @@ import { applyChanges, isBlankReport } from "@/lib/hili-changes";
 import {
   HILI_HANDOFF_EVENT,
   publishLiveReport,
+  registerLiveExport,
   storeHandoff,
   takeHandoff,
   type HiliHandoff,
@@ -247,6 +248,7 @@ function ReportForm({
       : "/home";
   const backLabel = sourceReportId ? "חזרה לדוח" : visitId ? "חזרה לדוחות שלי" : "חזרה לאזור שלי";
   const reportRef = useRef<HTMLDivElement>(null);
+  const reportsRef = useRef<SavedReport[]>([]);
   const formRef = useRef(form);
   /** The open report. It owns the id, the version, and the save queue. */
   const docRef = useRef<ReportDoc | null>(null);
@@ -399,15 +401,16 @@ function ReportForm({
     });
   }
 
-  async function runHandoff(handoff: HiliHandoff) {
+  async function runHandoff(handoff: HiliHandoff, known: SavedReport[] = reportsRef.current) {
     if (handoff.kind === "new") {
       openDoc(emptyForm(), newSource());
       return;
     }
-    if (handoff.kind === "open") {
+    if (handoff.kind === "open" || handoff.kind === "visit") {
       const report = await fetchReport(handoff.id);
       if (typeof report !== "string") {
-        applyReport(report, handoff.asCopy);
+        if (handoff.kind === "visit") openNewVisit(report, known);
+        else applyReport(report, handoff.asCopy);
         return;
       }
       if (!docRef.current) openDoc(emptyForm(), newSource());
@@ -499,7 +502,7 @@ function ReportForm({
       }
 
       const handoff = takeHandoff(userId);
-      if (handoff) return runHandoff(handoff);
+      if (handoff) return runHandoff(handoff, loaded);
 
       const sourceId = plan.canSaveHistory ? openReportId || copyFromId || visitId : null;
       if (sourceId) {
@@ -535,6 +538,10 @@ function ReportForm({
   }, []);
 
   /* ---------- Links with the rest of the site ---------- */
+
+  useEffect(() => {
+    reportsRef.current = reports;
+  }, [reports]);
 
   useEffect(() => {
     publishLiveReport(
@@ -866,6 +873,20 @@ function ReportForm({
     console.error("share failed", error);
     setFormError("השיתוף לא הצליח. אפשר להוריד את קובץ ה־PDF ולצרף אותו בוואטסאפ.");
   }
+
+  // Registered after every render, so Hili's chat always works on the current text.
+  useEffect(() => {
+    if (!hydrated || startStep !== "form") return;
+    return registerLiveExport({
+      save: saveBeforeExport,
+      delivered: () => {
+        docRef.current?.markDelivered();
+        setDelivered(true);
+      },
+      print: () => void handlePrint(),
+      review: () => void missingRequired(),
+    });
+  });
 
   if (!hydrated) {
     return (

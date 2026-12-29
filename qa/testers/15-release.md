@@ -88,3 +88,7 @@
 ## ריצה: גרסה 1.23.0, 29 בדצמבר 2026
 
 - `npm run lint` ו־`npm run build` עברו. הגרסה זהה ב־`site.ts`, ב־`package.json`, ב־`CHANGELOG.md`, ב־`/api/version` ובפוטר המקומי. אין כשל חוסם פתוח. אפשר לפרסם. מה שלא נבדק מפורט אצל כל בודק.
+
+## ריצה: גרסה 1.24.0, 29 בדצמבר 2026
+
+- `npm run lint` ו־`npm run build` עברו. הגרסה זהה ב־`site.ts`, ב־`package.json`, ב־`CHANGELOG.md` וב־`/api/version`. אין כשל חוסם פתוח. אפשר לפרסם.

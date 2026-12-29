@@ -1,3 +1,5 @@
+import type { HiliContent, HiliReportAction, HiliReportCard } from "@/lib/hili-search";
+import { uniqueKindergartenCards } from "@/lib/hili-search";
 import {
   kindergartenKey,
   reportToForm,
@@ -6,16 +8,11 @@ import {
 } from "@/lib/report-form";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 
+export type { HiliReportAction, HiliReportCard };
+
 export const HILI_REPORT_CATALOG_LIMIT = 80;
-
-export type HiliReportAction = "fill" | "search" | "open" | "new" | "continue";
-
-export type HiliReportCard = {
-  id: string;
-  kindergartenName: string;
-  instructorName: string;
-  reportDate: string;
-};
+/** How far back a search on the server goes. */
+const SEARCH_LIMIT = 300;
 
 export type HiliOpenedReport = {
   id: string;
@@ -36,6 +33,8 @@ const ACTIONS = new Set<HiliReportAction>([
   "open",
   "new",
   "continue",
+  "export",
+  "visit",
 ]);
 
 export function isReportId(value: string) {
@@ -48,127 +47,19 @@ export function parseReportAction(value: unknown): HiliReportAction {
     : "fill";
 }
 
-function normalize(value: string) {
-  return value.trim().toLowerCase().replace(/\s+/g, " ");
-}
-
-export function normalizeReportText(value: string) {
-  return normalize(value).replace(/[״"'`׳]/g, "");
-}
-
-const SEARCH_STOP_WORDS = new Set([
-  "הילי",
-  "היי",
-  "הייה",
-  "בבקשה",
-  "תמצאי",
-  "תמצא",
-  "חפשי",
-  "חפש",
-  "תחפשי",
-  "תחפש",
-  "חיפוש",
-  "את",
-  "לי",
-  "שלי",
-  "של",
-  "דוח",
-  "הדוח",
-  "דח",
-  "הדח",
-  "דוחות",
-  "הדוחות",
-  "אחרון",
-  "האחרון",
-  "אחרונה",
-  "האחרונה",
-  "שעשיתי",
-  "שמילאתי",
-  "שכתבתי",
-  "אפשר",
-  "נא",
-  "תביאי",
-  "תביא",
-  "תציגי",
-  "תציג",
-  "תפתחי",
-  "תפתח",
-  // מילות הקשר כלליות שאינן שם מעון, תאריך, או שם ממלא
-  "במערכת",
-  "במחשב",
-  "שלנו",
-  "שלכם",
-  "שלהם",
-  "שמילאתי",
-  "שרשמתי",
-  "שיצרתי",
-  "שפתחתי",
-  "שנשמר",
-  "שנשמרה",
-  "הכי",
-  "ביותר",
-  "בחשבון",
-  "שלהם",
-]);
-
-export function wantsRecentReportList(message: string) {
-  const text = normalizeReportText(message);
-  return /הדוחות האחרונ|כל הדוחות|רשימת דוחות|חיפוש דוח שמור|הציגי את הדוחות|הדוחות שלי/.test(
-    text
-  );
-}
-
-export function wantsLatestReport(message: string) {
-  const text = normalizeReportText(message);
-  if (!text || wantsRecentReportList(text)) return false;
-  return (
-    // "אחרון" ends in a final nun, and "אחרונה" does not.
-    /(?:ה)?(?:דוח|דח)\s+ה?אחרו[ןנ]/.test(text) ||
-    /האחרון שעשיתי|האחרון שמילאתי|האחרון שכתבתי/.test(text)
-  );
-}
-
-function meaningfulSearchTokens(query: string) {
-  return normalizeReportText(query)
-    .split(" ")
-    .map((token) => token.trim())
-    .filter((token) => token.length >= 2 && !SEARCH_STOP_WORDS.has(token));
-}
-
-/** "דוח חדש" said directly. A new kindergarten alone does not mean a new report. */
-export function asksForNewReport(message: string) {
-  if (/(?:לא|בלי|אל)\s+(?:\S+\s+)?דוח חדש/.test(message)) return false;
-  return /דוח חדש|להתחיל דוח|ליצור דוח|תתחילי דוח|תפתחי דוח חדש/.test(message);
-}
-
-export function inferReportAction(message: string): HiliReportAction | null {
-  const text = message.trim();
-  if (!text) return null;
-  if (asksForNewReport(text) || /מעון חדש/.test(text)) {
-    return "new";
-  }
-  if (/המשך מביקור|ביקור קודם|מהביקור האחרון|מעון קיים/.test(text)) {
-    return "continue";
-  }
-  if (wantsLatestReport(text)) {
-    return "open";
-  }
-  if (wantsRecentReportList(text)) {
-    return "search";
-  }
-  if (/תפתח|לפתוח|תציג את הדוח|תביא את הדוח|תשחזר|דוח קיים|דוח קודם/.test(text)) {
-    return "open";
-  }
-  if (/חפש|תחפש|חיפוש|איזה דוח|הדוחות האחרונ|יש דוח|תמצא|תמצאי|הציגי את הדוחות/.test(text)) {
-    return "search";
-  }
-  return null;
-}
-
 export function looksLikeVisitDescription(message: string) {
   return /כיתה|הדרכה|צוות|פעוט|תינוק|מנהלת|בוגרים|מעורבת|רפלקטיב|מעון|ביקור|דיברנו|עבדנו|היום|אתמול|סיפר|תצפית/.test(
     message
   );
+}
+
+function toCard(row: Record<string, unknown>): HiliReportCard {
+  return {
+    id: String(row.id),
+    kindergartenName: String(row.kindergarten_name ?? "").trim(),
+    instructorName: String(row.instructor_name ?? "").trim(),
+    reportDate: String(row.report_date ?? "").trim(),
+  };
 }
 
 export async function listOwnHiliReports(userId: string): Promise<HiliReportCard[]> {
@@ -181,43 +72,24 @@ export async function listOwnHiliReports(userId: string): Promise<HiliReportCard
     .order("created_at", { ascending: false })
     .limit(HILI_REPORT_CATALOG_LIMIT);
   if (error || !data) return [];
-  return data.map((row) => ({
-    id: String(row.id),
-    kindergartenName: String(row.kindergarten_name ?? "").trim(),
-    instructorName: String(row.instructor_name ?? "").trim(),
-    reportDate: String(row.report_date ?? "").trim(),
-  }));
+  return data.map(toCard);
 }
 
-export function searchOwnHiliReports(cards: HiliReportCard[], query: string) {
-  if (wantsRecentReportList(query)) return cards.slice(0, 8);
-  const q = normalizeReportText(query);
-  if (!q) return cards.slice(0, 8);
-  const tokens = meaningfulSearchTokens(query);
-  if (wantsLatestReport(query) && !tokens.length) return cards.slice(0, 1);
-  if (!tokens.length) return cards.slice(0, 8);
-  const matched = cards
-    .map((card) => {
-      const name = normalizeReportText(card.kindergartenName);
-      const instructor = normalizeReportText(card.instructorName);
-      const date = normalizeReportText(card.reportDate);
-      const hay = `${name} ${instructor} ${date}`.trim();
-      const matchedTokens = tokens.filter((token) => hay.includes(token)).length;
-      const isMatch =
-        matchedTokens > 0 ||
-        (name && (hay.includes(q) || q.includes(name))) ||
-        (instructor && q.includes(instructor)) ||
-        (date && q.includes(date)) ||
-        hay.includes(q);
-      return { card, isMatch, matchedTokens };
-    })
-    .filter((item) => item.isMatch)
-    .sort((a, b) => b.matchedTokens - a.matchedTokens)
-    .map((item) => item.card)
-    .slice(0, 12);
-  // כשמבקשים "הדוח האחרון" ואין התאמה לפי שם – מחזירים את הדוח האחרון ברשימה
-  if (!matched.length && wantsLatestReport(query)) return cards.slice(0, 1);
-  return matched;
+/** The reports with their content, for a search that runs on the server only. */
+export async function loadOwnHiliContent(userId: string) {
+  const content = new Map<string, HiliContent>();
+  if (!isAdminConfigured()) return { cards: [] as HiliReportCard[], content };
+  const { data, error } = await createAdminClient()
+    .from("reports")
+    .select("id, kindergarten_name, instructor_name, report_date, created_at, data")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(SEARCH_LIMIT);
+  if (error || !data) throw new Error("search_failed");
+  for (const row of data) {
+    content.set(String(row.id), { form: reportToForm(row), createdAt: String(row.created_at ?? "") });
+  }
+  return { cards: data.map(toCard), content };
 }
 
 export function findOwnedReport(cards: HiliReportCard[], reportId: string) {
@@ -228,15 +100,6 @@ export function findOwnedReport(cards: HiliReportCard[], reportId: string) {
 /** The latest report of exactly this kindergarten. The cards are newest first. */
 export function latestKindergartenReport(cards: HiliReportCard[], name: string) {
   return cards.find((card) => sameKindergarten(card.kindergartenName, name)) ?? null;
-}
-
-export function uniqueKindergartenCards(cards: HiliReportCard[]) {
-  const seen = new Map<string, HiliReportCard>();
-  for (const card of cards) {
-    const key = kindergartenKey(card.kindergartenName);
-    if (key && !seen.has(key)) seen.set(key, card);
-  }
-  return [...seen.values()];
 }
 
 /**
@@ -257,34 +120,6 @@ export function matchKindergartenByName(cards: HiliReportCard[], name: string) {
   return similar.length
     ? { status: "similar" as const, cards: similar }
     : { status: "new" as const, cards: [] as HiliReportCard[] };
-}
-
-function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-/**
- * The saved kindergarten that the message names, as whole words. A number right
- * after the name is part of another name. The longest name wins, so "הדקל הצפוני"
- * is not read as "הדקל".
- */
-export function mentionedKindergarten(cards: HiliReportCard[], message: string) {
-  const text = normalizeReportText(message);
-  if (!text) return null;
-  const hits = uniqueKindergartenCards(cards)
-    .map((card) => ({ card, name: kindergartenKey(card.kindergartenName) }))
-    .filter(({ name }) => {
-      if (name.length < 2) return false;
-      const pattern = new RegExp(
-        `(?<![\\p{L}\\p{N}])(?:(?:ב|ל|מ|של |ה)?מעון |ב|ל|מ)?${escapeRegExp(name)}(?![\\p{L}\\p{N}])(?!\\s*\\d)`,
-        "u"
-      );
-      return pattern.test(text);
-    });
-  const longest = hits.filter(
-    ({ name }) => !hits.some((other) => other.name !== name && other.name.includes(name))
-  );
-  return longest.length === 1 ? longest[0].card : null;
 }
 
 export async function loadOwnHiliReport(

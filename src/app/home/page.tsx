@@ -102,6 +102,13 @@ export default async function SignedInHomePage({
   const noPlanText = billingUnknown
     ? "לא הצלחנו לבדוק את המנוי כרגע. אפשר לנסות שוב בעוד כמה דקות."
     : "כדי ליצור דוח צריך מנוי פעיל.";
+  // The account exists and was never paid for, for example after leaving the checkout.
+  const neverPaid =
+    !canOpenReport &&
+    !billingUnknown &&
+    !billing?.subscription &&
+    !features.canAccessHistory &&
+    !(pendingInvite && pendingOrgName);
   const canResume =
     Boolean(billing?.hasPaidAccess) &&
     billing?.subscription?.scheduled_change_action === "cancel";
@@ -177,6 +184,17 @@ export default async function SignedInHomePage({
               orgName={pendingOrgName}
               roleLabel={pendingInvite.role === "admin" ? "ניהול הארגון" : "צוות הדרכה"}
             />
+          ) : null}
+          {neverPaid ? (
+            <div className="mt-6 rounded-2xl border border-violet-200 bg-violet-50 px-5 py-4">
+              <p className="font-bold text-slate-900">החשבון נפתח, ונשאר רק להשלים את התשלום.</p>
+              <p className="mt-2 text-sm leading-6 text-slate-700">
+                אפשר להמשיך מכאן, בלי להירשם שוב. אחרי התשלום מילוי הדוח נפתח. אם כבר שולם, כדאי לרענן את העמוד בעוד דקה ולבדוק שהחשבון נפתח עם אותו אימייל.
+              </p>
+              <Link href="/prices" className="mt-4 inline-flex rounded-full gradient-bg px-5 py-2.5 text-sm font-bold text-white">
+                להשלמת התשלום
+              </Link>
+            </div>
           ) : null}
 
           <div className="mt-8 grid gap-4 sm:grid-cols-2">
@@ -273,7 +291,9 @@ export default async function SignedInHomePage({
                     ? "דרך הארגון"
                     : billingUnknown
                       ? "לא ידוע כרגע"
-                      : statusLabel(billing?.subscription?.status)}
+                      : neverPaid
+                        ? "ממתין לתשלום"
+                        : statusLabel(billing?.subscription?.status)}
                 </dd>
               </div>
               <div className="rounded-2xl bg-violet-50 px-4 py-3">
@@ -340,7 +360,11 @@ export default async function SignedInHomePage({
             )}
 
             <div className="mt-8 flex flex-wrap gap-3">
-              {billing?.customerId ? (
+              {neverPaid ? (
+                <Link href="/prices" className="rounded-full gradient-bg px-6 py-3 text-base font-bold text-white shadow-lg shadow-violet-500/30">
+                  להשלמת התשלום
+                </Link>
+              ) : billing?.customerId ? (
                 <form action="/account/portal" method="post">
                   <button
                     type="submit"
@@ -374,7 +398,7 @@ export default async function SignedInHomePage({
                 לוח בקרה ארגוני
               </Link>
             ) : null}
-            {!billing?.hasPaidAccess && billing?.customerId && features.plan !== "org" && !billingUnknown ? (
+            {!neverPaid && !billing?.hasPaidAccess && billing?.customerId && features.plan !== "org" && !billingUnknown ? (
                 <Link
                   href="/prices"
                   className="rounded-full border border-violet-200 bg-white px-6 py-3 text-base font-semibold text-violet-800"

@@ -4,9 +4,11 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import HiliAvatar from "@/components/HiliAvatar";
 import HiliNotice from "@/components/HiliNotice";
+import HiliReportActions from "@/components/HiliReportActions";
 import { PartRecorder, type AudioPart } from "@/lib/hili-recorder";
 import {
   getLiveReport,
+  parseDelivery,
   readStoredChat,
   readStoredChatOpen,
   sendHandoff,
@@ -14,6 +16,7 @@ import {
   writeStoredChat,
   writeStoredChatOpen,
   type HiliChatMessage,
+  type HiliDelivery,
   type HiliHandoff,
   type HiliPending,
   type HiliStoredChat,
@@ -47,7 +50,16 @@ type ReportMatch = {
   kindergartenName: string;
   instructorName: string;
   reportDate: string;
+  excerpt?: string;
 };
+
+type PickMode = "open" | "copy" | "visit" | "export";
+type Delivery = { report: ReportMatch; delivery: HiliDelivery; email: string; fromForm?: boolean };
+
+const chipCls =
+  "rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-violet-800 ring-1 ring-violet-100 disabled:opacity-60";
+
+const clock = () => Date.now();
 
 /** Suggestions for a report that does not exist yet. */
 function freshPending(): HiliPending {
@@ -143,7 +155,9 @@ export default function HiliAssistant() {
   const [userId, setUserId] = useState<string | null>(null);
   const [chat, setChat] = useState<HiliStoredChat>(freshChat);
   const [matches, setMatches] = useState<ReportMatch[]>([]);
-  const [matchesAsCopy, setMatchesAsCopy] = useState(false);
+  const [pick, setPick] = useState<PickMode>("open");
+  const [wanted, setWanted] = useState<{ delivery: HiliDelivery; email: string }>({ delivery: "any", email: "" });
+  const [delivery, setDelivery] = useState<Delivery | null>(null);
   const [busy, setBusy] = useState(false);
   const [busyLabel, setBusyLabel] = useState("חשיבה");
   const [error, setError] = useState("");
@@ -190,6 +204,11 @@ export default function HiliAssistant() {
   useEffect(() => {
     activeRef.current = busy || recording || pendingAudio || Boolean(text.trim());
   }, [busy, recording, pendingAudio, text]);
+
+  function stopTracks() {
+    recorderRef.current?.release();
+    if (timerRef.current) window.clearInterval(timerRef.current);
+  }
 
   function dropPendingAudio() {
     pendingRef.current = null;
@@ -239,6 +258,7 @@ export default function HiliAssistant() {
       if (!hadUser) return;
       setText("");
       setMatches([]);
+      setDelivery(null);
       setError("");
       setKindergartenStatus(null);
       setUsage(null);
@@ -334,7 +354,8 @@ export default function HiliAssistant() {
   useEffect(() => {
     if (!open) return;
     function onKey(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
+      // Escape inside the email window closes only that window.
+      if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
       setOpen(false);
       toggleRef.current?.focus();
     }
@@ -344,16 +365,11 @@ export default function HiliAssistant() {
 
   useEffect(() => {
     threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight });
-  }, [messages, busy, matches, recording, open]);
+  }, [messages, busy, matches, delivery, recording, open]);
 
   useEffect(() => {
     return () => stopTracks();
   }, []);
-
-  function stopTracks() {
-    recorderRef.current?.release();
-    if (timerRef.current) window.clearInterval(timerRef.current);
-  }
 
   function acceptNotice() {
     setNoticeAccepted(true);
@@ -401,6 +417,16 @@ export default function HiliAssistant() {
       suggested,
       missing: [],
     });
+    setDelivery({
+      report: {
+        id: pending.docId,
+        kindergartenName: draft.kindergartenName,
+        instructorName: draft.instructorName,
+        reportDate: draft.reportDate,
+      },
+      ...wanted,
+      fromForm: true,
+    });
     handOff({
       kind: "apply",
       docId: pending.docId,
@@ -409,7 +435,7 @@ export default function HiliAssistant() {
     });
   }
 
-  function openSavedReport(reportId: string, asCopy: boolean) {
+  function openSavedReport(reportId: string, how: "open" | "copy" | "visit") {
     const state = chatRef.current;
     updateChat({
       parked: park(state),
@@ -419,16 +445,25 @@ export default function HiliAssistant() {
       missing: [],
     });
     setMatches([]);
+    if (how !== "open") setDelivery(null);
     if (pathname === "/report") {
-      handOff({ kind: "open", id: reportId, asCopy });
+      handOff(how === "visit" ? { kind: "visit", id: reportId } : { kind: "open", id: reportId, asCopy: how === "copy" });
       return;
     }
     revealChat();
-    router.push(
-      asCopy
-        ? `/report?from=${encodeURIComponent(reportId)}`
-        : `/report?id=${encodeURIComponent(reportId)}`
-    );
+    const param = how === "visit" ? "visit" : how === "copy" ? "from" : "id";
+    router.push(`/report?${param}=${encodeURIComponent(reportId)}`);
+  }
+
+  function chooseMatch(report: ReportMatch) {
+    setError("");
+    if (pick === "export") {
+      setMatches([]);
+      setDelivery({ report, ...wanted });
+      return;
+    }
+    setDelivery(pick === "open" ? { report, delivery: "any", email: "" } : null);
+    openSavedReport(report.id, pick);
   }
 
   function startNewReport() {
@@ -451,6 +486,7 @@ export default function HiliAssistant() {
       missing: [],
     });
     setMatches([]);
+    setDelivery(null);
     setError("");
     setKindergartenStatus(null);
     handOff({ kind: "new" });
@@ -472,6 +508,7 @@ export default function HiliAssistant() {
     chatRef.current = freshChat();
     setChat(chatRef.current);
     setMatches([]);
+    setDelivery(null);
     setText("");
     setError("");
     setKindergartenStatus(null);
@@ -537,7 +574,9 @@ export default function HiliAssistant() {
     setBusy(true);
     setBusyLabel("חשיבה");
     setError("");
+    const shown = matches.length ? matches.map((item) => item.id) : delivery ? [delivery.report.id] : [];
     setMatches([]);
+    setDelivery(null);
     revealChat();
     const isStale = () => chatRef.current.sessionId !== before.sessionId;
     const nextDocId = crypto.randomUUID();
@@ -551,6 +590,7 @@ export default function HiliAssistant() {
           nextDocId,
           messages: nextMessages.slice(before.contextStart),
           draft,
+          shown,
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -560,7 +600,16 @@ export default function HiliAssistant() {
       const state = chatRef.current;
       const changes: HiliChange[] = Array.isArray(json.changes) ? json.changes : [];
       const answered: Partial<HiliStoredChat> = {
-        messages: [...nextMessages, { role: "assistant", content: String(json.reply ?? "") }],
+        messages: [
+          ...nextMessages,
+          {
+            role: "assistant",
+            content:
+              json.delivery?.target === "current" && state.current.changes.length
+                ? "הטיוטה עדיין לא הועברה לטופס. קודם עוברים לטופס, בודקים ומאשרים, ואז אפשר להוריד או לשלוח."
+                : String(json.reply ?? ""),
+          },
+        ],
         missing: Array.isArray(json.missing)
           ? json.missing.filter((item: unknown) => typeof item === "string").slice(0, 4)
           : [],
@@ -593,8 +642,33 @@ export default function HiliAssistant() {
           : null
       );
       if (json.usage) setUsage(json.usage);
-      setMatchesAsCopy(Boolean(json.asCopy));
+      setPick(
+        json.pick === "copy" || json.pick === "visit" || json.pick === "export"
+          ? json.pick
+          : json.asCopy
+            ? "copy"
+            : "open"
+      );
       if (Array.isArray(json.matches)) setMatches(json.matches as ReportMatch[]);
+      const asked = {
+        delivery: parseDelivery(json.delivery?.delivery),
+        email: typeof json.delivery?.email === "string" ? json.delivery.email : "",
+      };
+      setWanted(asked);
+      if (json.delivery?.target === "saved" && typeof json.delivery.report?.id === "string") {
+        setDelivery({ report: json.delivery.report as ReportMatch, ...asked });
+      } else if (json.delivery?.target === "current" && !chatRef.current.current.changes.length) {
+        setDelivery({
+          report: {
+            id: before.current.docId,
+            kindergartenName: draft.kindergartenName,
+            instructorName: draft.instructorName,
+            reportDate: draft.reportDate,
+          },
+          ...asked,
+          fromForm: true,
+        });
+      }
       if (json.openNow) {
         if (changes.length) moveToForm(chatRef.current.current);
         else handOff({ kind: "new" });
@@ -603,7 +677,22 @@ export default function HiliAssistant() {
         json.openedReport && typeof json.openedReport.id === "string"
           ? json.openedReport.id
           : "";
-      if (openedId) openSavedReport(openedId, Boolean(json.asCopy));
+      if (openedId) {
+        const how = json.newVisit ? "visit" : json.asCopy ? "copy" : "open";
+        if (how === "open") {
+          setDelivery({
+            report: {
+              id: openedId,
+              kindergartenName: String(json.openedReport.kindergarten_name ?? ""),
+              instructorName: String(json.openedReport.instructor_name ?? ""),
+              reportDate: String(json.openedReport.report_date ?? ""),
+            },
+            delivery: "any",
+            email: "",
+          });
+        }
+        openSavedReport(openedId, how);
+      }
     } catch (err) {
       if (isStale()) return;
       // Give the text back, so nothing has to be typed or recorded again.
@@ -649,7 +738,7 @@ export default function HiliAssistant() {
         if (!recorderRef.current) return;
         void finishRecording(false, "ההקלטה נעצרה, כי המיקרופון נותק או שהתקבלה שיחה. מה שהוקלט עד אז נשמר.");
       });
-      startedAtRef.current = Date.now();
+      startedAtRef.current = clock();
       setSeconds(0);
       setRecording(true);
       revealChat();
@@ -821,7 +910,7 @@ export default function HiliAssistant() {
                       type="button"
                       onClick={startNewReport}
                       disabled={busy || recording}
-                      className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-violet-800 ring-1 ring-violet-100 disabled:opacity-60"
+                      className={chipCls}
                     >
                       דוח חדש
                     </button>
@@ -829,9 +918,25 @@ export default function HiliAssistant() {
                       type="button"
                       onClick={() => void handleSend("הציגי את הדוחות האחרונים")}
                       disabled={busy || recording || !noticeAccepted}
-                      className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-violet-800 ring-1 ring-violet-100 disabled:opacity-60"
+                      className={chipCls}
                     >
                       חיפוש דוח שמור
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleSend("בחירת מעון קיים")}
+                      disabled={busy || recording || !noticeAccepted}
+                      className={chipCls}
+                    >
+                      מעון קיים
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleSend("אני רוצה להוריד או לשלוח את הדוח")}
+                      disabled={busy || recording || !noticeAccepted}
+                      className={chipCls}
+                    >
+                      הורדה ושליחה
                     </button>
                   </div>
 
@@ -845,7 +950,7 @@ export default function HiliAssistant() {
                     <div className="flex items-end gap-2">
                       <HiliAvatar size={28} />
                       <p className="max-w-[85%] rounded-2xl rounded-es-md bg-white px-3 py-2 text-sm leading-6 text-slate-800 shadow-sm">
-                        שלום, כאן הילי. אפשר לתאר ביקור במילים פשוטות, ואני אסיק מה נאמר ואיפה לשים כל חלק בדוח.
+                        שלום, כאן הילי. אפשר לתאר ביקור במילים פשוטות, ואני אסיק מה נאמר ואיפה לשים כל חלק בדוח. אפשר גם לבקש דוחות שמורים, למשל ״הדוחות מהחודש שעבר״, או לבקש ״תשלחי את הדוח האחרון במייל״.
                       </p>
                     </div>
                   ) : (
@@ -894,22 +999,42 @@ export default function HiliAssistant() {
                         <li key={report.id}>
                           <button
                             type="button"
-                            onClick={() => {
-                              setError("");
-                              openSavedReport(report.id, matchesAsCopy);
-                            }}
-                            className="flex w-full items-center justify-between rounded-2xl bg-white px-4 py-3 text-right ring-1 ring-slate-200 hover:bg-violet-50"
+                            onClick={() => chooseMatch(report)}
+                            className="block w-full rounded-2xl bg-white px-4 py-3 text-right ring-1 ring-slate-200 hover:bg-violet-50"
                           >
-                            <span className="text-sm font-semibold text-slate-900">
-                              {report.kindergartenName || "מעון בלי שם"}
+                            <span className="flex items-center justify-between gap-2">
+                              <span className="text-sm font-semibold text-slate-900">
+                                {report.kindergartenName || "מעון בלי שם"}
+                              </span>
+                              <span className="shrink-0 text-sm text-slate-600">
+                                {report.reportDate || "בלי תאריך"}
+                              </span>
                             </span>
-                            <span className="text-sm text-slate-600">
-                              {report.reportDate || "בלי תאריך"}
-                            </span>
+                            {report.excerpt ? (
+                              <span className="mt-1 block text-xs leading-5 text-slate-600">{report.excerpt}</span>
+                            ) : null}
                           </button>
                         </li>
                       ))}
                     </ul>
+                  ) : null}
+
+                  {delivery ? (
+                    <HiliReportActions
+                      key={delivery.report.id}
+                      reportId={delivery.report.id}
+                      name={delivery.report.kindergartenName}
+                      date={delivery.report.reportDate}
+                      delivery={delivery.delivery}
+                      email={delivery.email}
+                      brandLogo={brandLogo}
+                      fromForm={delivery.fromForm}
+                      onOpen={() => openSavedReport(delivery.report.id, "open")}
+                      onNewVisit={() => openSavedReport(delivery.report.id, "visit")}
+                      onLeave={() => {
+                        if (window.innerWidth < 1024) setOpen(false);
+                      }}
+                    />
                   ) : null}
                 </>
               )}
@@ -937,6 +1062,9 @@ export default function HiliAssistant() {
                                 : ""}
                           </p>
                         ) : null}
+                        {draft.kindergartenAddress?.trim() ? (
+                          <p className="text-sm text-slate-700">כתובת: {draft.kindergartenAddress}</p>
+                        ) : null}
                         {draft.reportDate.trim() ? (
                           <p className="text-sm text-slate-700">תאריך: {draft.reportDate}</p>
                         ) : null}
@@ -952,7 +1080,7 @@ export default function HiliAssistant() {
                         ) : null}
                       </div>
                       <p className="text-sm font-semibold text-slate-800">
-                        צריך לבדוק ולאשר בטופס לפני הפקת PDF.
+                        צריך לבדוק ולאשר בטופס לפני הורדה, שליחה או הדפסה.
                       </p>
                       {brandLogo ? (
                         // eslint-disable-next-line @next/next/no-img-element

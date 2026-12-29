@@ -36,6 +36,7 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
     email?: unknown;
     code?: unknown;
+    keep?: unknown;
   } | null;
   const email = normalizeEmail(typeof body?.email === "string" ? body.email : "");
   const code = typeof body?.code === "string" ? body.code.trim() : "";
@@ -68,9 +69,10 @@ export async function POST(request: Request) {
     if (account?.email_confirmed_at && !demo) {
       // The site admin's account is not opened by an emailed code alone.
       if (isAdminEmail(email)) return fail("לחשבון הזה נכנסים עם סיסמה.", 403);
-      // A registration that was never paid for is filled in again, and the
-      // new details replace the old ones.
-      if (await isUnpaidRegistration(account.id, email)) {
+      // A registration that was never paid for can be filled in again, and the
+      // new details replace the old ones. The owner of the inbox may also keep
+      // the details and continue to payment.
+      if (body?.keep !== true && (await isUnpaidRegistration(account.id, email))) {
         return NextResponse.json({ ok: true, status: "details", again: true });
       }
       await signInConfirmedAccount(email);

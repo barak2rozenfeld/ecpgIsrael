@@ -16,7 +16,42 @@ export type HiliChatMessage = {
 
 /* ---------- The report that is open right now ---------- */
 
+/** A way to take a report out of the site. "any" leaves the choice open. */
+export type HiliDelivery = "pdf" | "word" | "email" | "whatsapp" | "print" | "any";
+
+export const HILI_DELIVERIES: HiliDelivery[] = ["pdf", "word", "email", "whatsapp", "print", "any"];
+
+export function parseDelivery(value: unknown): HiliDelivery {
+  return HILI_DELIVERIES.includes(value as HiliDelivery) ? (value as HiliDelivery) : "any";
+}
+
+/** The first email address in a message, to fill in the email window. */
+export function emailInMessage(message: string) {
+  return message.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/)?.[0] ?? "";
+}
+
 export type LiveReport = { docId: string; form: ReportForm };
+
+/** What the open form does when its report is exported from Hili's chat. */
+export type LiveExport = {
+  save: () => Promise<void>;
+  delivered: () => void;
+  print: () => void;
+  review: () => void;
+};
+
+let liveExport: LiveExport | null = null;
+
+export function registerLiveExport(next: LiveExport) {
+  liveExport = next;
+  return () => {
+    if (liveExport === next) liveExport = null;
+  };
+}
+
+export function getLiveExport() {
+  return liveExport;
+}
 
 let liveReport: LiveReport | null = null;
 
@@ -24,8 +59,18 @@ export function getLiveReport() {
   return liveReport;
 }
 
+const liveListeners = new Set<() => void>();
+
 export function publishLiveReport(next: LiveReport | null) {
   liveReport = next;
+  liveListeners.forEach((listener) => listener());
+}
+
+export function subscribeLiveReport(listener: () => void) {
+  liveListeners.add(listener);
+  return () => {
+    liveListeners.delete(listener);
+  };
 }
 
 /* ---------- One action that waits for the report screen ---------- */
@@ -33,6 +78,8 @@ export function publishLiveReport(next: LiveReport | null) {
 export type HiliHandoff =
   | { kind: "new" }
   | { kind: "open"; id: string; asCopy: boolean }
+  /** A new, empty report for the kindergarten of a saved report. */
+  | { kind: "visit"; id: string }
   | { kind: "apply"; docId: string; isNew: boolean; changes: HiliChange[] };
 
 export const HILI_HANDOFF_EVENT = "hili:handoff";

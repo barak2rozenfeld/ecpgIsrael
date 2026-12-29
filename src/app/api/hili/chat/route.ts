@@ -13,25 +13,27 @@ import {
   wantsCorrection,
   type HiliChange,
 } from "@/lib/hili-changes";
+import { lookUpReports, visitAnswer, type HiliLookup } from "@/lib/hili-lookup";
 import {
+  asksForExistingKindergarten,
   asksForNewReport,
+  emptySearch,
+  mentionedKindergarten,
+  resolveAction,
+  isClearReportRequest,
+} from "@/lib/hili-search";
+import {
   findOwnedReport,
-  inferReportAction,
-  latestKindergartenReport,
   listOwnHiliReports,
+  loadOwnHiliContent,
   loadOwnHiliReport,
   looksLikeVisitDescription,
   matchKindergartenByName,
-  mentionedKindergarten,
-  searchOwnHiliReports,
-  wantsLatestReport,
-  wantsRecentReportList,
-  type HiliReportAction,
   type HiliReportCard,
 } from "@/lib/hili-reports";
 import {
   emptyReportForm,
-  reportToForm,
+  newVisitForm,
   sameKindergarten,
   type ReportForm,
 } from "@/lib/report-form";
@@ -68,7 +70,12 @@ function readMessages(input: unknown): HiliMessage[] | null {
     if ((role !== "user" && role !== "assistant") || typeof content !== "string") {
       return null;
     }
-    const trimmed = content.trim();
+    let trimmed = content.trim();
+    // Text quoted from a saved report stays on the site and is not sent to the model.
+    const quoted = role === "assistant" ? trimmed.indexOf(":\n") : -1;
+    if (quoted > 0 && /^(?:נמצאו \d+ דוחות.*\. )?בדוח /.test(trimmed)) {
+      trimmed = `${trimmed.slice(0, quoted)} הוצג התוכן שנשאל עליו.`;
+    }
     if (messages.length === 0 && (role !== "user" || !trimmed)) return null;
     if (messages.length > 0 && chars + trimmed.length > HILI_MAX_CONTEXT_CHARS) break;
     if (!trimmed) continue;
@@ -85,38 +92,11 @@ function lastUserMessage(messages: HiliMessage[]) {
   return "";
 }
 
-function resolveAction(
-  modelAction: HiliReportAction,
-  userMessage: string
-): HiliReportAction {
-  const inferred = inferReportAction(userMessage);
-  if (inferred === "new" && asksForNewReport(userMessage)) return "new";
-  if (inferred && !looksLikeVisitDescription(userMessage)) return inferred;
-  return modelAction;
-}
-
-function pickReportId(
-  cards: HiliReportCard[],
-  reportId: string,
-  query: string
-) {
-  const owned = findOwnedReport(cards, reportId);
-  if (owned) return owned;
-  if (!query.trim()) return null;
-  const matches = searchOwnHiliReports(cards, query);
-  return matches.length === 1 ? matches[0] : null;
-}
-
+/** The same details that a new report for an existing kindergarten gets in the form. */
 const STABLE_KINDERGARTEN_FIELDS = [
-  "kindergartenName",
   "kindergartenAddress",
   "kindergartenSymbol",
   "authority",
-  "managerStaff",
-  "infantsStaff",
-  "toddlersStaff",
-  "oldersStaff",
-  "mixedStaff",
 ] as const;
 
 /** Details to add around what Hili understood. They only fill empty fields. */
@@ -133,12 +113,19 @@ async function kindergartenDefaults(options: {
     if (name) changes.push({ field: "kindergartenName", mode: "fill", text: name });
   }
   const matched = matchKindergartenByName(options.reports, name);
-  if (matched.status === "existing") {
-    const previous = await loadOwnHiliReport(options.userId, matched.cards[0].id);
-    const form = previous ? reportToForm(previous) : null;
+  if (
+    matched.status === "existing" &&
+    STABLE_KINDERGARTEN_FIELDS.some((field) => !options.draft[field]?.trim())
+  ) {
+    const previous = (
+      await Promise.all(
+        matched.cards.slice(0, 5).map((card) => loadOwnHiliReport(options.userId, card.id))
+      )
+    ).filter((report) => report !== null);
+    const form = previous.length ? newVisitForm(previous[0], previous) : null;
     for (const field of STABLE_KINDERGARTEN_FIELDS) {
       const text = form?.[field]?.trim();
-      if (text && !options.draft[field]?.trim() && field !== "kindergartenName") {
+      if (text && !options.draft[field]?.trim()) {
         changes.push({ field, mode: "fill", text });
       }
     }
@@ -197,6 +184,8 @@ export async function POST(request: Request) {
     nextDocId?: unknown;
     messages?: unknown;
     draft?: unknown;
+    /** Ids of the reports that the previous answer showed. */
+    shown?: unknown;
   } | null;
 
   if (!body) {
@@ -224,6 +213,9 @@ export async function POST(request: Request) {
   const reports = auth.features.canAccessHistory
     ? await listOwnHiliReports(auth.user.id)
     : [];
+  const shown = (Array.isArray(body.shown) ? body.shown.slice(0, 20) : [])
+    .map((id) => (typeof id === "string" ? findOwnedReport(reports, id) : null))
+    .filter((card) => card !== null);
   const profile = await getProfile();
   const instructorName = profile?.full_name?.trim() || "";
   const today = israelToday();
@@ -262,10 +254,15 @@ export async function POST(request: Request) {
           messages,
           draft: currentDraft,
           reports,
+          shown,
           instructorName,
           today,
           timeoutMs: Math.max(5_000, deadline - Date.now()),
         });
+    // A clear request about saved reports is never outside Hili's subject.
+    if (result.offTopic && isClearReportRequest(userMessage)) {
+      result = { ...result, offTopic: false, action: "fill", missing: [], search: emptySearch() };
+    }
     if (
       !startNew &&
       !result.offTopic &&
@@ -281,81 +278,70 @@ export async function POST(request: Request) {
       : startNew
         ? "new"
         : resolveAction(result.action, userMessage);
+    // The model filled content from a longer message, so it describes a visit.
+    if (
+      action !== "fill" &&
+      result.action === "fill" &&
+      userMessage.split(/\s+/).length > 12 &&
+      hasGuidanceContent(applyChanges(emptyReportForm(), result.changes))
+    ) {
+      action = "fill";
+    }
     if (action === "new") startNew = true;
-    const searchQuery = result.searchQuery || userMessage;
-    let matches: HiliReportCard[] = [];
+
+    // "A new report for X" with nothing else to fill opens the same empty
+    // report that choosing an existing kindergarten opens in the form.
+    let lookup: HiliLookup | null = null;
+    if (action === "new" && !result.offTopic && reports.length) {
+      const asked = applyChanges(emptyReportForm(), result.changes);
+      const onlyPlace =
+        !hasGuidanceContent(asked) &&
+        (!asked.reportDate.trim() || asked.reportDate.trim() === today) &&
+        !result.changes.some(
+          (change) =>
+            ["kindergartenAddress", "kindergartenSymbol", "authority"].includes(change.field) &&
+            userMessage.includes(change.text)
+        );
+      const place = matchKindergartenByName(
+        reports,
+        mentionedKindergarten(reports, userMessage)?.kindergartenName || asked.kindergartenName
+      );
+      if (onlyPlace && place.status === "existing") {
+        lookup = visitAnswer(place.cards[0]);
+        action = "visit";
+        startNew = false;
+      } else if (onlyPlace && asksForExistingKindergarten(userMessage)) {
+        action = "visit";
+        startNew = false;
+        result = { ...result, search: emptySearch(), searchQuery: "" };
+      }
+    }
+
     let openedReport = null as Awaited<ReturnType<typeof loadOwnHiliReport>>;
-    let asCopy = action === "continue" || result.asCopy;
     let reply = result.offTopic ? HILI_OFF_TOPIC_REPLY : result.reply;
 
-    if (!result.offTopic && wantsLatestReport(userMessage)) {
-      const namedMatches = searchOwnHiliReports(reports, userMessage);
-      // גיבוי: אם החיפוש לא מצא לפי שם, נחזיר את הדוח האחרון ברשימה (ממוינת מהחדש לישן)
-      const latest = namedMatches[0] ?? (reports.length ? reports[0] : undefined);
-      if (latest) {
-        openedReport = await loadOwnHiliReport(auth.user.id, latest.id);
-        action = "open";
-        asCopy = false;
-        if (openedReport) {
-          reply = latest.kindergartenName
-            ? `נפתח הדוח האחרון שנשמר בחשבון, של ${latest.kindergartenName}. אפשר לבדוק ולערוך בטופס.`
-            : "נפתח הדוח האחרון שנשמר בחשבון. אפשר לבדוק ולערוך בטופס.";
-        } else {
-          matches = [latest];
-          reply = "נמצא הדוח האחרון שנשמר בחשבון. אפשר לפתוח אותו מהרשימה.";
+    if (!result.offTopic && action !== "fill" && action !== "new") {
+      lookup ??= await lookUpReports({
+        action,
+        message: userMessage,
+        model: result,
+        cards: reports,
+        shown,
+        draft: currentDraft,
+        today,
+        instructorName,
+        loadContent: () => loadOwnHiliContent(auth.user.id),
+      });
+      reply = lookup.reply;
+      if (lookup.open) {
+        openedReport = await loadOwnHiliReport(auth.user.id, lookup.open.id);
+        if (!openedReport) {
+          lookup = { ...lookup, open: null };
+          reply = "לא הצלחתי לפתוח את הדוח כרגע. אפשר לנסות שוב, או לפתוח אותו בעמוד הדוחות שלי.";
         }
-      } else {
-        reply = reports.length
-          ? "לא נמצא דוח שמור שמתאים לחיפוש. אפשר לנסות שם מעון, תאריך, או שם ממלא הדוח."
-          : "עדיין אין דוחות שמורים בחשבון. אפשר להתחיל דוח חדש.";
-      }
-    } else if (!result.offTopic && action === "search") {
-      const listRecent = wantsRecentReportList(userMessage);
-      matches = listRecent
-        ? reports.slice(0, 8)
-        : searchOwnHiliReports(reports, searchQuery);
-      if (!matches.length) {
-        reply = reports.length
-          ? "לא נמצא דוח שמור שמתאים לחיפוש. אפשר לנסות שם מעון, תאריך, או שם ממלא הדוח."
-          : "עדיין אין דוחות שמורים בחשבון. אפשר להתחיל דוח חדש.";
-      } else if (listRecent) {
-        reply = "אלה הדוחות האחרונים שנשמרו בחשבון. אפשר לבחור דוח לפתיחה.";
-      } else if (!reply) {
-        reply = "נמצאו דוחות שמורים בחשבון. אפשר לבחור דוח לפתיחה.";
       }
     }
-
-    if (
-      !result.offTopic &&
-      !wantsLatestReport(userMessage) &&
-      (action === "open" || action === "continue")
-    ) {
-      // Continuing copies a previous visit, so it needs the exact kindergarten.
-      const continued =
-        mentionedKindergarten(reports, userMessage)?.kindergartenName ||
-        currentDraft.kindergartenName;
-      const chosen =
-        action === "continue"
-          ? latestKindergartenReport(reports, continued)
-          : pickReportId(reports, result.reportId, searchQuery);
-      if (chosen) {
-        openedReport = await loadOwnHiliReport(auth.user.id, chosen.id);
-        asCopy = action === "continue" || result.asCopy;
-        if (openedReport) {
-          reply =
-            action === "continue"
-              ? `נפתח המשך מהביקור האחרון במעון ${chosen.kindergartenName || "השמור"}. אפשר לבדוק ולערוך בטופס.`
-              : `נפתח הדוח השמור של ${chosen.kindergartenName || "המעון"}. אפשר לבדוק ולערוך בטופס.`;
-        }
-      } else {
-        matches = searchOwnHiliReports(reports, searchQuery);
-        reply = matches.length
-          ? action === "continue"
-            ? "לא ברור מאיזה מעון להמשיך. אפשר לבחור ביקור מהרשימה, והוא ייפתח כדוח חדש."
-            : "נמצאו כמה דוחות. אפשר לבחור איזה דוח לפתוח."
-          : "לא נמצא דוח שמור לפתיחה. אפשר לחפש שוב, או להתחיל דוח חדש.";
-      }
-    }
+    const asCopy = lookup?.open?.how === "copy" || lookup?.pick === "copy";
 
     let changes: HiliChange[] = [];
     let kindergartenStatus: "existing" | "new" | "similar" | null = null;
@@ -428,12 +414,15 @@ export async function POST(request: Request) {
       reply,
       offTopic: result.offTopic,
       changes,
-      missing: result.missing,
+      missing: lookup ? [] : result.missing,
       readyForForm,
       action,
-      matches,
+      matches: lookup?.matches ?? [],
+      pick: lookup?.pick ?? "open",
+      delivery: lookup?.delivery ?? null,
       openedReport,
       asCopy,
+      newVisit: lookup?.open?.how === "visit",
       startNew,
       // The user asked for a new report, so it opens without another click.
       openNow: startNew && asksForNewReport(userMessage),
@@ -452,7 +441,9 @@ export async function POST(request: Request) {
         error:
           code === "provider_quota"
             ? "הילי לא זמינה כרגע בגלל מכסת הספק. אפשר למלא את הדוח בטופס הידני."
-            : code === "reply_too_long"
+            : code === "search_failed"
+              ? "לא הצלחתי לחפש בדוחות כרגע. אפשר לנסות שוב."
+              : code === "reply_too_long"
               ? "התיאור ארוך מדי לתשובה אחת. אפשר לחלק אותו לשתי הודעות, למשל לפי כיתות. הטקסט נשאר בתיבת הכתיבה."
               : code === "reply_timeout"
                 ? "התשובה התעכבה יותר מדי. הטקסט נשאר בתיבת הכתיבה, ואפשר לשלוח שוב. אם התיאור ארוך, כדאי לחלק אותו לשתי הודעות."

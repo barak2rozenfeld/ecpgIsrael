@@ -12,17 +12,20 @@ type PdfOptions = Parameters<typeof buildReportPdf>[1];
 export default function EmailReportDialog({
   form,
   buildPdf,
+  initialTo = "",
   onSent,
   onClose,
 }: {
   form: ReportForm;
+  /** Filled in for the user, who still has to press send. */
+  initialTo?: string;
   buildPdf: (options?: PdfOptions) => ReturnType<typeof buildReportPdf>;
   onSent?: () => void;
   onClose: () => void;
 }) {
   const id = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [to, setTo] = useState("");
+  const [to, setTo] = useState(initialTo);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sentTo, setSentTo] = useState("");

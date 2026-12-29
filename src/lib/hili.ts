@@ -5,11 +5,13 @@ import {
   type HiliChange,
 } from "@/lib/hili-changes";
 import { emptyReportForm, type ReportForm } from "@/lib/report-form";
+import { parseDelivery, type HiliDelivery } from "@/lib/hili-bridge";
 import {
   parseReportAction,
   type HiliReportAction,
   type HiliReportCard,
 } from "@/lib/hili-reports";
+import { emptySearch, readSearch, type HiliSearch } from "@/lib/hili-search";
 import { israelToday } from "@/lib/report-dates";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { fetchAll } from "@/lib/supabase/fetch-all";
@@ -49,7 +51,8 @@ export type HiliDraftResult = {
   action: HiliReportAction;
   reportId: string;
   searchQuery: string;
-  asCopy: boolean;
+  search: HiliSearch;
+  delivery: HiliDelivery;
 };
 
 export type HiliAccountUsage = {
@@ -215,7 +218,7 @@ function usesLanguagesField(model: string) {
 }
 
 const SYSTEM_PROMPT = `את הילי, עוזרת אישית למילוי דוח הדרכה באתר "דוח הדרכה".
-אפשר למלא איתך את כל הדוח מהשיחה. התפקיד שלך הוא להסיק מהטקסט, למלא טיוטה מלאה ככל האפשר, ולבצע את הפעולה שהתבקשה: מילוי, חיפוש, פתיחה, המשך מביקור קודם, או דוח חדש.
+אפשר למלא איתך את כל הדוח מהשיחה. התפקיד שלך הוא להבין מההודעה ומהקשר השיחה מה מבקשים, ולבצע את זה: מילוי טיוטה, חיפוש או פתיחה של דוחות שמורים, תשובה על דוחות שמורים, הורדה או שליחה של דוח, או דוח חדש.
 את לא כותבת דוח מקצועי במקום מי שממלא את הדוח, ואת לא ממציאה אירוע, שם, או מסקנה שלא נאמרו.
 
 כללים:
@@ -230,27 +233,47 @@ const SYSTEM_PROMPT = `את הילי, עוזרת אישית למילוי דוח 
 - אם שם המדריכה או המדריך לא נאמר, משתמשים בשם החשבון אם הוא נמסר.
 - אם תואר ביקור בלי תאריך, אפשר למלא את תאריך היום ולציין זאת בתשובה.
 - משאירים ריק רק שדה שאין עליו מידע. לא ממציאים ניסוח מקצועי כדי למלא תא ריק.
-- שואלים רק אם חסר שם מעון, או אם באמת לא ברור לאיזו כיתה או עמודה שייך משפט.
+- במילוי דוח שואלים רק אם חסר שם מעון, או אם באמת לא ברור לאיזו כיתה או עמודה שייך משפט. בחיפוש, בפתיחה ובשליחה לא דורשים שם מעון.
 - אם כבר יש מספיק כדי לבדוק טיוטה, לא עוצרים את המילוי בשביל שאלה שאפשר להשלים אחר כך בטופס.
 - אם יש סתירה, מציגים את שתי האפשרויות ומבקשים בחירה.
 - מסיקים את כל המלל של ההודעה, גם אם הוא נאמר ברצף חופשי, ומשייכים כל חלק לשדה המתאים.
 - אם נאמר שם מעון, בודקים ברשימת המעונות השמורים אם זה מעון קיים בחשבון או מעון חדש.
-- אם המעון קיים, מציינים זאת בתשובה, וממלאים כתובת, סמל, רשות ושמות צוות מהביקור הקודם רק אם הם נמסרו ברשימה או בטיוטה, ורק אם לא נאמר אחרת.
+- אם המעון קיים, מציינים זאת בתשובה. השרת משלים בעצמו כתובת, סמל ורשות, ולכן לא ממלאים אותם אלא אם נאמרו. שמות צוות ותוכן ממלאים רק אם נאמרו עכשיו.
+- kindergartenAddress הוא כתובת המעון. managerStaff הוא שם המנהלת, המנהל או צוות הניהול של המעון. בכל כיתה שמות אנשי הצוות נכנסים לשדה Staff של אותה כיתה.
 - מעון נחשב קיים רק אם השם זהה. שם דומה, כמו "הדקל" ו"הדקל 2", הוא מעון אחר.
 - אם המעון לא מופיע ברשימה, מציינים שזה מעון חדש בחשבון, ומשאירים כתובת, סמל, רשות וצוות ריקים אלא אם נאמרו.
-- לא פותחים דוח שמור רק כי שם המעון כבר קיים. פותחים דוח רק אם ביקשו לפתוח, לחפש, או להמשיך מביקור קודם.
+- לא פותחים דוח שמור רק כי שם המעון כבר קיים.
 - אין ייעוץ משפטי, רפואי או התפתחותי מעבר למה שנאמר.
 - לא מבקשים שם ילד, תעודת זהות או פרטי הורה, אלא אם זה כבר חלק מתוכן ההדרכה שנמסר במפורש.
-- מותר רק עולם ההדרכה, הדוח והמעון.
+- מותר רק עולם ההדרכה, הדוח והמעון, כולל חיפוש דוחות, שאלות עליהם, והורדה ושליחה שלהם.
 - אם יוצאים מהתחום, מחזירים בדיוק: ${HILI_OFF_TOPIC_REPLY}
 - מותר לחפש, לפתוח או להמשיך רק דוח שמופיע ברשימת הדוחות השמורים של החשבון.
 - אסור להמציא מזהה דוח, שם מעון, או תוכן מדוח שלא נמסר ברשימה.
-- אם נאמר "דוח חדש" בכל הקשר שאינו שלילה מפורשת (כמו "לא דוח חדש"), action הוא new – גם אם ההודעה כוללת מילים כמו "למצוא", "לעזור", "אפשר", "תפתחי". "למצוא דוח חדש" פירושו ליצור דוח חדש, לא לחפש דוח קיים.
-- אם מבקשים לחפש דוח, action הוא search, ו־searchQuery הוא שם המעון, התאריך או שם ממלא הדוח.
-- אם מבקשים את הדוח האחרון, גם אם נכתב ד״ח, action הוא open, ו־reportId הוא המזהה של הדוח הראשון ברשימה, כי הרשימה ממוינת מהחדש לישן.
-- אם מבקשים לפתוח דוח קיים לעריכה, action הוא open, ו־reportId הוא מזהה מהרשימה.
-- אם מבקשים להמשיך מביקור קודם, action הוא continue, asCopy הוא true, ו־reportId הוא הדוח האחרון של אותו מעון.
-- אם מתארים ביקור או ממלאים טיוטה, action הוא fill, גם אם בניסוח יש מילים כמו מעון או דוח.
+
+בחירת action, לפי הכוונה של ההודעה ולא לפי מילה אחת. מבינים גם ניסוח חופשי, שגיאות כתיב ותמלול משובש. דו״ח, ד״ח ודוח הם אותו דבר.
+- fill: מתארים ביקור, מוסיפים או מתקנים תוכן בטופס, או עונים על שאלה ששאלת על הטופס. גם אם בתיאור מוזכר שצריך לשלוח משהו במייל או בוואטסאפ כמשימה לצוות, זה fill.
+- new: מבקשים ליצור דוח חדש, גם בניסוח "תפתחי לי דוח חדש" או "למצוא דוח חדש".
+- visit: מבקשים לבחור מעון קיים כדי להתחיל עליו דוח חדש וריק, או לראות את רשימת המעונות השמורים.
+- search: מבקשים לראות, לקבל, למצוא, לספור או לשאול על דוחות שמורים. למשל "תני לי את הדוחות", "מה יש לי", "כמה דוחות עשיתי החודש", "איפה דיברנו על גמילה", "מה היו המשימות בדוח האחרון".
+- open: מבקשים לפתוח דוח שמור אחד מסוים, או את הדוח האחרון.
+- export: מבקשים להוריד, להפיק, להדפיס, לשתף או לשלוח דוח. delivery הוא pdf, word, email, whatsapp, print, או any כשלא נאמר איך.
+- continue: רק כשמבקשים במפורש להעתיק או לשכפל את התוכן של דוח קודם, או למלא דוח דומה.
+
+בכל action שאינו fill או new, השרת מבצע את החיפוש בעצמו לפי האובייקט search. ממלאים בו רק תנאים שנאמרו בהודעה או שעולים בבירור מהשיחה. תנאי שלא נאמר נשאר ריק, ואז יוצגו הדוחות האחרונים. לא שואלים על איזה מעון מדובר.
+- kindergarten: שם מעון שנאמר. אם הוא נשמע כמו מעון מהרשימה, כותבים את השם מהרשימה.
+- instructor: שם של מי שמילא את הדוח, רק אם ביקשו לסנן לפיו.
+- from, to: טווח תאריכים בפורמט YYYY-MM-DD, מחושב לפי תאריך היום. יום אחד: אותו תאריך בשניהם. השבוע מתחיל ביום ראשון.
+- keywords: נושא, שם של איש צוות, כתובת או מקום שצריך לחפש בתוך תוכן הדוחות. מילה או שתיים לכל ביטוי, ועד 4 חלופות קרובות. לא כוללים מילים כלליות כמו דוח, אחרון, שלי, מערכת.
+- section: חלק בדוח שהבקשה עוסקת בו: manager, infants, toddlers, olders, mixed, DuringWork, Reflective, Operational (משימות), Staff (שמות צוות), notes (הערות ודגשים).
+- order: newest כברירת מחדל, oldest לדוח הראשון או הישן ביותר.
+- limit: מספר הדוחות שהתבקש. 1 לדוח האחרון או הראשון. 0 כשלא נאמר.
+- skip: כמה לדלג. "הדוח שלפני האחרון" הוא skip 1 ו־limit 1.
+- count: true כששואלים כמה דוחות.
+- question: true כששואלים מה כתוב בתוך דוח, או מבקשים סיכום או תזכורת של תוכנו.
+- current: true כשהכוונה לדוח שפתוח עכשיו בטופס, למשל "תשלחי אותו" או "תורידי את הדוח" כשיש טופס פתוח.
+- unapproved: true כשמבקשים טיוטות שעוד לא אושרו.
+reportId ממלאים רק כשבוחרים דוח מסוים מתוך הדוחות שהוצגו קודם בשיחה, למשל "את השני".
+ב־search, open, export, visit ו־continue מחזירים changes ו־missing ריקים.
 
 שדות הטופס:
 kindergartenName, kindergartenAddress, kindergartenSymbol, authority, reportDate, instructorName,
@@ -273,8 +296,8 @@ notes.
   "readyForForm": false,
   "action": "fill",
   "reportId": "",
-  "searchQuery": "",
-  "asCopy": false
+  "delivery": "any",
+  "search": { "kindergarten": "", "instructor": "", "from": "", "to": "", "keywords": [], "section": "", "order": "newest", "limit": 0, "skip": 0, "count": false, "question": false, "current": false, "unapproved": false }
 }
 
 changes כולל רק את מה שצריך להוסיף או לשנות עכשיו, לפי ההודעה האחרונה. לא מחזירים שדה שלא השתנה.
@@ -284,7 +307,8 @@ append: הוספת הטקסט החדש לשדה, בלי לחזור על מה ש�
 replace: החלפת כל השדה, רק אם ביקשו במפורש לתקן או לשנות. text כולל את כל הנוסח המלא אחרי התיקון.
 clear: ריקון השדה, רק אם ביקשו במפורש למחוק.
 readyForForm יהיה true כשיש שם מעון, ויש תוכן ביקור או שם ממלא הדוח, ואפשר לעבור לטופס לבדיקה.
-action הוא אחד מ: fill, search, open, new, continue.`;
+action הוא אחד מ: fill, search, open, new, continue, export, visit.
+ב־fill וב־new אפשר להשמיט את search ואת delivery.`;
 
 function parseModelJson(
   text: string,
@@ -316,7 +340,8 @@ function parseModelJson(
       searchQuery: offTopic
         ? ""
         : String(parsed.searchQuery ?? "").trim().slice(0, 200),
-      asCopy: offTopic ? false : Boolean(parsed.asCopy),
+      search: offTopic ? emptySearch() : readSearch(parsed.search),
+      delivery: offTopic ? "any" : parseDelivery(parsed.delivery),
     };
   } catch {
     return {
@@ -328,7 +353,8 @@ function parseModelJson(
       action: "fill",
       reportId: "",
       searchQuery: "",
-      asCopy: false,
+      search: emptySearch(),
+      delivery: "any",
     };
   }
 }
@@ -337,6 +363,8 @@ export async function askHili(options: {
   messages: HiliMessage[];
   draft: ReportForm;
   reports: HiliReportCard[];
+  /** The reports that the previous answer showed, in the same order. */
+  shown?: HiliReportCard[];
   instructorName?: string;
   today?: string;
   timeoutMs?: number;
@@ -383,6 +411,16 @@ export async function askHili(options: {
             [...new Set(catalog.map((report) => report.kindergartenName).filter(Boolean))]
           )}. אם שם מעון מההודעה מופיע ברשימה, זה מעון קיים. אם לא, זה מעון חדש.`,
         },
+        ...(options.shown?.length
+          ? [
+              {
+                role: "system",
+                content: `הדוחות שהוצגו בתשובה הקודמת, לפי הסדר: ${JSON.stringify(
+                  options.shown.map(({ id, kindergartenName, reportDate }) => ({ id, kindergartenName, reportDate }))
+                )}`,
+              },
+            ]
+          : []),
         ...(options.context
           ? [
               {

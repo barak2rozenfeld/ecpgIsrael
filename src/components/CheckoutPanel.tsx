@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import LegalCheckbox from "@/components/LegalCheckbox";
 import { isPaddleConfigured } from "@/lib/paddle";
-import { loadPaddle } from "@/lib/paddle-browser";
+import { CHECKOUT_CLOSED_EVENT, loadPaddle } from "@/lib/paddle-browser";
 import { bindCheckoutEscape, checkoutLocale } from "@/lib/paddle-checkout";
 import type { BuyablePlan } from "@/lib/plan-choice";
 
@@ -37,6 +37,13 @@ export default function CheckoutPanel({
   const [signatureError, setSignatureError] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [left, setLeft] = useState(false);
+
+  useEffect(() => {
+    const onClosed = () => setLeft(true);
+    window.addEventListener(CHECKOUT_CLOSED_EVENT, onClosed);
+    return () => window.removeEventListener(CHECKOUT_CLOSED_EVENT, onClosed);
+  }, []);
 
   useEffect(() => {
     // Loaded ahead of time. A failure is shown only when the button is used.
@@ -45,6 +52,7 @@ export default function CheckoutPanel({
 
   async function openCheckout() {
     setError("");
+    setLeft(false);
     if (needsApproval && !approved) {
       setApprovalError("כדי להמשיך לתשלום צריך לאשר את התנאים.");
       document.getElementById("checkout-legal")?.focus();
@@ -156,6 +164,13 @@ export default function CheckoutPanel({
           />
         </div>
       ) : null}
+      <div role="status">
+        {left ? (
+          <p className="mt-5 rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold leading-6 text-amber-950">
+            חלון התשלום נסגר והתשלום לא הושלם. החשבון נשמר, ואפשר להמשיך לתשלום עכשיו או מאוחר יותר מהאזור שלי. אין צורך להירשם שוב.
+          </p>
+        ) : null}
+      </div>
       {isPaddleConfigured ? (
         <button
           type="button"
@@ -163,7 +178,7 @@ export default function CheckoutPanel({
           disabled={busy}
           className="mt-6 w-full rounded-full gradient-bg px-6 py-3.5 text-base font-bold text-white shadow-lg shadow-violet-500/30 disabled:opacity-70"
         >
-          {busy ? "פתיחת הקופה…" : "לתשלום מאובטח"}
+          {busy ? "פתיחת הקופה…" : left ? "חזרה לתשלום" : "לתשלום מאובטח"}
         </button>
       ) : (
         <p className="mt-6 text-center text-slate-700">הקופה עדיין לא מחוברת.</p>
@@ -176,9 +191,12 @@ export default function CheckoutPanel({
       <p className="mt-4 text-center text-sm text-slate-600">
         חלון התשלום של Paddle אינו זמין בעברית, ומוצג באנגלית או בשפת הדפדפן.
       </p>
-      <p className="mt-4 text-center text-sm">
+      <p className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-center text-sm">
         <Link href="/prices" className={linkCls}>
           בחירת מסלול אחר
+        </Link>
+        <Link href="/home" className={linkCls}>
+          {left ? "לאזור שלי" : "להשלים מאוחר יותר"}
         </Link>
       </p>
     </div>

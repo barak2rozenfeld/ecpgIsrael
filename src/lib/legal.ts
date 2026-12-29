@@ -1,5 +1,5 @@
 export const TERMS_VERSION = "2026-12-29-1";
-export const PRIVACY_VERSION = "2026-12-29-2";
+export const PRIVACY_VERSION = "2026-12-29-3";
 
 /**
  * Versions that a buyer could approve before paying. When a version changes,
@@ -13,4 +13,5 @@ export const CHECKOUT_PRIVACY_VERSIONS = [
   "2026-12-27-2",
   "2026-12-29-1",
   "2026-12-29-2",
+  "2026-12-29-3",
 ];

@@ -6,7 +6,7 @@ import LegalCheckbox from "@/components/LegalCheckbox";
 import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, passwordIssue } from "@/lib/password";
 import { emailIssue } from "@/lib/validate";
 
-type Step = "email" | "code" | "details";
+type Step = "email" | "code" | "again" | "details";
 
 const inputCls =
   "w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition-colors focus:border-violet-700 focus:ring-4 focus:ring-violet-200";
@@ -167,6 +167,17 @@ export default function JoinForm({
         return;
       }
       setAgain(Boolean(data.again));
+      setStep(data.again ? "again" : "details");
+    });
+  }
+
+  async function keepAccount() {
+    await run(async () => {
+      const data = await post("/api/auth/code/verify", { email: email.trim(), code, keep: true });
+      if (data.status === "signed-in") {
+        window.location.assign(target);
+        return;
+      }
       setStep("details");
     });
   }
@@ -211,7 +222,13 @@ export default function JoinForm({
   }
 
   const title =
-    step === "email" ? "מה האימייל שלך?" : step === "code" ? "הקוד מהמייל" : "פתיחת החשבון";
+    step === "email"
+      ? "מה האימייל שלך?"
+      : step === "code"
+        ? "הקוד מהמייל"
+        : step === "again"
+          ? "החשבון כבר קיים"
+          : "פתיחת החשבון";
   const loginHref = `/login?next=${encodeURIComponent(target)}`;
 
   return (
@@ -305,6 +322,46 @@ export default function JoinForm({
               </button>
             </div>
           </form>
+        ) : null}
+
+        {step === "again" ? (
+          <div className="mt-6 space-y-4">
+            <p className="text-center text-sm leading-6 text-slate-700">
+              עם האימייל{" "}
+              <span dir="ltr" className="font-semibold break-all text-slate-900">
+                {email.trim()}
+              </span>{" "}
+              כבר נפתח חשבון, והתשלום עוד לא הושלם. אפשר להמשיך עם השם והסיסמה שנשמרו, או למלא אותם מחדש.
+            </p>
+            <button type="button" onClick={keepAccount} disabled={busy} className={buttonCls}>
+              {busy ? "רגע…" : planName ? "המשך לתשלום עם הפרטים השמורים" : "כניסה עם הפרטים השמורים"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setError("");
+                setInfo("");
+                setStep("details");
+              }}
+              disabled={busy}
+              className="w-full rounded-xl border border-violet-200 bg-white px-5 py-3 text-base font-semibold text-violet-800 disabled:opacity-60"
+            >
+              מילוי פרטים וסיסמה מחדש
+            </button>
+            <div className="flex justify-between gap-3 text-sm">
+              <button
+                type="button"
+                onClick={() => sendCode()}
+                disabled={busy || wait > 0}
+                className={`${linkCls} disabled:text-slate-500 disabled:no-underline`}
+              >
+                שליחת קוד חדש
+              </button>
+              <button type="button" onClick={changeEmail} className={linkCls}>
+                החלפת אימייל
+              </button>
+            </div>
+          </div>
         ) : null}
 
         {step === "details" ? (

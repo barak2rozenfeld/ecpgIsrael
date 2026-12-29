@@ -7,6 +7,10 @@ import {
   paddleEnvironment,
 } from "@/lib/paddle";
 
+/** Sent on the window when the payment window was closed without paying. */
+export const CHECKOUT_CLOSED_EVENT = "dh:checkout-closed";
+let paid = false;
+
 let paddlePromise: Promise<Paddle | undefined> | null = null;
 let loadedCustomerId: string | null = null;
 
@@ -47,7 +51,11 @@ export function loadPaddle(paddleCustomerId?: string | null) {
       environment: paddleEnvironment,
       pwCustomer: nextCustomerId ? { id: nextCustomerId } : {},
       eventCallback: (event) => {
+        if (event.name === "checkout.closed" && !paid) {
+          window.dispatchEvent(new Event(CHECKOUT_CLOSED_EVENT));
+        }
         if (event.name !== "checkout.completed") return;
+        paid = true;
         const transactionId = event.data?.transaction_id;
         if (!transactionId) return;
         try {
