@@ -111,6 +111,7 @@ const STABLE_KINDERGARTEN_FIELDS = [
   "kindergartenName",
   "kindergartenSymbol",
   "authority",
+  "managerStaff",
   "infantsStaff",
   "toddlersStaff",
   "oldersStaff",

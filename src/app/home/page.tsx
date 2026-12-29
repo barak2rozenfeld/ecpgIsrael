@@ -131,7 +131,7 @@ export default async function SignedInHomePage({
             {features.canAccessHistory
               ? "אפשר למלא דוח חדש, או לפתוח דוחות שכבר נשמרו."
               : canOpenReport
-                ? "אפשר למלא דוח הדרכה, להפיק PDF ולשתף בוואטסאפ."
+                ? "אפשר למלא דוח הדרכה, להוריד PDF או Word ולשלוח בוואטסאפ או במייל."
                 : pendingInvite && pendingOrgName
                   ? "אחרי אישור ההזמנה לארגון אפשר ליצור דוח."
                   : noPlanText}
@@ -177,7 +177,7 @@ export default async function SignedInHomePage({
               >
                 <h2 className="text-xl font-extrabold text-slate-900">מילוי דוח</h2>
                 <p className="mt-2 text-sm text-slate-700">
-                  אפשר למלא את טופס ההדרכה, להפיק PDF ולשתף בוואטסאפ.
+                  אפשר למלא את טופס ההדרכה, להוריד PDF או Word ולשלוח בוואטסאפ או במייל.
                 </p>
               </Link>
             ) : (
@@ -206,7 +206,7 @@ export default async function SignedInHomePage({
                   הדוחות שלי
                 </h2>
                 <p className="mt-2 text-sm text-slate-700">
-                  אפשר לסנן דוחות שנשמרו, לצפות בדוח, להוריד PDF, להדפיס, למלא דוח דומה או למחוק.
+                  אפשר לסנן דוחות שנשמרו, לצפות בדוח, לשלוח בוואטסאפ או במייל, להוריד PDF או Word, למלא דוח דומה או למחוק.
                 </p>
               </Link>
             ) : (
@@ -275,7 +275,7 @@ export default async function SignedInHomePage({
             </dl>
             <p className="mt-4 text-sm text-slate-700">
               {features.plan === "basic"
-                ? "במסלול הבסיסי אפשר למלא דוח, להפיק PDF ולשתף בוואטסאפ."
+                ? "במסלול הבסיסי אפשר למלא דוח, להוריד PDF או Word ולשלוח בוואטסאפ או במייל."
                 : features.canSaveHistory
                   ? "במסלול הזה הדוח נשמר אוטומטית, ואפשר לחזור לדוחות שלי, לבחור מעון קיים ולהוסיף לוגו."
                 : features.canAccessHistory

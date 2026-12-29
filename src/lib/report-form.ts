@@ -9,7 +9,7 @@ export type ReportRow = {
 };
 
 export const REPORT_ROWS: ReportRow[] = [
-  { key: "manager", label: "ניהול המעון", color: "#6d28d9", bg: "#f3e8ff", staff: false },
+  { key: "manager", label: "ניהול המעון", color: "#6d28d9", bg: "#f3e8ff", staff: true },
   { key: "infants", label: "תינוקות", color: "#1e40af", bg: "#dbeafe", staff: true },
   { key: "toddlers", label: "פעוטות", color: "#065f46", bg: "#d1fae5", staff: true },
   { key: "olders", label: "בוגרים", color: "#92400e", bg: "#fef3c7", staff: true },
@@ -17,6 +17,17 @@ export const REPORT_ROWS: ReportRow[] = [
 ];
 
 export const REPORT_COLS = ["DuringWork", "Reflective", "Operational"] as const;
+
+/** Table headings, the same in the PDF and in the Word file. */
+export const REPORT_HEADINGS = [
+  "כיתות / סוג ההדרכה",
+  "הדרכה תוך כדי עבודה",
+  "הדרכה רפלקטיבית",
+  "משימות אופרטיביות",
+] as const;
+
+/** Largest PDF that is sent by email. The server refuses a request above 4.5MB. */
+export const MAX_EMAIL_PDF_BYTES = 4_000_000;
 
 /** Set to "1" while text that Hili wrote was not yet checked by the user. */
 export const HILI_REVIEW = "hiliReview";
@@ -125,7 +136,7 @@ export function reportToForm(report: {
   return form;
 }
 
-export function reportFileName(form: ReportForm) {
+export function reportFileName(form: ReportForm, extension: "pdf" | "docx" = "pdf") {
   const name = form.kindergartenName.trim() || "מעון";
   const parts = (form.reportDate || "").split(/[/.\-]/);
   let date = form.reportDate;
@@ -144,5 +155,5 @@ export function reportFileName(form: ReportForm) {
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 60);
-  return `${[safe(name) || "מעון", safe(date)].filter(Boolean).join("_")}.pdf`;
+  return `${[safe(name) || "מעון", safe(date)].filter(Boolean).join("_")}.${extension}`;
 }

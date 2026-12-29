@@ -45,21 +45,7 @@ export default function SignaturePad({
     const context = canvas.getContext("2d");
     if (!context) return;
     context.scale(ratio, ratio);
-    // Returning from the summary remounts the pad. The saved drawing is put back.
-    if (value) {
-      const image = new Image();
-      image.onload = () => {
-        context.clearRect(0, 0, width, height);
-        context.drawImage(image, 0, 0, width, height);
-      };
-      image.src = value;
-      hasInkRef.current = true;
-      setHasInk(true);
-      return;
-    }
     drawPlaceholder(context, width, height);
-    // The first paint uses the signature that was already on the form.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // A signature cleared from outside (for example a form reset) clears the

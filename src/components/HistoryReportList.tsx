@@ -4,6 +4,7 @@ import { hebrewError } from "@/lib/hebrew-error";
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import EmailReportDialog from "@/components/EmailReportDialog";
 import ReportDocument from "@/components/ReportDocument";
 import type { SavedReport } from "@/components/ReportPlanTools";
 import { reportDateInRange } from "@/lib/report-dates";
@@ -12,8 +13,19 @@ import {
   emptyReportForm,
   reportFileName,
   reportToForm,
+  type ReportForm,
 } from "@/lib/report-form";
+import { downloadReportDocx } from "@/lib/report-docx";
 import { buildReportPdf } from "@/lib/report-pdf";
+import {
+  SHARE_BLOCKED_NOTE,
+  SHARE_FALLBACK_NOTE,
+  SHARE_READY_NOTE,
+  pdfFileFromBlob,
+  reportShareText,
+  sharePreparedPdf,
+  whatsappLink,
+} from "@/lib/share-report";
 import { useBrandLogo } from "@/lib/use-brand-logo";
 
 function uniqueValues(values: string[]) {
@@ -21,6 +33,9 @@ function uniqueValues(values: string[]) {
     (a, b) => a.localeCompare(b, "he")
   );
 }
+
+const sendCls =
+  "rounded-full border border-violet-200 bg-white px-3 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50 disabled:opacity-60";
 
 export default function HistoryReportList({
   reports: initialReports,
@@ -42,6 +57,18 @@ export default function HistoryReportList({
   const [pdfForm, setPdfForm] = useState(emptyReportForm);
   const [pdfBusyId, setPdfBusyId] = useState<string | null>(null);
   const pdfRef = useRef<HTMLDivElement>(null);
+  const [emailReport, setEmailReport] = useState<SavedReport | null>(null);
+  const [share, setShare] = useState<{
+    id: string;
+    note: string;
+    needsTap: boolean;
+    link: string;
+  } | null>(null);
+  const preparedShare = useRef<{
+    id: string;
+    file: File;
+    pdf: Awaited<ReturnType<typeof buildReportPdf>>;
+  } | null>(null);
   const hasFilters = Boolean(
     query.trim() || kindergarten || instructor || dateFrom || dateTo
   );
@@ -77,26 +104,79 @@ export default function HistoryReportList({
     });
   }, [reports, query, kindergarten, instructor, dateFrom, dateTo]);
 
-  async function downloadPdf(report: SavedReport) {
+  /** Draw the report in the hidden document, and return its node. */
+  async function renderReport(form: ReportForm) {
+    setPdfForm(form);
+    await logoReady();
+    const node = pdfRef.current;
+    if (!node) throw new Error("הדוח לא מוכן להורדה");
+    return node;
+  }
+
+  async function withReport(
+    report: SavedReport,
+    failure: string,
+    work: (form: ReportForm) => Promise<void>
+  ) {
     // All rows share one hidden document, so only one file is prepared at a time.
     if (pdfLock.current) return;
     pdfLock.current = true;
     setError("");
+    setShare(null);
     setPdfBusyId(report.id);
-    const form = reportToForm(report);
-    setPdfForm(form);
     try {
-      await logoReady();
-      const node = pdfRef.current;
-      if (!node) throw new Error("הדוח לא מוכן להורדה");
-      const pdf = await buildReportPdf(node);
-      pdf.save(reportFileName(form));
+      await work(reportToForm(report));
     } catch (err) {
-      setError(hebrewError(err, "הורדת קובץ ה־PDF נכשלה"));
+      setError(hebrewError(err, failure));
     } finally {
       pdfLock.current = false;
       setPdfBusyId(null);
     }
+  }
+
+  function downloadPdf(report: SavedReport) {
+    return withReport(report, "הורדת קובץ ה־PDF נכשלה", async (form) => {
+      const pdf = await buildReportPdf(await renderReport(form));
+      pdf.save(reportFileName(form));
+    });
+  }
+
+  function downloadWord(report: SavedReport) {
+    return withReport(report, "הורדת קובץ ה־Word נכשלה", async (form) => {
+      await logoReady();
+      await downloadReportDocx(form, brandLogo);
+    });
+  }
+
+  function shareWhatsApp(report: SavedReport) {
+    return withReport(report, "השיתוף נכשל", async (form) => {
+      // A second tap shares the file that the first one made, without waiting.
+      let ready = preparedShare.current;
+      if (ready?.id !== report.id) {
+        const pdf = await buildReportPdf(await renderReport(form));
+        const file = await pdfFileFromBlob(pdf.output("blob"), reportFileName(form));
+        ready = preparedShare.current = { id: report.id, file, pdf };
+      }
+      const { file, pdf } = ready;
+      const result = await sharePreparedPdf({
+        file,
+        title: form.kindergartenName,
+        text: reportShareText(form.kindergartenName),
+        download: () => pdf.save(reportFileName(form)),
+      });
+      if (result === "needs-tap") {
+        setShare({ id: report.id, note: SHARE_READY_NOTE, needsTap: true, link: "" });
+      } else if (result === "fallback") {
+        setShare({ id: report.id, note: SHARE_FALLBACK_NOTE, needsTap: false, link: "" });
+      } else if (result === "blocked") {
+        setShare({
+          id: report.id,
+          note: SHARE_BLOCKED_NOTE,
+          needsTap: false,
+          link: whatsappLink(reportShareText(form.kindergartenName)),
+        });
+      }
+    });
   }
 
   async function deleteReport(id: string) {
@@ -232,7 +312,7 @@ export default function HistoryReportList({
           {filtered.map((report) => (
             <li
               key={report.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200"
+              className="space-y-3 rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200"
             >
               <div>
                 <p className="font-bold text-slate-900">
@@ -248,6 +328,68 @@ export default function HistoryReportList({
                   </p>
                 ) : null}
               </div>
+              {report.data?.[HILI_REVIEW] === "1" ? null : (
+                <div
+                  role="group"
+                  aria-label={`שליחה והורדה, ${report.kindergarten_name || "מעון"}`}
+                  className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+                >
+                  <button
+                    type="button"
+                    onClick={() => shareWhatsApp(report)}
+                    disabled={pdfBusyId !== null}
+                    className="rounded-full bg-emerald-800 px-3 py-2 text-sm font-bold text-white disabled:opacity-60"
+                  >
+                    {share?.id === report.id && share.needsTap ? "לשיתוף הקובץ" : "וואטסאפ"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShare(null);
+                      setEmailReport(report);
+                    }}
+                    disabled={pdfBusyId !== null}
+                    className={sendCls}
+                  >
+                    שליחה במייל
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadPdf(report)}
+                    disabled={pdfBusyId !== null}
+                    className={sendCls}
+                  >
+                    הורדת PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadWord(report)}
+                    disabled={pdfBusyId !== null}
+                    className={sendCls}
+                  >
+                    הורדת Word
+                  </button>
+                </div>
+              )}
+              {pdfBusyId === report.id ? (
+                <p role="status" className="text-sm font-semibold text-slate-700">
+                  מכינים את הקובץ…
+                </p>
+              ) : null}
+              {share?.id === report.id ? (
+                <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">
+                  {share.note}
+                  {share.link ? (
+                    <>
+                      {" "}
+                      <a href={share.link} target="_blank" rel="noopener noreferrer" className="font-bold underline">
+                        פתיחת וואטסאפ
+                        <span className="sr-only"> (נפתח בחלון חדש)</span>
+                      </a>
+                    </>
+                  ) : null}
+                </p>
+              ) : null}
               <div className="flex flex-wrap gap-2">
                 <Link
                   href={`/history/${encodeURIComponent(report.id)}`}
@@ -262,16 +404,7 @@ export default function HistoryReportList({
                   >
                     בדיקה ואישור
                   </Link>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => downloadPdf(report)}
-                    disabled={pdfBusyId !== null}
-                    className="rounded-full border border-violet-200 bg-white px-4 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50 disabled:opacity-60"
-                  >
-                    {pdfBusyId === report.id ? "הכנה" : "הורדת PDF"}
-                  </button>
-                )}
+                ) : null}
                 <Link
                   href={`/report?from=${encodeURIComponent(report.id)}`}
                   className="rounded-full border border-violet-200 bg-white px-4 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50"
@@ -291,6 +424,15 @@ export default function HistoryReportList({
           ))}
         </ul>
       )}
+      {emailReport ? (
+        <EmailReportDialog
+          form={reportToForm(emailReport)}
+          buildPdf={async (options) =>
+            buildReportPdf(await renderReport(reportToForm(emailReport)), options)
+          }
+          onClose={() => setEmailReport(null)}
+        />
+      ) : null}
       <div
         aria-hidden
         style={{

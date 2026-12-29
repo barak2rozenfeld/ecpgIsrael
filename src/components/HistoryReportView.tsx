@@ -3,9 +3,11 @@
 import { hebrewError } from "@/lib/hebrew-error";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import EmailReportDialog from "@/components/EmailReportDialog";
 import ReportDocument, { UnapprovedPrintNote } from "@/components/ReportDocument";
 import type { SavedReport } from "@/components/ReportPlanTools";
 import { HILI_REVIEW, reportFileName, reportToForm } from "@/lib/report-form";
+import { downloadReportDocx } from "@/lib/report-docx";
 import { buildReportPdf } from "@/lib/report-pdf";
 import { useBrandLogo } from "@/lib/use-brand-logo";
 import {
@@ -33,6 +35,7 @@ export default function HistoryReportView({ report }: { report: SavedReport }) {
   const [shareNeedsTap, setShareNeedsTap] = useState(false);
   const [shareLink, setShareLink] = useState("");
   const [checkedHere, setCheckedHere] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
   /** Text that Hili wrote leaves the site only after a person approved it. */
   const needsReview = form[HILI_REVIEW] === "1" && !checkedHere;
 
@@ -86,6 +89,19 @@ export default function HistoryReportView({ report }: { report: SavedReport }) {
       pdf.save(reportFileName(form));
     } catch (err) {
       setError(hebrewError(err, "הורדת קובץ ה־PDF נכשלה"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function downloadWord() {
+    setBusy(true);
+    setError("");
+    try {
+      await logoReady();
+      await downloadReportDocx(form, brandLogo);
+    } catch (err) {
+      setError(hebrewError(err, "הורדת קובץ ה־Word נכשלה"));
     } finally {
       setBusy(false);
     }
@@ -160,11 +176,27 @@ export default function HistoryReportView({ report }: { report: SavedReport }) {
         </button>
         <button
           type="button"
+          onClick={() => setEmailOpen(true)}
+          disabled={busy || needsReview}
+          className="rounded-full border border-violet-200 bg-white px-5 py-2.5 text-sm font-semibold text-violet-800 hover:bg-violet-50 disabled:opacity-60"
+        >
+          שליחה במייל
+        </button>
+        <button
+          type="button"
           onClick={downloadPdf}
           disabled={busy || needsReview}
           className="rounded-full gradient-bg px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-500/30 disabled:opacity-60"
         >
           {busy ? "הכנה" : "הורדת PDF"}
+        </button>
+        <button
+          type="button"
+          onClick={downloadWord}
+          disabled={busy || needsReview}
+          className="rounded-full border border-violet-200 bg-white px-5 py-2.5 text-sm font-semibold text-violet-800 hover:bg-violet-50 disabled:opacity-60"
+        >
+          {busy ? "הכנה" : "הורדת Word"}
         </button>
         <button
           type="button"
@@ -193,6 +225,18 @@ export default function HistoryReportView({ report }: { report: SavedReport }) {
           חזרה לדוחות שלי
         </Link>
       </div>
+      {emailOpen ? (
+        <EmailReportDialog
+          form={form}
+          buildPdf={async (options) => {
+            await logoReady();
+            const node = reportRef.current;
+            if (!node) throw new Error("הדוח לא מוכן לשליחה");
+            return buildReportPdf(node, options);
+          }}
+          onClose={() => setEmailOpen(false)}
+        />
+      ) : null}
       {error ? (
         <p role="alert" className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">
           {error}

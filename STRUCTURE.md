@@ -92,7 +92,7 @@ espgisrael/
 | קובץ | תפקיד |
 | --- | --- |
 | `Navbar.tsx` `Footer.tsx` `Logo.tsx` `Background.tsx` | מעטפת האתר |
-| `JoinForm.tsx` `AuthForm.tsx` `ForgotPasswordForm.tsx` `ResetPasswordForm.tsx` | קוד לאימייל, פרטי חשבון, סיכום הרשמה, התחברות וסיסמה |
+| `JoinForm.tsx` `AuthForm.tsx` `ForgotPasswordForm.tsx` `ResetPasswordForm.tsx` | קוד לאימייל, התחברות וסיסמה |
 | `Pricing.tsx` `PricingSection.tsx` `CheckoutPanel.tsx` `PayCheckout.tsx` `ActivateSubscription.tsx` | מחירון, קופה והפעלה |
 | `LegalCheckbox.tsx` `ApproveTerms.tsx` | אישור התנאים בפתיחת חשבון, בקישור תשלום ובחשבון קיים |
 | `HiliDemo.tsx` `SampleReport.tsx` `Faq.tsx` | דוגמת הילי, דוח לדוגמה ושאלות נפוצות בדף הבית |
@@ -118,7 +118,7 @@ espgisrael/
 | `plan-access.ts` `paid-access.ts` `require-app-access.ts` | מי רשאי להיכנס ומה פתוח בכל מסלול |
 | `session.ts` `after-login.ts` `password.ts` `signup-code.ts` `signup-demo.ts` `account-session.ts` `plan-choice.ts` `own-request.ts` | התחברות, סיסמה, קוד אימות ובחירת מסלול |
 | `supabase/` | חיבור ל־Supabase בצד הלקוח, בשרת, ובניהול |
-| `report-form.ts` `report-doc.ts` `report-pdf.ts` `report-dates.ts` `share-report.ts` | שמירה, טופס, PDF ושיתוף |
+| `report-form.ts` `report-doc.ts` `report-pdf.ts` `report-docx.ts` `report-dates.ts` `share-report.ts` | שמירה, טופס, PDF, Word ושיתוף. שליחה במייל: `api/reports/email` ו־`EmailReportDialog.tsx` |
 | `hili.ts` `hili-access.ts` `hili-reports.ts` `hili-bridge.ts` `hili-long.ts` `hili-recorder.ts` | הילי: ספק, תקרה, טיוטה, חיפוש דוחות שמורים, גשר לטופס, ובדיקת מסלול |
 | `kindergartens.ts` | מעונות שמורים |
 | `brand-logo.ts` | לוגו על הדוח |

@@ -10,7 +10,11 @@ const BOTTOM_MM = 14;
 const MAX_CANVAS_AREA = 16_000_000;
 const SCALE = 2;
 
-export async function buildReportPdf(node: HTMLElement) {
+/** A lower scale and quality make a smaller file, for sending by email. */
+export async function buildReportPdf(
+  node: HTMLElement,
+  { scale: renderScale = SCALE, quality = 0.95 }: { scale?: number; quality?: number } = {}
+) {
   const html2canvas = (await import("html2canvas")).default;
   const { jsPDF } = await import("jspdf");
 
@@ -31,7 +35,7 @@ export async function buildReportPdf(node: HTMLElement) {
 
   const render = (slice?: { y: number; height: number }) =>
     html2canvas(node, {
-      scale: SCALE,
+      scale: renderScale,
       useCORS: true,
       backgroundColor: "#ffffff",
       logging: false,
@@ -42,8 +46,8 @@ export async function buildReportPdf(node: HTMLElement) {
   // A long report does not fit in one image on a phone, so it is drawn page by
   // page. A short one is drawn once and cut, which is faster.
   const whole =
-    width * layout.height * SCALE * SCALE <= MAX_CANVAS_AREA ? await render() : null;
-  const scale = whole ? whole.width / width : SCALE;
+    width * layout.height * renderScale * renderScale <= MAX_CANVAS_AREA ? await render() : null;
+  const scale = whole ? whole.width / width : renderScale;
 
   const pdf = new jsPDF({
     orientation: "portrait",
@@ -98,7 +102,7 @@ export async function buildReportPdf(node: HTMLElement) {
 
     if (index > 0) pdf.addPage();
     pdf.addImage(
-      canvas.toDataURL("image/jpeg", 0.95),
+      canvas.toDataURL("image/jpeg", quality),
       "JPEG",
       0,
       0,

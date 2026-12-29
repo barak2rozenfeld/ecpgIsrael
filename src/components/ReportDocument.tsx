@@ -1,6 +1,6 @@
 import { forwardRef } from "react";
 import { israelToday } from "@/lib/report-dates";
-import { REPORT_ROWS, type ReportForm } from "@/lib/report-form";
+import { REPORT_HEADINGS, REPORT_ROWS, type ReportForm } from "@/lib/report-form";
 
 const ReportDocument = forwardRef<
   HTMLDivElement,
@@ -95,10 +95,9 @@ const ReportDocument = forwardRef<
         </colgroup>
         <thead>
           <tr style={{ background: "#6d28d9" }}>
-            <th scope="col" style={th}>כיתות / סוג ההדרכה</th>
-            <th scope="col" style={th}>הדרכה תוך כדי עבודה</th>
-            <th scope="col" style={th}>הדרכה רפלקטיבית</th>
-            <th scope="col" style={th}>משימות אופרטיביות</th>
+            {REPORT_HEADINGS.map((heading) => (
+              <th key={heading} scope="col" style={th}>{heading}</th>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -106,19 +105,23 @@ const ReportDocument = forwardRef<
             <tr key={row.key} style={{ background: row.bg }}>
               <td style={{ ...td, fontWeight: 700 }}>
                 <div style={{ color: row.color }}>{row.label}</div>
-                {row.staff && form[`${row.key}Staff`] ? (
+                {row.staff ? (
                   <div
                     style={{
-                      fontSize: "11px",
-                      color: "#475569",
+                      fontSize: "12px",
+                      color: "#334155",
                       fontWeight: 400,
-                      marginTop: "4px",
+                      marginTop: "8px",
                       overflowWrap: "break-word",
                     }}
                   >
-                    <span style={{ whiteSpace: "pre-wrap" }}>
-                      {form[`${row.key}Staff`]}
-                    </span>
+                    <strong>צוות:</strong>
+                    {form[`${row.key}Staff`] ? (
+                      <div style={{ whiteSpace: "pre-wrap" }}>{form[`${row.key}Staff`]}</div>
+                    ) : (
+                      // Room to write the names by hand on a printed page.
+                      <div style={{ height: "18px", borderBottom: "1px dotted #64748b" }} />
+                    )}
                   </div>
                 ) : null}
               </td>

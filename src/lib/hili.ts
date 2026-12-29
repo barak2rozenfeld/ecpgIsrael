@@ -254,7 +254,7 @@ const SYSTEM_PROMPT = `את הילי, עוזרת אישית למילוי דוח 
 
 שדות הטופס:
 kindergartenName, kindergartenSymbol, authority, reportDate, instructorName,
-managerDuringWork, managerReflective, managerOperational,
+managerStaff, managerDuringWork, managerReflective, managerOperational,
 infantsStaff, infantsDuringWork, infantsReflective, infantsOperational,
 toddlersStaff, toddlersDuringWork, toddlersReflective, toddlersOperational,
 oldersStaff, oldersDuringWork, oldersReflective, oldersOperational,

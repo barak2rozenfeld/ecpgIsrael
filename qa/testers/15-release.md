@@ -80,3 +80,7 @@
 ## ריצה: גרסה 1.21.5, 28 בדצמבר 2026
 
 - `npm run lint` ו־`npm run build` עברו. הגרסה זהה ב־`site.ts`, ב־`package.json` וב־`CHANGELOG.md`, ובפוטר המקומי.
+
+## ריצה: גרסה 1.22.0, 29 בדצמבר 2026
+
+- `npm run lint` ו־`npm run build` עברו. הגרסה זהה ב־`site.ts`, ב־`package.json`, ב־`CHANGELOG.md` ובפוטר המקומי. הגרסה כוללת גם את השינוי של 1.21.7, שלא פורסם בנפרד.

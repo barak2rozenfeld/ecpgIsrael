@@ -8,6 +8,18 @@ export function whatsappLink(text: string) {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
+export function downloadBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // Some phones read the file after the click returns.
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
 export function canSharePdfFile(file: File) {
   const nav = navigator as Navigator & {
     canShare?: (data?: ShareData) => boolean;

@@ -62,7 +62,7 @@ export default function ReportPlanTools({
   if (!features.canSaveHistory) {
     return (
       <div className="mb-6 rounded-2xl border border-violet-100 bg-violet-50 px-4 py-3 text-sm text-violet-950">
-        במסלול הבסיסי אפשר למלא דוח, להפיק PDF ולשתף בוואטסאפ. שמירה אוטומטית,
+        במסלול הבסיסי אפשר למלא דוח, להוריד PDF או Word ולשלוח בוואטסאפ או במייל. שמירה אוטומטית,
         הדוחות שלי, בחירת מעון קיים, המשך מביקור קודם ומיתוג אישי כלולים במסלול מקצועי ובמסלול ארגוני.
       </div>
     );

@@ -4,6 +4,7 @@ import { Suspense, useEffect, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import Background from "@/components/Background";
+import EmailReportDialog from "@/components/EmailReportDialog";
 import Footer from "@/components/Footer";
 import Logo from "@/components/Logo";
 import Navbar from "@/components/Navbar";
@@ -36,6 +37,7 @@ import {
 import { israelToday } from "@/lib/report-dates";
 import { registerUnsavedWork } from "@/lib/unsaved-work";
 import { buildReportPdf } from "@/lib/report-pdf";
+import { downloadReportDocx } from "@/lib/report-docx";
 import {
   SHARE_BLOCKED_NOTE,
   SHARE_FALLBACK_NOTE,
@@ -247,6 +249,7 @@ function ReportForm({
   } | null>(null);
   const [shareNeedsTap, setShareNeedsTap] = useState(false);
   const [shareLink, setShareLink] = useState("");
+  const [emailOpen, setEmailOpen] = useState(false);
   const [reportsFailed, setReportsFailed] = useState(false);
   const actionsRef = useRef<HTMLDivElement>(null);
   const [actionsVisible, setActionsVisible] = useState(false);
@@ -785,6 +788,32 @@ function ReportForm({
     }
   }
 
+  async function handleWord() {
+    if (missingRequired()) return;
+    setBusy(true);
+    try {
+      await saveBeforeExport();
+      if (missingRequired()) return;
+      await downloadReportDocx(formRef.current, brandLogo);
+      docRef.current?.markDelivered();
+      setDelivered(true);
+    } catch (e) {
+      console.error("word failed", e);
+      setFormError("לא הצלחנו ליצור את קובץ ה־Word. אפשר לנסות שוב, או להוריד PDF.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleEmail() {
+    if (missingRequired()) return;
+    setBusy(true);
+    await saveBeforeExport();
+    setBusy(false);
+    if (missingRequired()) return;
+    setEmailOpen(true);
+  }
+
   async function handlePrint() {
     if (missingRequired()) return;
     setBusy(true);
@@ -936,12 +965,12 @@ function ReportForm({
           דוח הדרכה במעון
         </h1>
         <p className="mt-1 text-sm text-slate-700">
-          אפשר למלא את הפרטים ואת טבלת ההדרכה, ואז להפיק PDF או לשתף בוואטסאפ.
+          אפשר למלא את הפרטים ואת טבלת ההדרכה, ואז להוריד PDF או Word, או לשלוח בוואטסאפ ובמייל.
           שדות המסומנים בכוכבית הם חובה להפקת הדוח.
         </p>
         {openReportId && currentReportId === openReportId ? (
           <p className="mt-4 rounded-xl bg-violet-50 px-4 py-3 text-sm font-semibold text-violet-950">
-            נפתח דוח שמור לעריכה. השינויים נשמרים אוטומטית, ואחר כך אפשר להוריד PDF או להדפיס.
+            נפתח דוח שמור לעריכה. השינויים נשמרים אוטומטית, ואחר כך אפשר להוריד, לשלוח או להדפיס.
           </p>
         ) : null}
         {copyFromId && !openReportId && !sourceError ? (
@@ -978,7 +1007,7 @@ function ReportForm({
         ) : null}
         {features?.canSaveHistory ? (
           <p className="mt-4 text-sm text-slate-700">
-            במסלול הזה הדוח נשמר אוטומטית באתר. אחרי השמירה אפשר להוריד PDF או להדפיס.
+            במסלול הזה הדוח נשמר אוטומטית באתר. אחרי השמירה אפשר להוריד, לשלוח או להדפיס.
           </p>
         ) : null}
         {features ? (
@@ -1152,32 +1181,48 @@ function ReportForm({
         </div>
 
         {/* Actions */}
-        <div ref={actionsRef} className="mt-8 flex flex-col gap-3 sm:flex-row">
+        <div ref={actionsRef} className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <button
             type="button"
             onClick={handleShare}
             disabled={busy}
-            className="flex-1 rounded-xl bg-emerald-800 px-5 py-3.5 text-base font-bold text-white shadow-lg shadow-emerald-800/30 transition-transform hover:scale-[1.02] disabled:opacity-60"
+            className="rounded-xl bg-emerald-800 px-5 py-3.5 text-base font-bold text-white shadow-lg shadow-emerald-800/30 transition-transform hover:scale-[1.02] disabled:opacity-60"
           >
             {busy ? "הכנה…" : shareNeedsTap ? "לשיתוף הקובץ בוואטסאפ" : "שיתוף בוואטסאפ"}
+          </button>
+          <button type="button" onClick={handleEmail} disabled={busy} className={actionCls}>
+            שליחה במייל
           </button>
           <button
             type="button"
             onClick={handleDownload}
             disabled={busy}
-            className="flex-1 rounded-xl gradient-bg px-5 py-3.5 text-base font-bold text-white shadow-lg shadow-violet-500/30 transition-transform hover:scale-[1.02] disabled:opacity-60"
+            className="rounded-xl gradient-bg px-5 py-3.5 text-base font-bold text-white shadow-lg shadow-violet-500/30 transition-transform hover:scale-[1.02] disabled:opacity-60"
           >
             {busy ? "הכנה…" : "הורדת PDF"}
           </button>
-          <button
-            type="button"
-            onClick={handlePrint}
-            disabled={busy}
-            className="flex-1 rounded-xl border border-violet-300 bg-white px-5 py-3.5 text-base font-bold text-violet-800 transition-colors hover:bg-violet-50 disabled:opacity-60"
-          >
+          <button type="button" onClick={handleWord} disabled={busy} className={actionCls}>
+            {busy ? "הכנה…" : "הורדת Word"}
+          </button>
+          <button type="button" onClick={handlePrint} disabled={busy} className={actionCls}>
             הדפסה
           </button>
         </div>
+        {emailOpen ? (
+          <EmailReportDialog
+            form={form}
+            buildPdf={(options) => {
+              const node = reportRef.current;
+              if (!node) throw new Error("הדוח לא מוכן לשליחה");
+              return buildReportPdf(node, options);
+            }}
+            onSent={() => {
+              docRef.current?.markDelivered();
+              void saveBeforeExport();
+            }}
+            onClose={() => setEmailOpen(false)}
+          />
+        ) : null}
         <button
           type="button"
           onClick={() => setShowPreview((v) => !v)}
@@ -1269,6 +1314,9 @@ function ReportForm({
     </div>
   );
 }
+
+const actionCls =
+  "rounded-xl border border-violet-300 bg-white px-5 py-3.5 text-base font-bold text-violet-800 transition-colors hover:bg-violet-50 disabled:opacity-60";
 
 const inputCls =
   "w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition-colors focus:border-violet-700 focus:ring-4 focus:ring-violet-200";

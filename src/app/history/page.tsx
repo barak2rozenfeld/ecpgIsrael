@@ -29,7 +29,7 @@ export default async function HistoryPage() {
           <div className="rounded-[2rem] border border-white/80 bg-white/85 p-8 shadow-xl shadow-violet-900/5">
             <h1 className="text-3xl font-extrabold text-slate-900">הדוחות שלי</h1>
             <p className="mt-3 text-slate-700">
-              במסלול הבסיסי אפשר למלא דוח, להפיק PDF ולשתף בוואטסאפ. שמירה
+              במסלול הבסיסי אפשר למלא דוח, להוריד PDF או Word ולשלוח בוואטסאפ או במייל. שמירה
               אוטומטית והדוחות שלי כלולים במסלול מקצועי ובמסלול ארגוני.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
@@ -93,8 +93,8 @@ export default async function HistoryPage() {
               <h1 className="text-3xl font-extrabold text-slate-900">הדוחות שלי</h1>
               <p className="mt-3 text-slate-700">
                 {features.canSaveHistory
-                  ? "כאן מופיעים הדוחות שנשמרו באתר. אפשר לסנן, לצפות בדוח, להוריד PDF, להדפיס, למלא דוח דומה או למחוק."
-                  : "כאן מופיעים דוחות שנשמרו קודם. אפשר לצפות, להוריד PDF או למחוק. שמירת דוחות חדשים כלולה במסלול מקצועי ובמסלול ארגוני."}
+                  ? "כאן מופיעים הדוחות שנשמרו באתר. אפשר לסנן, לצפות בדוח, לשלוח בוואטסאפ או במייל, להוריד PDF או Word, למלא דוח דומה או למחוק."
+                  : "כאן מופיעים דוחות שנשמרו קודם. אפשר לצפות, להוריד PDF או Word, או למחוק. שמירת דוחות חדשים כלולה במסלול מקצועי ובמסלול ארגוני."}
               </p>
             </div>
             <Link
