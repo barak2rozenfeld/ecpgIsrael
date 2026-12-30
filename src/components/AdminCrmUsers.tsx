@@ -38,6 +38,7 @@ export const DEFAULT_USERS: UserFilters = { query: "", kind: "all", plan: "all",
 
 const BILLING_BADGES: Record<BillingState, { label: string; className: string }> = {
   paid: { label: "בתשלום", className: "bg-emerald-100 text-emerald-900" },
+  demo: { label: "בדיקה, ללא תשלום", className: "bg-orange-100 text-orange-900" },
   org: { label: "דרך ארגון", className: "bg-sky-100 text-sky-900" },
   none: { label: "נרשם ולא שילם", className: "bg-amber-100 text-amber-900" },
   ended: { label: "המנוי לא פעיל", className: "bg-slate-200 text-slate-800" },
@@ -49,6 +50,7 @@ const BILLING_VIEWS: [string, string][] = [
   ["none", "נרשמו ולא שילמו"],
   ["ended", "מנוי לא פעיל"],
   ["org", "דרך ארגון"],
+  ["demo", "בדיקה ללא תשלום"],
   ["all", "הכול"],
 ];
 
@@ -220,6 +222,11 @@ export default function AdminCrmUsers({
       {filters.billing === "none" ? (
         <p className="mt-3 text-sm text-slate-700">
           חשבונות בלי מנוי אף פעם. הגישה לדוחות חסומה להם, והרשמה חוזרת עם אותו אימייל מחליפה את הפרטים.
+        </p>
+      ) : null}
+      {filters.billing === "demo" ? (
+        <p className="mt-3 text-sm text-slate-700">
+          חשבונות בדיקה שהגישה שלהם נפתחה בלי חיוב. הם לא נספרים בין המנויים בתשלום.
         </p>
       ) : null}
 

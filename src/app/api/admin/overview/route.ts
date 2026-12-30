@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { adminEmails, getAdminUser } from "@/lib/admin";
-import { billingTotals, summarizeAccountBilling } from "@/lib/admin-billing";
+import { billingTotals, isDemoSubscription, summarizeAccountBilling } from "@/lib/admin-billing";
 import { resolveCrmKind } from "@/lib/crm";
 import {
   couponFromPaddleDiscount,
@@ -205,7 +205,7 @@ export async function GET() {
         (customer) =>
           !matchedCustomerIds.has(customer.customer_id as string) &&
           (subscriptionsByCustomer.get(customer.customer_id as string) ?? []).some(
-            subscriptionGrantsPaidAccess
+            (row) => !isDemoSubscription(row) && subscriptionGrantsPaidAccess(row)
           )
       )
       .map((customer) => String(customer.email ?? "").trim().toLowerCase())

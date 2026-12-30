@@ -6,8 +6,16 @@ import {
   type MirroredSubscription,
 } from "@/lib/paddle-access";
 
-/** "none" registered and never paid. "ended" had a subscription that gives no access now. */
-export type BillingState = "paid" | "org" | "none" | "ended" | "admin";
+/**
+ * "none" registered and never paid. "ended" had a subscription that gives no access now.
+ * "demo" has access from a row that was added by hand for testing, and nothing is charged.
+ */
+export type BillingState = "paid" | "demo" | "org" | "none" | "ended" | "admin";
+
+/** Paddle IDs start with "sub_", so a "demo_" row was never charged. */
+export function isDemoSubscription(subscription: Pick<MirroredSubscription, "subscription_id">) {
+  return subscription.subscription_id.startsWith("demo_");
+}
 
 export type AccountBillingSummary = {
   billing: BillingState;
@@ -32,10 +40,13 @@ export function summarizeAccountBilling({
   const none = { paid_plan: null, past_due: false, cancel_scheduled: false };
   if (isAdmin) return { billing: "admin", ...none };
 
-  const subscription = pickAccessSubscription(subscriptions);
+  // A real subscription wins over a demo one, so a real payment is never hidden.
+  const charged = pickAccessSubscription(subscriptions.filter((row) => !isDemoSubscription(row)));
+  const subscription =
+    charged && subscriptionGrantsPaidAccess(charged) ? charged : pickAccessSubscription(subscriptions);
   if (subscription && subscriptionGrantsPaidAccess(subscription)) {
     return {
-      billing: "paid",
+      billing: isDemoSubscription(subscription) ? "demo" : "paid",
       paid_plan: isGuidePriceId(subscription.price_id) ? "guide" : "basic",
       past_due: subscription.status === "past_due",
       cancel_scheduled: subscription.scheduled_change_action === "cancel",
