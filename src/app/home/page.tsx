@@ -13,6 +13,7 @@ import OrgInviteBanner from "@/components/OrgInviteBanner";
 import ResumeSubscriptionButton from "@/components/ResumeSubscriptionButton";
 import SandboxBanner from "@/components/SandboxBanner";
 import SignOutButton from "@/components/SignOutButton";
+import VideoShowcase from "@/components/VideoShowcase";
 import { getAdminUser } from "@/lib/admin";
 import { refreshBilling } from "@/lib/billing-refresh";
 import { hasLegalApproval, marketingChoice } from "@/lib/legal-consent";
@@ -263,6 +264,18 @@ export default async function SignedInHomePage({
               </div>
             )}
           </div>
+
+          <details className="mt-8 rounded-2xl border border-violet-100 bg-violet-50/60 p-5">
+            <summary className="cursor-pointer text-base font-bold text-violet-800">
+              מדריך שימוש במערכת: צפייה בסרטון קצר
+            </summary>
+            <p className="mt-2 text-sm text-slate-700">
+              איך ממלאים דוח, מפיקים PDF או Word, שומרים ומשתפים בוואטסאפ או במייל.
+            </p>
+            <div className="mt-4">
+              <VideoShowcase src="/videos/user-manual.mp4" />
+            </div>
+          </details>
 
           {features.canBrandReport ? (
             <BrandLogoSettings initialLogo={features.brandLogo} />

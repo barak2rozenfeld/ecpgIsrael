@@ -170,6 +170,10 @@ const nextConfig: NextConfig = {
         source: "/:file.svg",
         headers: [{ key: "Cache-Control", value: STATIC_REVALIDATE }],
       },
+      {
+        source: "/videos/:path*",
+        headers: [{ key: "Cache-Control", value: STATIC_REVALIDATE }],
+      },
     ];
   },
 };

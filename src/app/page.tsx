@@ -7,6 +7,7 @@ import PricingSection from "@/components/PricingSection";
 import Faq from "@/components/Faq";
 import HiliDemo from "@/components/HiliDemo";
 import SampleReport from "@/components/SampleReport";
+import VideoShowcase from "@/components/VideoShowcase";
 import Reveal from "@/components/Reveal";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -137,6 +138,36 @@ export default function Home() {
           <Reveal delay={0.15}>
             <HiliDemo />
           </Reveal>
+        </section>
+
+        {/* Marketing video */}
+        <section id="video" className="mx-auto max-w-4xl scroll-mt-24 px-5 py-6">
+          <Reveal>
+            <div className="text-center">
+              <span className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-white/70 px-4 py-1.5 text-sm font-semibold text-violet-700 shadow-sm">
+                <span className="h-2 w-2 rounded-full gradient-bg" />
+                סרטון קצר
+              </span>
+              <h2 className="mt-5 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+                לראות את המערכת בפעולה
+              </h2>
+              <p className="mx-auto mt-4 max-w-2xl text-lg text-slate-700">
+                כמה דקות שמראות איך דוח הדרכה עוזר למדריכות ולמדריכים לסיים דוח מסודר ישר
+                אחרי הביקור, בלי ניירת ובלי התקנות.
+              </p>
+            </div>
+          </Reveal>
+          <Reveal delay={0.1} className="mt-10 block">
+            <VideoShowcase src="/videos/marketing.mp4" />
+          </Reveal>
+          <div className="mt-8 text-center">
+            <Link
+              href="/prices"
+              className="inline-block rounded-full gradient-bg px-7 py-3.5 text-base font-bold text-white shadow-xl shadow-violet-500/30 transition-transform hover:scale-[1.04]"
+            >
+              לבחירת מסלול
+            </Link>
+          </div>
         </section>
 
         {/* Features */}
