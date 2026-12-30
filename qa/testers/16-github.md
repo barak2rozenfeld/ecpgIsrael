@@ -86,3 +86,7 @@
 ## ריצה: גרסה 1.25.1, 30 בדצמבר 2026
 
 - שינוי קוד בלבד (`src/app/page.tsx`), בלי קובצי מדיה נוספים. `Video`, `docs` ו־`user-guides` נשארו מחוץ ל־commit. `.env.local` וסודות אחרים לא נכללו. `git push`, תווית `v1.25.1` ו־GitHub Release הושלמו.
+
+## ריצה: גרסה 1.25.2, 30 בדצמבר 2026
+
+- שינוי קוד בלבד (`src/app/page.tsx`), בלי קובצי מדיה נוספים. קובץ `start-log.txt` זמני נמחק לפני ה־commit. `Video`, `docs` ו־`user-guides` נשארו מחוץ ל־commit. `.env.local` וסודות אחרים לא נכללו. `git push`, תווית `v1.25.2` ו־GitHub Release הושלמו.
