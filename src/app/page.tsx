@@ -140,35 +140,41 @@ export default function Home() {
           </Reveal>
         </section>
 
-        {/* Marketing video */}
+        {/* Videos: a short teaser, then a full walkthrough */}
         <section id="video" className="mx-auto max-w-4xl scroll-mt-24 px-5 py-6">
           <Reveal>
             <div className="text-center">
               <span className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-white/70 px-4 py-1.5 text-sm font-semibold text-violet-700 shadow-sm">
                 <span className="h-2 w-2 rounded-full gradient-bg" />
-                סרטון קצר
+                סרטונים קצרים
               </span>
               <h2 className="mt-5 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
                 לראות את המערכת בפעולה
               </h2>
               <p className="mx-auto mt-4 max-w-2xl text-lg text-slate-700">
-                כמה דקות שמראות איך דוח הדרכה עוזר למדריכות ולמדריכים לסיים דוח מסודר ישר
-                אחרי הביקור, בלי ניירת ובלי התקנות.
+                למה דוח הדרכה עוזר למדריכות ולמדריכים לסיים דוח מסודר ישר אחרי הביקור,
+                ואיך זה נראה בפועל על המסך.
               </p>
             </div>
           </Reveal>
           <Reveal delay={0.1} className="mt-10 block">
-            <VideoShowcase src="/videos/marketing.mp4" />
+            <VideoShowcase
+              src="/videos/marketing.mp4"
+              title="סרטון היכרות קצר"
+              description="למה דוח הדרכה עוזר למדריכות ולמדריכים לסיים דוח מסודר, בלי ניירת ובלי התקנות."
+            />
           </Reveal>
-          <div className="mt-8 text-center">
-            <Link
-              href="/prices"
-              className="inline-block rounded-full gradient-bg px-7 py-3.5 text-base font-bold text-white shadow-xl shadow-violet-500/30 transition-transform hover:scale-[1.04]"
-            >
-              לבחירת מסלול
-            </Link>
-          </div>
+          <Reveal delay={0.2} className="mt-6 block">
+            <VideoShowcase
+              src="/videos/user-manual.mp4"
+              title="סיור במערכת"
+              description="איך ממלאים דוח, מפיקים PDF או Word, ושולחים בוואטסאפ או במייל."
+            />
+          </Reveal>
         </section>
+
+        {/* Pricing */}
+        <PricingSection />
 
         {/* Features */}
         <section id="features" className="mx-auto max-w-6xl scroll-mt-24 px-5 py-10">
@@ -230,35 +236,10 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Usage video */}
-        <section id="usage-video" className="mx-auto max-w-4xl scroll-mt-24 px-5 py-6">
-          <Reveal>
-            <div className="text-center">
-              <span className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-white/70 px-4 py-1.5 text-sm font-semibold text-violet-700 shadow-sm">
-                <span className="h-2 w-2 rounded-full gradient-bg" />
-                סרטון שימוש
-              </span>
-              <h2 className="mt-5 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-                היכרות עם המערכת מבפנים
-              </h2>
-              <p className="mx-auto mt-4 max-w-2xl text-lg text-slate-700">
-                סיור קצר במסך: איך ממלאים דוח, מפיקים PDF או Word, ושולחים בוואטסאפ או
-                במייל. אפשר להכיר את המערכת עוד לפני שפותחים חשבון.
-              </p>
-            </div>
-          </Reveal>
-          <Reveal delay={0.1} className="mt-10 block">
-            <VideoShowcase src="/videos/user-manual.mp4" />
-          </Reveal>
-        </section>
-
         {/* A full example of the document */}
         <section className="px-5 py-6" aria-label="דוגמה">
           <SampleReport />
         </section>
-
-        {/* Pricing */}
-        <PricingSection />
 
         <Faq />
 
