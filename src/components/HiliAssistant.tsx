@@ -1015,7 +1015,9 @@ export default function HiliAssistant({ claude = false }: { claude?: boolean }) 
                 ) : (
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <p className="text-[11px] text-slate-500">
-                      {listening ? "מדברים, ובסיום לוחצים על הריבוע." : "מדברים בלי ילדים ברקע. השימוש בהילי כפוף לתנאי השימוש."}
+                      {listening
+                        ? "מדברים, ובסיום לוחצים על הריבוע."
+                        : "מדברים* בלי ילדים ברקע. *זמינות ודיוק ההכתבה תלויים בדפדפן ובמכשיר, ולכן בודקים את הטקסט לפני השליחה. השימוש בהילי כפוף לתנאי השימוש."}
                     </p>
                     <button
                       type="button"
