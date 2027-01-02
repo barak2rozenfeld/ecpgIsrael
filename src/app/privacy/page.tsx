@@ -229,7 +229,7 @@ export default function PrivacyPage() {
             </p>
 
             <p className="pt-2 text-sm text-slate-600">
-              מדיניות זו עשויה להתעדכן. עדכון אחרון: 29 בדצמבר 2026.
+              מדיניות זו עשויה להתעדכן. עדכון אחרון: 2 בינואר 2027.
             </p>
           </div>
         </article>

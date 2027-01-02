@@ -75,7 +75,7 @@
 1. מנוי מקצועי שכבר משלם ₪39 נשאר במחיר הזה כל עוד המנוי פעיל, ומקבל את הילי. הצטרפות מחדש היא במחיר ₪49.
 2. קופון `PRO3` נשאר ₪29 ל־3 חודשים, ואחר כך ₪49.
 3. תקרה זמנית: עד 40 דוחות עם הילי בחודש לחשבון, הקלטה עד 8 דקות. התקרה מופיעה במסך השימוש של הילי ובכרטיס הניהול.
-4. הספק לגרסה זו: OpenAI, עם מפתח שרת.
+4. הספק לגרסה זו: Anthropic (Claude) לצ׳אט ו־OpenAI לתמלול, עם מפתחות שרת.
 
 המחיר עלה ל־₪49 יחד עם הילי.
 
@@ -240,7 +240,7 @@
 - המפתח נשמר רק בשרת: `.env.local` ו־Vercel.
 - המפתח לא נכנס לדפדפן, לקוד הלקוח, ל־Git, או לשיחה.
 - שם המשתנה המומלץ: `OPENAI_API_KEY`
-- צ'אט ב־Claude (כבוי כברירת מחדל): `HILI_CHAT_PROVIDER=anthropic`, `ANTHROPIC_API_KEY`, ואופציונלי `ANTHROPIC_CHAT_MODEL` (ברירת מחדל `claude-haiku-5-5`). התמלול נשאר ב־OpenAI. לפני הפעלה: `npm run test:hili` עובר, ומעלים את `PRIVACY_VERSION` ו־`TERMS_VERSION` ואת תאריך העדכון בדפים.
+- צ'אט ב־Claude (פעיל באתר החי מגרסה 1.27.0. בקוד, בלי המשתנה, ברירת המחדל היא OpenAI): `HILI_CHAT_PROVIDER=anthropic`, `ANTHROPIC_API_KEY`, ואופציונלי `ANTHROPIC_CHAT_MODEL` (ברירת מחדל `claude-haiku-5-5`). התמלול נשאר ב־OpenAI. לפני הפעלה: `npm run test:hili` עובר, ומעלים את `PRIVACY_VERSION` ו־`TERMS_VERSION` ואת תאריך העדכון בדפים.
 - אופציונלי: `OPENAI_PROJECT_ID` אם הספק דורש זיהוי פרויקט נפרד
 - אופציונלי לניהול: `HILI_MONTHLY_REPORT_LIMIT`, `HILI_MONTHLY_AUDIO_MINUTES_LIMIT`, `HILI_MONTHLY_ALERT_PERCENT`
 - `.env.local.example` מקבל שמות משתנה עם ערכים ריקים בלבד, ורק כשהבנייה מתחילה.

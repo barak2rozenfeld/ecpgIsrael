@@ -117,3 +117,7 @@
 ## ריצה: גרסה 1.26.1, 2 בינואר 2027
 
 - `npm run lint` ו־`npm run build` עברו. הגרסה זהה ב־`site.ts`, ב־`package.json` וב־`CHANGELOG.md`. שינוי בתיעוד ובהוראות העבודה בלבד, ולכן עליית patch.
+
+## ריצה: גרסה 1.27.0, 2 בינואר 2027
+
+- `npm run lint` ו־`npm run build` עברו, גם עם `HILI_CHAT_PROVIDER=anthropic`. בשרת מקומי, אורח מופנה להתחברות מ־`/home`, `/history`, `/manage` ו־`/org`, ו־`/api/hili/status` מחזיר 401. פוטר באתר החי ייבדק אחרי הפרסום.
