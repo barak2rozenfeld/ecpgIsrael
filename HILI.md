@@ -240,6 +240,7 @@
 - המפתח נשמר רק בשרת: `.env.local` ו־Vercel.
 - המפתח לא נכנס לדפדפן, לקוד הלקוח, ל־Git, או לשיחה.
 - שם המשתנה המומלץ: `OPENAI_API_KEY`
+- צ'אט ב־Claude (כבוי כברירת מחדל): `HILI_CHAT_PROVIDER=anthropic`, `ANTHROPIC_API_KEY`, ואופציונלי `ANTHROPIC_CHAT_MODEL` (ברירת מחדל `claude-haiku-5-5`). התמלול נשאר ב־OpenAI. לפני הפעלה: `npm run test:hili` עובר, ומעלים את `PRIVACY_VERSION` ו־`TERMS_VERSION` ואת תאריך העדכון בדפים.
 - אופציונלי: `OPENAI_PROJECT_ID` אם הספק דורש זיהוי פרויקט נפרד
 - אופציונלי לניהול: `HILI_MONTHLY_REPORT_LIMIT`, `HILI_MONTHLY_AUDIO_MINUTES_LIMIT`, `HILI_MONTHLY_ALERT_PERCENT`
 - `.env.local.example` מקבל שמות משתנה עם ערכים ריקים בלבד, ורק כשהבנייה מתחילה.

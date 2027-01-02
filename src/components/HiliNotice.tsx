@@ -1,12 +1,21 @@
 import Link from "next/link";
 
 /** Shown before the first message or recording: what leaves the site. */
-export default function HiliNotice({ onAccept }: { onAccept: () => void }) {
+export default function HiliNotice({
+  claude,
+  onAccept,
+}: {
+  /** The chat runs on Anthropic, and recordings are still transcribed by OpenAI. */
+  claude: boolean;
+  onAccept: () => void;
+}) {
   return (
     <div className="max-h-[60%] overflow-y-auto border-t border-violet-100 bg-white px-4 py-3 text-sm text-slate-800">
       <h3 className="font-extrabold text-slate-900">לפני השימוש הראשון בהילי</h3>
       <p className="mt-1">
-        כדי לענות ולתמלל, הילי שולחת לספק הבינה המלאכותית OpenAI, שנמצא מחוץ לישראל:
+        {claude
+          ? "כדי לענות, הילי שולחת לספק הבינה המלאכותית Anthropic, ולתמלול הקלטה לספק OpenAI, ששניהם מחוץ לישראל:"
+          : "כדי לענות ולתמלל, הילי שולחת לספק הבינה המלאכותית OpenAI, שנמצא מחוץ לישראל:"}
       </p>
       <ul className="mt-1 list-disc space-y-0.5 ps-5">
         <li>ההודעה שנכתבה, או ההקלטה והתמלול שלה.</li>

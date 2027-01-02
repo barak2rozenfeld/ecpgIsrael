@@ -5,6 +5,7 @@ import AccessibilityWidget from "@/components/AccessibilityWidget";
 import DeploymentGuard from "@/components/DeploymentGuard";
 import HebrewValidation from "@/components/HebrewValidation";
 import HiliAssistant from "@/components/HiliAssistant";
+import { usesClaude } from "@/lib/hili-claude";
 import IdleSession from "@/components/IdleSession";
 import { ACCESSIBILITY_PREPAINT_SCRIPT } from "@/lib/accessibility-prefs";
 import { DEPLOY_RECOVERY_SCRIPT } from "@/lib/deploy-recovery";
@@ -70,7 +71,7 @@ export default function RootLayout({
         <IdleSession />
         <HebrewValidation />
         {children}
-        <HiliAssistant />
+        <HiliAssistant claude={usesClaude()} />
         <AccessibilityWidget />
       </body>
     </html>

@@ -108,3 +108,7 @@
 ## ריצה: גרסה 1.25.3, 30 בדצמבר 2026
 
 - `npm run lint` ו־`npm run build` עברו. הגרסה זהה ב־`site.ts`, ב־`package.json`, ב־`CHANGELOG.md` וב־`/api/version` המקומי. שינוי קטן בניהול, ולכן עליית patch. אין כשל חוסם פתוח. אפשר לפרסם.
+
+## ריצה: גרסה 1.26.0, 2 בינואר 2027
+
+- `npm run lint`, בדיקת טיפוסים ו־`npm run build` עברו, עם Claude כבוי ועם Claude דלוק. הגרסה זהה ב־`site.ts`, ב־`package.json` וב־`CHANGELOG.md`.

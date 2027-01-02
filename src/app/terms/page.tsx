@@ -5,6 +5,7 @@ import Background from "@/components/Background";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { site } from "@/lib/site";
+import { usesClaude } from "@/lib/hili-claude";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/terms" },
@@ -115,7 +116,9 @@ export default function TermsPage() {
             <p>
               השימוש בהילי מהווה הסכמה לכך שההודעות, ההקלטה והתמלול שלה, השדות שמולאו
               בדוח הפתוח כולל שמות הצוות, השם שרשום בחשבון ורשימת הדוחות השמורים של החשבון
-              יישלחו לשרת ולספק הבינה המלאכותית OpenAI, רק כדי למלא טיוטה, לחפש דוח
+              יישלחו לשרת {usesClaude()
+                ? "ולספקי הבינה המלאכותית Anthropic (תשובות) ו־OpenAI (תמלול)"
+                : "ולספק הבינה המלאכותית OpenAI"}, רק כדי למלא טיוטה, לחפש דוח
               או לפתוח דוח שמור. ההקלטה אינה נשמרת באתר. לפני השימוש
               הראשון מוצגת בחלון של הילי הודעה על המידע שנשלח.
               האחריות לבדיקה ולאישור נשארת אצל מי שמפיק את הדוח.

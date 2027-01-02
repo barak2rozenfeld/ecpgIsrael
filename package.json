@@ -1,14 +1,16 @@
 {
   "name": "retzef",
-  "version": "1.25.3",
+  "version": "1.26.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:hili": "node --env-file=.env.local scripts/hili-compare.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@paddle/paddle-js": "^1.6.6",
     "@paddle/paddle-node-sdk": "^3.13.0",
     "@supabase/ssr": "^0.12.7",

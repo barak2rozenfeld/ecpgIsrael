@@ -13,6 +13,7 @@ import {
 } from "@/lib/hili-reports";
 import { emptySearch, readSearch, type HiliSearch } from "@/lib/hili-search";
 import { israelToday } from "@/lib/report-dates";
+import { askClaude, pingClaude, usesClaude } from "@/lib/hili-claude";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 
@@ -110,8 +111,10 @@ export function hiliAlertPercent() {
   return envInt("HILI_MONTHLY_ALERT_PERCENT", 80);
 }
 
+/** Recordings always need OpenAI. The chat may run on Claude. */
 export function isHiliConfigured() {
-  return Boolean(process.env.OPENAI_API_KEY?.trim());
+  const openai = Boolean(process.env.OPENAI_API_KEY?.trim());
+  return openai && (!usesClaude() || Boolean(process.env.ANTHROPIC_API_KEY?.trim()));
 }
 
 let providerCheck: { at: number; available: boolean; reason: string | null } | null =
@@ -135,6 +138,20 @@ export async function getHiliProviderState() {
       available: providerCheck.available,
       reason: providerCheck.reason,
     };
+  }
+  if (usesClaude()) {
+    try {
+      await pingClaude();
+      providerCheck = { at: Date.now(), available: true, reason: null };
+      return { configured: true, available: true, reason: null };
+    } catch (error) {
+      const reason =
+        error instanceof Error && error.message === "provider_quota"
+          ? "provider_quota"
+          : "provider_error";
+      providerCheck = { at: Date.now(), available: false, reason };
+      return { configured: true, available: false, reason };
+    }
   }
   try {
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -228,6 +245,8 @@ const SYSTEM_PROMPT = `את הילי, עוזרת אישית למילוי דוח 
 - אם נאמר תוכן בלי שם השדה, משייכים אותו לפי ההקשר: כיתה, סוג הדרכה, צוות, או הערות.
 - "תוך כדי", "בזמן העבודה", "ליד הצוות" שייכים להדרכה תוך כדי עבודה.
 - "שיחה", "רפלקציה", "ישבנו לדבר", "סיכום" שייכים להדרכה רפלקטיבית.
+- עבודה משותפת עם הצוות על נושא בכיתה, כמו "עבדנו על", היא הדרכה תוך כדי עבודה ולא משימה.
+- משימה אופרטיבית היא רק דבר שמישהו צריך לעשות בהמשך. מצב או מידע שנמסר, כמו מחסור בכוח אדם, נכנס להערות.
 - "משימה", "להכין", "להביא", "לעשות עד הפעם הבאה" שייכים למשימות אופרטיביות.
 - "היום" הוא התאריך של היום. "אתמול" הוא התאריך של אתמול.
 - אם שם המדריכה או המדריך לא נאמר, משתמשים בשם החשבון אם הוא נמסר.
@@ -371,19 +390,67 @@ export async function askHili(options: {
   /** The end of the previous part of the same long message. */
   context?: string;
 }) {
-  const headers = {
-    ...openaiHeaders(),
-    "Content-Type": "application/json",
-  };
   const catalog = options.reports.map((report) => ({
     id: report.id,
     kindergartenName: report.kindergartenName,
     instructorName: report.instructorName,
     reportDate: report.reportDate,
   }));
+  const context: { role: "system"; content: string }[] = [
+    {
+      role: "system" as const,
+      content: `הטופס הנוכחי, שדות מלאים בלבד: ${JSON.stringify(
+        Object.fromEntries(Object.entries(options.draft).filter(([, value]) => value.trim()))
+      )}`,
+    },
+    {
+      role: "system" as const,
+      content: `תאריך היום בישראל: ${options.today || israelToday()}. שם החשבון למילוי שם המדריכה או המדריך אם לא נאמר שם אחר: ${options.instructorName?.trim() || "לא נמסר"}.`,
+    },
+    {
+      role: "system" as const,
+      content: `דוחות שמורים של החשבון המחובר בלבד, מהחדש לישן: ${JSON.stringify(catalog)}`,
+    },
+    {
+      role: "system" as const,
+      content: `מעונות שכבר קיימים בחשבון: ${JSON.stringify(
+        [...new Set(catalog.map((report) => report.kindergartenName).filter(Boolean))]
+      )}. אם שם מעון מההודעה מופיע ברשימה, זה מעון קיים. אם לא, זה מעון חדש.`,
+    },
+    ...(options.shown?.length
+      ? [
+          {
+            role: "system" as const,
+            content: `הדוחות שהוצגו בתשובה הקודמת, לפי הסדר: ${JSON.stringify(
+              options.shown.map(({ id, kindergartenName, reportDate }) => ({ id, kindergartenName, reportDate }))
+            )}`,
+          },
+        ]
+      : []),
+    ...(options.context
+      ? [
+          {
+            role: "system" as const,
+            content: `ההודעה האחרונה היא חלק מתיאור ארוך. כך הסתיים החלק הקודם, להקשר בלבד, ואין למלא ממנו: ${options.context}`,
+          },
+        ]
+      : []),
+  ];
+  const last = options.messages[options.messages.length - 1]?.content ?? "";
+
+  if (usesClaude()) {
+    const answer = await askClaude({
+      instructions: SYSTEM_PROMPT,
+      context: context.map((item) => item.content),
+      messages: options.messages,
+      timeoutMs: options.timeoutMs ?? 50_000,
+    });
+    return parseModelJson(answer.text, options.draft, last);
+  }
+
   const response = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
-    headers,
+    headers: { ...openaiHeaders(), "Content-Type": "application/json" },
     body: JSON.stringify({
       model: chatModel(),
       temperature: 0.3,
@@ -391,44 +458,7 @@ export async function askHili(options: {
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
-        {
-          role: "system",
-          content: `הטופס הנוכחי, שדות מלאים בלבד: ${JSON.stringify(
-            Object.fromEntries(Object.entries(options.draft).filter(([, value]) => value.trim()))
-          )}`,
-        },
-        {
-          role: "system",
-          content: `תאריך היום בישראל: ${options.today || israelToday()}. שם החשבון למילוי שם המדריכה או המדריך אם לא נאמר שם אחר: ${options.instructorName?.trim() || "לא נמסר"}.`,
-        },
-        {
-          role: "system",
-          content: `דוחות שמורים של החשבון המחובר בלבד, מהחדש לישן: ${JSON.stringify(catalog)}`,
-        },
-        {
-          role: "system",
-          content: `מעונות שכבר קיימים בחשבון: ${JSON.stringify(
-            [...new Set(catalog.map((report) => report.kindergartenName).filter(Boolean))]
-          )}. אם שם מעון מההודעה מופיע ברשימה, זה מעון קיים. אם לא, זה מעון חדש.`,
-        },
-        ...(options.shown?.length
-          ? [
-              {
-                role: "system",
-                content: `הדוחות שהוצגו בתשובה הקודמת, לפי הסדר: ${JSON.stringify(
-                  options.shown.map(({ id, kindergartenName, reportDate }) => ({ id, kindergartenName, reportDate }))
-                )}`,
-              },
-            ]
-          : []),
-        ...(options.context
-          ? [
-              {
-                role: "system",
-                content: `ההודעה האחרונה היא חלק מתיאור ארוך. כך הסתיים החלק הקודם, להקשר בלבד, ואין למלא ממנו: ${options.context}`,
-              },
-            ]
-          : []),
+        ...context,
         ...options.messages.map((message) => ({
           role: message.role,
           content: message.content,
@@ -448,7 +478,6 @@ export async function askHili(options: {
   const choice = json.choices?.[0];
   // A reply that was cut in the middle would silently lose part of the visit.
   if (choice?.finish_reason === "length") throw new Error("reply_too_long");
-  const last = options.messages[options.messages.length - 1]?.content ?? "";
   return parseModelJson(choice?.message?.content ?? "", options.draft, last);
 }
 

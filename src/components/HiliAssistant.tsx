@@ -99,9 +99,9 @@ function audioFileName(type: string) {
   return "hili-audio.webm";
 }
 
-function readNotice(userId: string) {
+function readNotice(userId: string, claude: boolean) {
   try {
-    return localStorage.getItem(`hili-notice:${userId}`) === "1";
+    return localStorage.getItem(`hili-notice:${userId}${claude ? ":anthropic" : ""}`) === "1";
   } catch {
     return false;
   }
@@ -142,7 +142,7 @@ function SendIcon() {
   );
 }
 
-export default function HiliAssistant() {
+export default function HiliAssistant({ claude = false }: { claude?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const [visible, setVisible] = useState(false);
@@ -253,7 +253,7 @@ export default function HiliAssistant() {
       setChat(chatRef.current);
       setUserId(nextUserId);
       setOpen(nextUserId ? readStoredChatOpen(nextUserId) : false);
-      setNoticeAccepted(nextUserId ? readNotice(nextUserId) : false);
+      setNoticeAccepted(nextUserId ? readNotice(nextUserId, claude) : false);
       if (nextUserId) purgeLocalDrafts(nextUserId);
       if (!hadUser) return;
       setText("");
@@ -314,7 +314,7 @@ export default function HiliAssistant() {
       document.removeEventListener("visibilitychange", onVisible);
       data.subscription.unsubscribe();
     };
-  }, []);
+  }, [claude]);
 
   useEffect(() => {
     // One failed check does not close Hili until the page is loaded again.
@@ -374,7 +374,7 @@ export default function HiliAssistant() {
   function acceptNotice() {
     setNoticeAccepted(true);
     try {
-      localStorage.setItem(`hili-notice:${userIdRef.current}`, "1");
+      localStorage.setItem(`hili-notice:${userIdRef.current}${claude ? ":anthropic" : ""}`, "1");
     } catch {
       /* the notice is shown again next time */
     }
@@ -1145,7 +1145,7 @@ export default function HiliAssistant() {
               ) : null}
             </div>
 
-            {available && !noticeAccepted ? <HiliNotice onAccept={acceptNotice} /> : null}
+            {available && !noticeAccepted ? <HiliNotice claude={claude} onAccept={acceptNotice} /> : null}
 
             {available && noticeAccepted ? (
               <form
