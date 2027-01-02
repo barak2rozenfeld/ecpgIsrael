@@ -94,7 +94,7 @@ function reloadIfStale(payload: VersionPayload) {
     stripReloadParam();
     return false;
   }
-  // Never reload over an open report, a recording, or a message being written.
+  // Never reload over an open report or a message being written.
   if (hasActiveWork()) return true;
   if (typeof window.__dhReloadFresh === "function") {
     window.__dhReloadFresh();
@@ -115,7 +115,7 @@ export default function DeploymentGuard() {
     const saved = await flushUnsavedWork();
     if (!saved && !workSurvivesReload()) {
       setSaving(false);
-      setError("יש טקסט או הקלטה שעדיין לא נשמרו. אפשר לסיים, ואז לרענן.");
+      setError("יש טקסט שעדיין לא נשמר. אפשר לסיים, ואז לרענן.");
       return;
     }
     const url = activeWorkResumeUrl();

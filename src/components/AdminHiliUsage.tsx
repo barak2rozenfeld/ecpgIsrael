@@ -8,8 +8,6 @@ type Usage = {
   providerReason: string | null;
   schemaReady: boolean;
   monthRequests: number;
-  monthRecordings: number;
-  monthAudioMinutes: number;
   monthDrafts: number;
   estimatedCostAgorot: number;
   siteReportsLimit: number;
@@ -20,7 +18,6 @@ type Usage = {
   lastError: string | null;
   updatedAt: string;
   accountReportsLimit: number;
-  maxAudioSeconds: number;
 };
 
 export default function AdminHiliUsage() {
@@ -63,8 +60,7 @@ export default function AdminHiliUsage() {
     <section className="rounded-[2rem] border border-white/80 bg-white/85 p-6 shadow-xl shadow-violet-900/5">
       <h2 className="text-xl font-extrabold text-slate-900">השימוש בהילי</h2>
       <p className="mt-2 text-sm text-slate-700">
-        התקרה לחשבון היא זמנית: עד {data.accountReportsLimit} דוחות בחודש, והקלטה עד{" "}
-        {Math.round(data.maxAudioSeconds / 60)} דקות.
+        התקרה לחשבון היא זמנית: עד {data.accountReportsLimit} דוחות בחודש.
       </p>
       {!data.schemaReady ? (
         <p role="status" className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
@@ -81,14 +77,6 @@ export default function AdminHiliUsage() {
         <div className="rounded-2xl bg-violet-50 px-4 py-3">
           <dt className="text-sm font-semibold text-violet-800">בקשות החודש</dt>
           <dd className="mt-1 font-bold text-slate-900">{data.monthRequests}</dd>
-        </div>
-        <div className="rounded-2xl bg-violet-50 px-4 py-3">
-          <dt className="text-sm font-semibold text-violet-800">הקלטות החודש</dt>
-          <dd className="mt-1 font-bold text-slate-900">{data.monthRecordings}</dd>
-        </div>
-        <div className="rounded-2xl bg-violet-50 px-4 py-3">
-          <dt className="text-sm font-semibold text-violet-800">דקות תמלול משוערות</dt>
-          <dd className="mt-1 font-bold text-slate-900">{data.monthAudioMinutes}</dd>
         </div>
         <div className="rounded-2xl bg-violet-50 px-4 py-3">
           <dt className="text-sm font-semibold text-violet-800">טיוטות החודש</dt>

@@ -100,7 +100,6 @@ export async function hiliLimitResponse(userId: string, limit: HiliLimit) {
     account_limit: `הגעת לתקרה החודשית של הילי: עד ${hiliAccountReportLimit()} דוחות בחודש. הטופס הידני נשאר פתוח.`,
     site_limit: "הגעת לתקרה החודשית של הילי באתר. הטופס הידני נשאר פתוח.",
     message_limit: "הגעת לתקרת ההודעות החודשית של הילי. הטופס הידני נשאר פתוח.",
-    audio_limit: "הגעת לתקרת דקות ההקלטה החודשית. הטופס הידני נשאר פתוח.",
   };
   return NextResponse.json(
     { error: text[limit], usage: await getAccountHiliUsage(userId).catch(() => null) },

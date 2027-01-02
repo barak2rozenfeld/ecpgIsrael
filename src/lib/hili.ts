@@ -20,23 +20,10 @@ import { fetchAll } from "@/lib/supabase/fetch-all";
 export const HILI_OFF_TOPIC_REPLY =
   "אפשר לעזור רק בדוח ההדרכה. אפשר לתאר ביקור, לחפש דוח שמור, או לחזור לטופס הידני.";
 
-export const HILI_MAX_AUDIO_SECONDS = 8 * 60;
-export const HILI_MAX_AUDIO_BYTES = 12 * 1024 * 1024;
 export { HILI_MAX_MESSAGE_CHARS };
 /** Older messages are left out of the request, and never block the chat. */
 export const HILI_MAX_CONTEXT_MESSAGES = 16;
 export const HILI_MAX_CONTEXT_CHARS = 24000;
-
-const ALLOWED_AUDIO_TYPES = new Set([
-  "audio/webm",
-  "audio/ogg",
-  "audio/mp4",
-  "audio/mpeg",
-  "audio/wav",
-  "audio/x-wav",
-  "audio/wave",
-  "video/webm",
-]);
 
 export type HiliMessage = {
   role: "user" | "assistant";
@@ -60,10 +47,6 @@ export type HiliAccountUsage = {
   reportsUsed: number;
   reportsLimit: number;
   reportsRemaining: number;
-  audioSecondsUsed: number;
-  audioMinutesLimit: number;
-  audioSecondsRemaining: number;
-  maxAudioSeconds: number;
 };
 
 export type HiliSiteUsage = {
@@ -72,8 +55,6 @@ export type HiliSiteUsage = {
   providerReason: string | null;
   schemaReady: boolean;
   monthRequests: number;
-  monthRecordings: number;
-  monthAudioMinutes: number;
   monthDrafts: number;
   estimatedCostAgorot: number;
   siteReportsLimit: number;
@@ -84,8 +65,6 @@ export type HiliSiteUsage = {
   lastError: string | null;
   updatedAt: string;
   accountReportsLimit: number;
-  accountAudioMinutesLimit: number;
-  maxAudioSeconds: number;
 };
 
 function envInt(name: string, fallback: number) {
@@ -99,10 +78,6 @@ export function hiliAccountReportLimit() {
   return envInt("HILI_MONTHLY_REPORT_LIMIT", 40);
 }
 
-export function hiliAccountAudioMinutesLimit() {
-  return envInt("HILI_MONTHLY_AUDIO_MINUTES_LIMIT", 320);
-}
-
 export function hiliSiteReportLimit() {
   return envInt("HILI_SITE_MONTHLY_REPORT_LIMIT", 2000);
 }
@@ -111,10 +86,10 @@ export function hiliAlertPercent() {
   return envInt("HILI_MONTHLY_ALERT_PERCENT", 80);
 }
 
-/** Recordings always need OpenAI. The chat may run on Claude. */
+/** Only the selected provider needs a key. */
 export function isHiliConfigured() {
-  const openai = Boolean(process.env.OPENAI_API_KEY?.trim());
-  return openai && (!usesClaude() || Boolean(process.env.ANTHROPIC_API_KEY?.trim()));
+  const key = usesClaude() ? process.env.ANTHROPIC_API_KEY : process.env.OPENAI_API_KEY;
+  return Boolean(key?.trim());
 }
 
 let providerCheck: { at: number; available: boolean; reason: string | null } | null =
@@ -206,11 +181,6 @@ export function sanitizeDraft(input: unknown): ReportForm {
   return next;
 }
 
-export function isAllowedAudioType(type: string) {
-  const normalized = type.split(";")[0]?.trim().toLowerCase() ?? "";
-  return ALLOWED_AUDIO_TYPES.has(normalized);
-}
-
 function openaiHeaders() {
   const key = process.env.OPENAI_API_KEY?.trim();
   if (!key) throw new Error("missing_provider_key");
@@ -224,14 +194,6 @@ function openaiHeaders() {
 
 function chatModel() {
   return process.env.OPENAI_CHAT_MODEL?.trim() || "gpt-4o-mini";
-}
-
-function transcribeModel() {
-  return process.env.OPENAI_TRANSCRIBE_MODEL?.trim() || "gpt-transcribe";
-}
-
-function usesLanguagesField(model: string) {
-  return model === "gpt-transcribe" || model.startsWith("gpt-transcribe-");
 }
 
 const SYSTEM_PROMPT = `את הילי, עוזרת אישית למילוי דוח הדרכה באתר "דוח הדרכה".
@@ -482,44 +444,6 @@ export async function askHili(options: {
   return parseModelJson(choice?.message?.content ?? "", options.draft, last);
 }
 
-async function requestHiliTranscription(
-  file: Blob,
-  filename: string,
-  model: string,
-  timeoutMs: number
-) {
-  const headers = openaiHeaders();
-  const body = new FormData();
-  body.set("model", model);
-  if (usesLanguagesField(model)) {
-    body.append("languages[]", "he");
-  } else {
-    body.set("language", "he");
-  }
-  body.set("file", file, filename);
-
-  const response = await fetch("https://api.openai.com/v1/audio/transcriptions", {
-    method: "POST",
-    headers,
-    body,
-    signal: AbortSignal.timeout(timeoutMs),
-  }).catch((error: Error) => {
-    throw new Error(error.name === "TimeoutError" ? "reply_timeout" : "provider_error");
-  });
-
-  if (!response.ok) throw await providerFailure(response);
-
-  const json = (await response.json()) as {
-    text?: string;
-    duration?: number;
-    usage?: { seconds?: number };
-  };
-  return {
-    text: (json.text ?? "").trim(),
-    seconds: Number(json.duration ?? json.usage?.seconds ?? 0) || 0,
-  };
-}
-
 type ProviderError = Error & { status?: number };
 
 /** A request that was only sent too fast is not the same as an empty account. */
@@ -532,7 +456,7 @@ async function providerFailure(response: Response): Promise<ProviderError> {
 }
 
 /**
- * Whether the failure affects everyone. One broken recording or one bad request
+ * Whether the failure affects everyone. One bad request
  * must not close Hili for the other users.
  */
 export function isProviderOutage(error: unknown) {
@@ -543,38 +467,10 @@ export function isProviderOutage(error: unknown) {
   return !status || status === 401 || status === 403 || status >= 500;
 }
 
-/**
- * The length that is charged against the monthly minutes. The browser reports
- * it, so it is never accepted below what the file size allows.
- */
-export function chargedAudioSeconds(claimed: number, bytes: number, type: string) {
-  const mime = type.split(";")[0]?.trim().toLowerCase() ?? "";
-  // The most bytes one second is expected to take in each format.
-  const perSecond = mime.includes("wav") ? 200_000 : mime.includes("mp4") || mime.includes("mpeg") ? 24_000 : 8_000;
-  return Math.min(
-    HILI_MAX_AUDIO_SECONDS,
-    Math.max(1, Math.round(claimed), Math.ceil(bytes / perSecond))
-  );
-}
-
-/** The second model is tried only when enough time is left before the deadline. */
-export async function transcribeHiliAudio(file: Blob, filename: string, deadline: number) {
-  const model = transcribeModel();
-  const left = () => Math.max(1_000, deadline - Date.now());
-  try {
-    return await requestHiliTranscription(file, filename, model, Math.min(34_000, left()));
-  } catch (error) {
-    const code = error instanceof Error ? error.message : "provider_error";
-    if (code === "provider_quota" || model === "whisper-1" || left() < 10_000) throw error;
-    return requestHiliTranscription(file, filename, "whisper-1", left());
-  }
-}
-
 type UsageRow = {
   user_id: string;
   kind: string;
   report_session_id: string | null;
-  audio_seconds: number | null;
   estimated_cost_agorot: number | null;
   error_code: string | null;
   created_at: string;
@@ -583,7 +479,7 @@ type UsageRow = {
 /** Used for the monthly message limit: the report limit times this number. */
 const MESSAGES_PER_REPORT = 30;
 
-export type HiliLimit = "account_limit" | "site_limit" | "message_limit" | "audio_limit";
+export type HiliLimit = "account_limit" | "site_limit" | "message_limit";
 
 /**
  * Check the monthly limits and write the request down in one database step,
@@ -592,21 +488,21 @@ export type HiliLimit = "account_limit" | "site_limit" | "message_limit" | "audi
  */
 export async function claimHiliRequest(request: {
   userId: string;
-  kind: "chat" | "transcribe";
+  kind: "chat";
   reportKey: string;
-  audioSeconds?: number;
   costAgorot: number;
 }): Promise<{ limit: HiliLimit; eventId?: undefined } | { limit?: undefined; eventId: string }> {
   const { data, error } = await createAdminClient().rpc("hili_claim_request", {
     p_user_id: request.userId,
     p_kind: request.kind,
     p_report_key: request.reportKey,
-    p_audio_seconds: request.audioSeconds ?? 0,
+    // The database function still takes the audio arguments of the removed recording.
+    p_audio_seconds: 0,
     p_cost_agorot: request.costAgorot,
     p_report_limit: hiliAccountReportLimit(),
     p_site_limit: hiliSiteReportLimit(),
     p_messages_per_report: MESSAGES_PER_REPORT,
-    p_audio_limit_seconds: hiliAccountAudioMinutesLimit() * 60,
+    p_audio_limit_seconds: 0,
   });
   if (error) throw new Error(error.message);
   const row = (data as { status: string; event_id: string | null }[] | null)?.[0];
@@ -620,7 +516,6 @@ export async function updateHiliRequest(
   eventId: string,
   patch: {
     reportKey?: string;
-    audioSeconds?: number;
     costAgorot?: number;
     errorCode?: string;
   }
@@ -629,7 +524,6 @@ export async function updateHiliRequest(
     .from("hili_usage_events")
     .update({
       ...(patch.reportKey === undefined ? {} : { report_session_id: patch.reportKey }),
-      ...(patch.audioSeconds === undefined ? {} : { audio_seconds: patch.audioSeconds }),
       ...(patch.costAgorot === undefined ? {} : { estimated_cost_agorot: patch.costAgorot }),
       ...(patch.errorCode === undefined ? {} : { error_code: patch.errorCode.slice(0, 60) }),
     })
@@ -663,7 +557,7 @@ async function monthEvents() {
     admin
       .from("hili_usage_events")
       .select(
-        "user_id, kind, report_session_id, audio_seconds, estimated_cost_agorot, error_code, created_at"
+        "user_id, kind, report_session_id, estimated_cost_agorot, error_code, created_at"
       )
       .gte("created_at", monthStartIso())
       .order("created_at", { ascending: false })
@@ -678,38 +572,25 @@ function draftCount(rows: UsageRow[]) {
   return rows.filter((row) => row.kind === "draft").length;
 }
 
-/** Recordings that were transcribed. A failed one does not use up minutes. */
-function transcribed(rows: UsageRow[]) {
-  return rows.filter((row) => row.kind === "transcribe" && !row.error_code);
-}
-
 export async function getAccountHiliUsage(userId: string): Promise<HiliAccountUsage> {
   const { data, error } = await createAdminClient().rpc("hili_month_usage", {
     p_user_id: userId,
   });
   if (error) throw new Error(error.message);
-  const row = (data as { reports: number; audio_seconds: number }[] | null)?.[0];
+  const row = (data as { reports: number }[] | null)?.[0];
   const reportsUsed = Number(row?.reports ?? 0);
   const reportsLimit = hiliAccountReportLimit();
-  const audioSecondsUsed = Number(row?.audio_seconds ?? 0);
-  const audioMinutesLimit = hiliAccountAudioMinutesLimit();
   return {
     reportsUsed,
     reportsLimit,
     reportsRemaining: Math.max(0, reportsLimit - reportsUsed),
-    audioSecondsUsed,
-    audioMinutesLimit,
-    audioSecondsRemaining: Math.max(0, audioMinutesLimit * 60 - audioSecondsUsed),
-    maxAudioSeconds: HILI_MAX_AUDIO_SECONDS,
   };
 }
 
 export async function getSiteHiliUsage(): Promise<HiliSiteUsage> {
   const { rows, schemaReady } = await monthEvents();
-  const monthRequests = rows.filter((row) => row.kind === "chat" || row.kind === "transcribe").length;
-  const monthRecordings = transcribed(rows).length;
-  const monthAudioMinutes =
-    transcribed(rows).reduce((sum, row) => sum + Number(row.audio_seconds ?? 0), 0) / 60;
+  const monthRequests = rows.filter((row) => row.kind === "chat" || row.kind === "transcribe" // older recordings
+  ).length;
   const monthDrafts = draftCount(rows);
   const estimatedCostAgorot = rows.reduce(
     (sum, row) => sum + Number(row.estimated_cost_agorot ?? 0),
@@ -726,8 +607,6 @@ export async function getSiteHiliUsage(): Promise<HiliSiteUsage> {
     providerReason: provider.reason,
     schemaReady,
     monthRequests,
-    monthRecordings,
-    monthAudioMinutes: Math.round(monthAudioMinutes * 10) / 10,
     monthDrafts,
     estimatedCostAgorot,
     siteReportsLimit,
@@ -738,7 +617,5 @@ export async function getSiteHiliUsage(): Promise<HiliSiteUsage> {
     lastError: lastErrorRow?.error_code ?? null,
     updatedAt: new Date().toISOString(),
     accountReportsLimit: hiliAccountReportLimit(),
-    accountAudioMinutesLimit: hiliAccountAudioMinutesLimit(),
-    maxAudioSeconds: HILI_MAX_AUDIO_SECONDS,
   };
 }

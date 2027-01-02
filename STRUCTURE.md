@@ -77,7 +77,7 @@ espgisrael/
 | `account/plan` `account/plan-change` `account/cancel` `account/resume` `account/delete` `account/brand` `account/marketing` `account/approve` `account/profile` | חשבון, מסלול, ביטול וחידוש, מחיקה, לוגו, דיוור, אישור התנאים ופרטים |
 | `org` `org/members` `org/invites` `org/reports` | ארגון, צוות, הזמנות, דוחות |
 | `unsubscribe` | הסרה מדיוור בקישור אישי |
-| `hili/status` `hili/chat` `hili/transcribe` | הילי הבוטית: מצב, שיחה ותמלול |
+| `hili/status` `hili/chat` | הילי הבוטית: מצב ושיחה |
 | `admin/overview` `admin/users` `admin/coupons` `admin/orgs` `admin/hili-usage` | ניהול |
 | `webhook` | עדכוני מנוי מ־Paddle |
 | `version` | גרסת האתר שרצה עכשיו |
@@ -121,7 +121,7 @@ espgisrael/
 | `session.ts` `after-login.ts` `password.ts` `signup-code.ts` `signup-demo.ts` `account-session.ts` `plan-choice.ts` `own-request.ts` `unpaid-registration.ts` | התחברות, סיסמה, קוד אימות ובחירת מסלול |
 | `supabase/` | חיבור ל־Supabase בצד הלקוח, בשרת, ובניהול |
 | `report-form.ts` `report-doc.ts` `report-pdf.ts` `report-docx.ts` `report-dates.ts` `share-report.ts` | שמירה, טופס, PDF, Word ושיתוף. שליחה במייל: `api/reports/email` ו־`EmailReportDialog.tsx` |
-| `hili.ts` `hili-access.ts` `hili-reports.ts` `hili-search.ts` `hili-lookup.ts` `hili-bridge.ts` `hili-long.ts` `hili-recorder.ts` | הילי: ספק, תקרה, טיוטה, חיפוש דוחות שמורים, גשר לטופס, ובדיקת מסלול |
+| `hili.ts` `hili-access.ts` `hili-reports.ts` `hili-search.ts` `hili-lookup.ts` `hili-bridge.ts` `hili-long.ts` | הילי: ספק, תקרה, טיוטה, חיפוש דוחות שמורים, גשר לטופס, ובדיקת מסלול |
 | `kindergartens.ts` | מעונות שמורים |
 | `brand-logo.ts` | לוגו על הדוח |
 | `paddle.ts` `paddle-*.ts` | קופה, מנוי, קופונים, webhook |

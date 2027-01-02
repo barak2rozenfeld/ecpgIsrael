@@ -5,7 +5,7 @@ export default function HiliNotice({
   claude,
   onAccept,
 }: {
-  /** The chat runs on Anthropic, and recordings are still transcribed by OpenAI. */
+  /** The chat runs on Anthropic. */
   claude: boolean;
   onAccept: () => void;
 }) {
@@ -14,11 +14,11 @@ export default function HiliNotice({
       <h3 className="font-extrabold text-slate-900">לפני השימוש הראשון בהילי</h3>
       <p className="mt-1">
         {claude
-          ? "כדי לענות, הילי שולחת לספק הבינה המלאכותית Anthropic, ולתמלול הקלטה לספק OpenAI, ששניהם מחוץ לישראל:"
-          : "כדי לענות ולתמלל, הילי שולחת לספק הבינה המלאכותית OpenAI, שנמצא מחוץ לישראל:"}
+          ? "כדי לענות, הילי שולחת לספק הבינה המלאכותית Anthropic, שנמצא מחוץ לישראל:"
+          : "כדי לענות, הילי שולחת לספק הבינה המלאכותית OpenAI, שנמצא מחוץ לישראל:"}
       </p>
       <ul className="mt-1 list-disc space-y-0.5 ps-5">
-        <li>ההודעה שנכתבה, או ההקלטה והתמלול שלה.</li>
+        <li>ההודעה שנכתבה.</li>
         <li>השדות שכבר מולאו בדוח הפתוח, כולל שמות הצוות וההערות.</li>
         <li>רשימת הדוחות השמורים בחשבון: שם המעון, ממלא הדוח והתאריך.</li>
         <li>השם שרשום בחשבון.</li>

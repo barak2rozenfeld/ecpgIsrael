@@ -122,3 +122,7 @@
 
 - `npm run lint` ו־`npm run build` עברו, גם עם `HILI_CHAT_PROVIDER=anthropic`. בשרת מקומי, אורח מופנה להתחברות מ־`/home`, `/history`, `/manage` ו־`/org`, ו־`/api/hili/status` מחזיר 401. פוטר באתר החי ייבדק אחרי הפרסום.
 - אחרי הפרסום: הפוטר ב־ecpgisrael.space מציג 1.27.0. אחרי הוספת משתני הסביבה ופריסה מחדש, `/privacy` ו־`/terms` מזכירים את Anthropic. שיחה והקלטה בחשבון מחובר באתר החי לא נבדקו.
+
+## ריצה: גרסה 1.28.0, 2 בינואר 2027
+
+- `tsc`, `npm run lint` ו־`npm run build` עברו. בשרת מקומי: אורח מופנה מ־`/home` ו־`/manage`, ו־Permissions-Policy חוסם מיקרופון. האתר החי ייבדק אחרי הפרסום.

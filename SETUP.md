@@ -36,7 +36,7 @@ npm install
 | `PADDLE_WEBHOOK_SECRET` | סוד webhook חי |
 | `PADDLE_SANDBOX_WEBHOOK_SECRET` | סוד webhook לבדיקה |
 | `OPENAI_API_KEY` | מפתח שרת להילי. לא נכנס לדפדפן |
-| `HILI_CHAT_PROVIDER` | `openai` (ברירת מחדל) או `anthropic` לצ'אט של הילי. תמלול תמיד ב־OpenAI |
+| `HILI_CHAT_PROVIDER` | `openai` (ברירת מחדל) או `anthropic` לצ'אט של הילי. אין הקלטה באתר. באתר החי: `anthropic` |
 | `ANTHROPIC_API_KEY` | מפתח שרת של Claude, כשהצ'אט ב־`anthropic`. לא נכנס לדפדפן |
 | `ANTHROPIC_CHAT_MODEL` | ברירת מחדל `claude-haiku-5-5` |
 

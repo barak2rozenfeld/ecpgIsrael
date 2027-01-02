@@ -18,7 +18,7 @@ export type HiliChange = {
   text: string;
 };
 
-/** An 8 minute recording is usually about 6,000 characters. */
+/** A long dictated visit is usually about 6,000 characters. */
 export const HILI_MAX_MESSAGE_CHARS = 12000;
 
 const FIELDS = new Set(Object.keys(emptyReportForm()));

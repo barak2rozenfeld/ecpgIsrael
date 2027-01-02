@@ -3,7 +3,7 @@ import { emptyReportForm } from "@/lib/report-form";
 
 /**
  * Hili's chat on the Claude API. It is used only when HILI_CHAT_PROVIDER is
- * "anthropic". Recordings are still transcribed by OpenAI.
+ * "anthropic".
  */
 
 export function usesClaude() {
