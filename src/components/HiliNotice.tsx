@@ -24,7 +24,8 @@ export default function HiliNotice({
         <li>השם שרשום בחשבון.</li>
       </ul>
       <p className="mt-1">
-        אין להזכיר שמות ילדים, מספרי זהות או מידע רפואי. פרטים נוספים ב
+        כפתור המיקרופון משתמש בתמלול של הדפדפן, ובזמן הדיבור הקול עשוי להישלח ליצרן הדפדפן או המכשיר,
+        למשל Google או Apple. אין להזכיר שמות ילדים, מספרי זהות או מידע רפואי. פרטים נוספים ב
         <Link href="/privacy" className="font-semibold text-violet-800 underline">
           מדיניות הפרטיות
         </Link>

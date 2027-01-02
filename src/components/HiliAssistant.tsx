@@ -28,6 +28,7 @@ import {
   rebaseChanges,
   type HiliChange,
 } from "@/lib/hili-changes";
+import { canDictate, startDictation, type Dictation } from "@/lib/hili-speech";
 import { purgeLocalDrafts } from "@/lib/local-drafts";
 import { emptyReportForm } from "@/lib/report-form";
 import { registerUnsavedWork } from "@/lib/unsaved-work";
@@ -87,10 +88,25 @@ function park(chat: HiliStoredChat) {
 
 function readNotice(userId: string, claude: boolean) {
   try {
-    return localStorage.getItem(`hili-notice:${userId}${claude ? ":anthropic" : ""}`) === "1";
+    return localStorage.getItem(`hili-notice:${userId}${claude ? ":anthropic" : ""}:speech`) === "1";
   } catch {
     return false;
   }
+}
+
+function MicIcon({ listening }: { listening: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true" fill="none">
+      {listening ? (
+        <rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" />
+      ) : (
+        <>
+          <rect x="9" y="3.5" width="6" height="11" rx="3" stroke="currentColor" strokeWidth="1.8" />
+          <path d="M6.5 11.5a5.5 5.5 0 0 0 11 0M12 17v3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </>
+      )}
+    </svg>
+  );
 }
 
 function SendIcon() {
@@ -129,6 +145,8 @@ export default function HiliAssistant({ claude = false }: { claude?: boolean }) 
   const [kindergartenStatus, setKindergartenStatus] = useState<
     "existing" | "new" | "similar" | null
   >(null);
+  const [listening, setListening] = useState(false);
+  const dictationRef = useRef<Dictation | null>(null);
   const [noticeAccepted, setNoticeAccepted] = useState(false);
   const toggleRef = useRef<HTMLButtonElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -157,8 +175,43 @@ export default function HiliAssistant({ claude = false }: { claude?: boolean }) 
   }, [userId, open]);
 
   useEffect(() => {
-    activeRef.current = busy || Boolean(text.trim());
-  }, [busy, text]);
+    activeRef.current = busy || listening || Boolean(text.trim());
+  }, [busy, listening, text]);
+
+  function cancelDictation() {
+    dictationRef.current?.cancel();
+    dictationRef.current = null;
+    setListening(false);
+  }
+
+  function toggleDictation() {
+    if (listening) {
+      dictationRef.current?.stop();
+      return;
+    }
+    if (busy) return;
+    setError("");
+    // What was already typed stays, and the spoken words are added after it.
+    const typed = text.trim();
+    const dictation = startDictation({
+      onText: (heard) => setText([typed, heard].filter(Boolean).join(" ")),
+      onEnd: (problem) => {
+        dictationRef.current = null;
+        setListening(false);
+        if (problem) setError(problem);
+      },
+    });
+    if (!dictation) return;
+    dictationRef.current = dictation;
+    setListening(true);
+  }
+
+  // The microphone never stays open behind a closed window.
+  useEffect(() => {
+    if (!open) dictationRef.current?.stop();
+  }, [open]);
+
+  useEffect(() => () => dictationRef.current?.cancel(), []);
 
   useEffect(
     () =>
@@ -191,6 +244,7 @@ export default function HiliAssistant({ claude = false }: { claude?: boolean }) 
       setNoticeAccepted(nextUserId ? readNotice(nextUserId, claude) : false);
       if (nextUserId) purgeLocalDrafts(nextUserId);
       if (!hadUser) return;
+      cancelDictation();
       setText("");
       setMatches([]);
       setDelivery(null);
@@ -301,7 +355,7 @@ export default function HiliAssistant({ claude = false }: { claude?: boolean }) 
   function acceptNotice() {
     setNoticeAccepted(true);
     try {
-      localStorage.setItem(`hili-notice:${userIdRef.current}${claude ? ":anthropic" : ""}`, "1");
+      localStorage.setItem(`hili-notice:${userIdRef.current}${claude ? ":anthropic" : ""}:speech`, "1");
     } catch {
       /* the notice is shown again next time */
     }
@@ -429,6 +483,7 @@ export default function HiliAssistant({ claude = false }: { claude?: boolean }) 
     ) {
       return;
     }
+    cancelDictation();
     chatRef.current = freshChat();
     setChat(chatRef.current);
     setMatches([]);
@@ -631,7 +686,7 @@ export default function HiliAssistant({ claude = false }: { claude?: boolean }) 
 
   async function handleSend(preset?: string) {
     const content = (preset ?? text).trim();
-    if (!content || busy || !userId || !noticeAccepted) return;
+    if (!content || busy || listening || !userId || !noticeAccepted) return;
     if (!preset) setText("");
     await sendChat(content);
     // The send button was disabled while waiting, so the focus is put back.
@@ -645,7 +700,7 @@ export default function HiliAssistant({ claude = false }: { claude?: boolean }) 
 
   const panelId = useMemo(() => "hili-assistant-panel", []);
   // Announced by screen readers.
-  const statusLabel = busy ? busyLabel : "אפשר לכתוב";
+  const statusLabel = listening ? "מקשיבה" : busy ? busyLabel : canDictate() ? "אפשר לכתוב או לדבר" : "אפשר לכתוב";
   const draft = draftOf(current);
   const live = getLiveReport();
 
@@ -960,7 +1015,7 @@ export default function HiliAssistant({ claude = false }: { claude?: boolean }) 
                 ) : (
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <p className="text-[11px] text-slate-500">
-                      אפשר להכתיב עם המיקרופון שבמקלדת. השימוש בהילי כפוף לתנאי השימוש.
+                      {listening ? "מדברים, ובסיום לוחצים על הריבוע." : "מדברים בלי ילדים ברקע. השימוש בהילי כפוף לתנאי השימוש."}
                     </p>
                     <button
                       type="button"
@@ -988,13 +1043,27 @@ export default function HiliAssistant({ claude = false }: { claude?: boolean }) 
                     }}
                     rows={1}
                     // Read-only and not disabled, so the focus stays in the box.
-                    readOnly={busy}
+                    readOnly={busy || listening}
                     className="max-h-28 min-h-11 flex-1 resize-none rounded-2xl border border-slate-500 bg-slate-50 px-3 py-2.5 text-base text-slate-900 read-only:opacity-60 sm:text-sm"
-                    placeholder="אפשר לכתוב או להכתיב"
+                    placeholder={canDictate() ? "אפשר לכתוב, או ללחוץ על המיקרופון" : "אפשר לכתוב"}
                   />
+                  {canDictate() ? (
+                    <button
+                      type="button"
+                      onClick={toggleDictation}
+                      disabled={busy}
+                      aria-pressed={listening}
+                      aria-label={listening ? "סיום ההכתבה" : "הכתבה בעברית"}
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full disabled:opacity-60 ${
+                        listening ? "bg-rose-700 text-white" : "bg-violet-50 text-violet-800 hover:bg-violet-100"
+                      }`}
+                    >
+                      <MicIcon listening={listening} />
+                    </button>
+                  ) : null}
                   <button
                     type="submit"
-                    disabled={busy || !text.trim()}
+                    disabled={busy || listening || !text.trim()}
                     aria-label="שליחה להילי"
                     className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-violet-800 text-white disabled:opacity-50"
                   >
