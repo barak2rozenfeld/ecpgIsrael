@@ -6,7 +6,7 @@
 
 האתר החי: [https://ecpgisrael.space](https://ecpgisrael.space)
 
-התיקייה הראשית של הפרויקט היא `C:\CursorProjects\espgisrael`. כאן נמצאים הקוד, Git, והתיעוד.
+התיקייה הראשית של הפרויקט היא `C:\Claude projects\espgisrael`. כאן נמצאים הקוד, Git, והתיעוד.
 
 ## מה יש בתיקייה
 
@@ -84,7 +84,7 @@
 ההוראות המלאות נמצאות ב־[`SETUP.md`](SETUP.md).
 
 ```powershell
-cd C:\CursorProjects\espgisrael
+cd "C:\Claude projects\espgisrael"
 npm install
 npm run dev
 ```

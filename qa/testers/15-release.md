@@ -113,3 +113,7 @@
 
 - `npm run lint`, בדיקת טיפוסים ו־`npm run build` עברו, עם Claude כבוי ועם Claude דלוק. הגרסה זהה ב־`site.ts`, ב־`package.json` וב־`CHANGELOG.md`.
 - האתר החי מציג 1.26.0 בפוטר. `/privacy` ו־`/terms` נטענים, והילי חסומה בלי התחברות. סטטוס: מתאים.
+
+## ריצה: גרסה 1.26.1, 2 בינואר 2027
+
+- `npm run lint` ו־`npm run build` עברו. הגרסה זהה ב־`site.ts`, ב־`package.json` וב־`CHANGELOG.md`. שינוי בתיעוד ובהוראות העבודה בלבד, ולכן עליית patch.

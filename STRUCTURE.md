@@ -1,6 +1,6 @@
 # מבנה הקוד: דוח הדרכה
 
-התיקייה הראשית היא `C:\CursorProjects\espgisrael`. זה גם שורש Git וגם שורש האתר.
+התיקייה הראשית היא `C:\Claude projects\espgisrael`. זה גם שורש Git וגם שורש האתר.
 
 האתר בנוי ב־Next.js עם תיקיית `src`. כל דף הוא תיקייה תחת `src/app`.
 

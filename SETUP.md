@@ -7,7 +7,7 @@
 צריך Node.js ו־npm.
 
 ```powershell
-cd C:\CursorProjects\espgisrael
+cd "C:\Claude projects\espgisrael"
 npm install
 ```
 
@@ -56,7 +56,7 @@ npm install
 ## 4. הרצה מקומית
 
 ```powershell
-cd C:\CursorProjects\espgisrael
+cd "C:\Claude projects\espgisrael"
 npm run dev
 ```
 
@@ -101,7 +101,7 @@ npm run build
 
 ## 7. כללי עבודה
 
-- שינוי באתר החי נעשה בתיקייה `C:\CursorProjects\espgisrael`.
+- שינוי באתר החי נעשה בתיקייה `C:\Claude projects\espgisrael`.
 - הקובץ `.env.local` נשאר במחשב.
 - מזהי המוצר של סביבת הבדיקה נשארים נפרדים ממזהי החשבון החי.
 - ל־Git עולים רק קבצי קוד ותיעוד, בלי סיסמאות ובלי מפתחות.
